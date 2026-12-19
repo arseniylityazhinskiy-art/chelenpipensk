@@ -8,3 +8,8 @@ out
 .env.*
 !.env.example
 tsconfig.tsbuildinfo
+
+# резервные копии базы не попадают в репозиторий
+*.dump
+*.dump.partial
+/backups/

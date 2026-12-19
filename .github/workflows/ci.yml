@@ -1,0 +1,133 @@
+name: CI
+
+# Проверки запускаются на каждый push в любую ветку и на каждый pull request в main.
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Устанавливаем строго по lock-файлу, чтобы CI не зависел от объявленных "latest".
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      # Сборка не должна требовать секретов: доступ к PostgreSQL на этапе build не выполняется.
+      - name: Build
+        run: npm run build
+
+  integration:
+    name: Integration tests (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: checks
+    services:
+      # Временный кластер только для этого job: учётные данные одноразовые,
+      # секреты проекта не используются, контейнер уничтожается вместе с job.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NODE_ENV: test
+      ALLOW_INTEGRATION_TESTS: "1"
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: chelenpipensk_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # База создаётся в globalSetup, миграции применяются только к ней,
+      # удаление выполняет teardown; шаг ниже страхует аварийное завершение.
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: Drop test database if it still exists
+        if: always()
+        run: node scripts/db/drop-test-database.mjs
+
+  # Итоговый статус: единственная проверка, которую нужно требовать в branch protection.
+  # needs + always() гарантируют, что job выполнится даже при падении, пропуске или
+  # отмене предыдущих job, и не сможет «промолчать» и оставить прогон зелёным.
+  guard:
+    name: CI guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [checks, integration]
+    steps:
+      - name: Require checks and integration to succeed
+        env:
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+        run: |
+          echo "checks: $CHECKS_RESULT"
+          echo "integration: $INTEGRATION_RESULT"
+
+          failed=0
+          # Успех — только строка success: skipped, cancelled, failure считаются провалом.
+          if [ "$CHECKS_RESULT" != "success" ]; then
+            echo "::error::Job checks завершился со статусом '$CHECKS_RESULT'; требуется success."
+            failed=1
+          fi
+          if [ "$INTEGRATION_RESULT" != "success" ]; then
+            echo "::error::Job integration завершился со статусом '$INTEGRATION_RESULT'; требуется success."
+            failed=1
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::CI не пройден: guard требует успешного завершения checks и integration."
+            exit 1
+          fi
+
+          echo "Все обязательные job завершились успешно."

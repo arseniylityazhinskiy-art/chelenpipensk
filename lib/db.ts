@@ -67,3 +67,15 @@ export function getPool(): Pool {
   globalThis.postgresPool = pool;
   return pool;
 }
+
+/**
+ * Закрывает общий пул соединений. Нужно для корректного завершения
+ * тестовых процессов; в рантайме приложения не используется.
+ */
+export async function closePool(): Promise<void> {
+  const pool = globalThis.postgresPool;
+  if (!pool) return;
+
+  globalThis.postgresPool = undefined;
+  await pool.end();
+}

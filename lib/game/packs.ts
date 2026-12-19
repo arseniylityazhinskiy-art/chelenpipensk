@@ -4,7 +4,7 @@ import catalog from "@/lib/catalog.json";
 import { getPool } from "@/lib/db";
 import type { CurrentPlayer } from "@/lib/auth/session";
 import { choosePackCard, type PackCard } from "@/lib/game/pack-reward";
-import { ensureStarterPacks } from "@/lib/game/starter-packs";
+import { STARTER_GRANT_REQUEST_ID, ensureStarterPacks } from "@/lib/game/starter-packs";
 
 export const CATALOG_VERSION = "1.5";
 export const STARTER_PACKS = 20;
@@ -55,6 +55,20 @@ export async function getGameProfile(player: CurrentPlayer, pool: Pick<Pool, "qu
 }
 
 export type OpenPackResult = { card: PackCard; packCount: number; replayed: boolean };
+
+export type PackOpeningErrorCode = "reserved-request-id";
+
+/** Ошибка открытия набора, которую маршрут переводит в предсказуемый HTTP-ответ. */
+export class PackOpeningError extends Error {
+  readonly code: PackOpeningErrorCode;
+
+  constructor(code: PackOpeningErrorCode) {
+    super(code);
+    this.name = "PackOpeningError";
+    this.code = code;
+  }
+}
+
 type OpeningRow = QueryResultRow & { cardId: string };
 
 export async function openPackForPlayer(
@@ -63,6 +77,12 @@ export async function openPackForPlayer(
   pool: Pool = getPool(),
   pickCard: () => PackCard = () => choosePackCard(),
 ): Promise<OpenPackResult | null> {
+  // Резервный идентификатор стартового гранта нельзя использовать для открытия:
+  // он уже занят в журнале и приводил к нарушению уникальности внутри транзакции.
+  if (requestId === STARTER_GRANT_REQUEST_ID) {
+    throw new PackOpeningError("reserved-request-id");
+  }
+
   const client: PoolClient = await pool.connect();
   try {
     await client.query("BEGIN");

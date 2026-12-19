@@ -1,9 +1,10 @@
 "use client";
 
+import { telegramAuthErrorInfo } from "@/lib/auth/telegram-auth-errors";
 import { useTelegramAuth } from "./telegram-auth-provider";
 
 export function TelegramAuthPanel() {
-  const { status, player, retry, logout } = useTelegramAuth();
+  const { status, player, errorCode, retry, logout } = useTelegramAuth();
 
   if (status === "checking") return <p className="muted">Проверяем сессию…</p>;
 
@@ -37,12 +38,17 @@ export function TelegramAuthPanel() {
     );
   }
 
+  const error = telegramAuthErrorInfo(errorCode);
+
   return (
     <div>
-      <p className="muted">Не удалось выполнить вход. Попробуй ещё раз.</p>
-      <button className="btn" type="button" onClick={() => void retry()}>
-        Повторить вход
-      </button>
+      <p className="muted">{error.message}</p>
+      {error.hint && <p className="muted">{error.hint}</p>}
+      {error.canRetry && (
+        <button className="btn" type="button" onClick={() => void retry()}>
+          Повторить
+        </button>
+      )}
     </div>
   );
 }

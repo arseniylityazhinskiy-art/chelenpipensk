@@ -1,7 +1,13 @@
 import "server-only";
 import type { PoolClient } from "pg";
 
-const STARTER_GRANT_REQUEST_ID = "00000000-0000-4000-8000-000000000001";
+/**
+ * Идентификатор разового стартового гранта в журнале `pack_transactions`.
+ * Зарезервирован: уникальный индекс `pack_transactions_request_uq` не позволяет
+ * использовать это значение для открытия набора, поэтому оно отклоняется до
+ * начала транзакции (см. `openPackForPlayer`).
+ */
+export const STARTER_GRANT_REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
 /** One SQL statement atomically creates the wallet and its one-time grant ledger entry. */
 export async function ensureStarterPacks(queryable: Pick<PoolClient, "query">, playerId: string): Promise<void> {

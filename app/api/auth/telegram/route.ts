@@ -4,16 +4,25 @@ import { createOrUpdatePlayerAndSession } from "@/lib/auth/player";
 import { hasTrustedOrigin } from "@/lib/auth/origin";
 import { getSessionCookieName, getSessionCookieOptions } from "@/lib/auth/session";
 import { checkAuthRateLimit } from "@/lib/auth/rate-limit";
+import {
+  TELEGRAM_INIT_DATA_ERROR_MESSAGES,
+  type TelegramAuthErrorCode,
+} from "@/lib/auth/telegram-auth-errors";
 import { TelegramInitDataError, verifyTelegramInitData } from "@/lib/auth/telegram-init-data";
 
 export const runtime = "nodejs";
 const MAX_REQUEST_BODY_LENGTH = 20_000;
 
-function errorResponse(message: string, status: number, headers?: HeadersInit) {
-  return Response.json({ error: message }, {
-    status,
-    headers: { "Cache-Control": "no-store", ...headers },
-  });
+type ErrorResponseOptions = { code?: TelegramAuthErrorCode; headers?: HeadersInit };
+
+function errorResponse(message: string, status: number, options: ErrorResponseOptions = {}) {
+  return Response.json(
+    { error: message, ...(options.code ? { code: options.code } : {}) },
+    {
+      status,
+      headers: { "Cache-Control": "no-store", ...options.headers },
+    },
+  );
 }
 
 export async function POST(request: Request) {
@@ -28,7 +37,7 @@ export async function POST(request: Request) {
     const rateLimit = await checkAuthRateLimit(pool, request, botToken);
     if (!rateLimit.allowed) {
       return errorResponse("Too many authentication attempts.", 429, {
-        "Retry-After": String(rateLimit.retryAfterSeconds),
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
       });
     }
   } catch {
@@ -60,8 +69,10 @@ export async function POST(request: Request) {
   }
 
   const initData = (body as { initData?: unknown }).initData;
-  if (typeof initData !== "string" || !initData) {
-    return errorResponse("Telegram authentication data is required.", 400);
+  if (typeof initData !== "string" || !initData.trim()) {
+    return errorResponse(TELEGRAM_INIT_DATA_ERROR_MESSAGES.init_data_missing, 401, {
+      code: "init_data_missing",
+    });
   }
 
   try {
@@ -74,7 +85,7 @@ export async function POST(request: Request) {
     }
     if (!identityRateLimit.allowed) {
       return errorResponse("Too many authentication attempts.", 429, {
-        "Retry-After": String(identityRateLimit.retryAfterSeconds),
+        headers: { "Retry-After": String(identityRateLimit.retryAfterSeconds) },
       });
     }
     const authenticated = await createOrUpdatePlayerAndSession(identity, pool);
@@ -91,7 +102,7 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     if (error instanceof TelegramInitDataError) {
-      return errorResponse("Telegram authentication data is invalid or expired.", 401);
+      return errorResponse(TELEGRAM_INIT_DATA_ERROR_MESSAGES[error.code], 401, { code: error.code });
     }
 
     return errorResponse("Authentication could not be completed.", 500);

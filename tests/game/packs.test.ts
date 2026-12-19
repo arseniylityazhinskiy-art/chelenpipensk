@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 import catalog from "@/lib/catalog.json";
 import { choosePackCard } from "@/lib/game/pack-reward";
 import { getGameProfile, openPackForPlayer } from "@/lib/game/packs";
+import { STARTER_GRANT_REQUEST_ID } from "@/lib/game/starter-packs";
 import type { CurrentPlayer } from "@/lib/auth/session";
 
 afterEach(() => vi.restoreAllMocks());
@@ -31,6 +32,35 @@ describe("server pack selection", () => {
 });
 
 const player: CurrentPlayer = { id: "player-1", telegramId: "123456", displayName: "Test", username: null, avatarUrl: null, xp: 0 };
+
+describe("зарезервированный requestId стартового гранта", () => {
+  it("отклоняется до открытия транзакции", async () => {
+    const connect = vi.fn();
+
+    await expect(
+      openPackForPlayer(player.id, STARTER_GRANT_REQUEST_ID, { connect } as never),
+    ).rejects.toMatchObject({ code: "reserved-request-id" });
+
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it("не мешает обычному UUID открыть транзакцию", async () => {
+    const connect = vi.fn().mockResolvedValue({
+      query: vi.fn(async (sql: string) =>
+        sql.includes("SELECT pack_count") ? { rows: [{ packCount: 0 }] } : { rows: [] }),
+      release: vi.fn(),
+    });
+
+    const result = await openPackForPlayer(
+      player.id,
+      "a7e875a1-23a5-4e16-a3da-4a980e0e0e09",
+      { connect } as never,
+    );
+
+    expect(result).toBeNull();
+    expect(connect).toHaveBeenCalledOnce();
+  });
+});
 
 describe("database backed game state and pack opening", () => {
   it("returns only database owned quantities combined with the approved full catalog", async () => {

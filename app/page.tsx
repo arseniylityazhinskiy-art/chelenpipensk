@@ -358,7 +358,15 @@ const handleOpenPack = async () => {
     });
     if (!response.ok) {
       if (response.status === 401 || response.status === 409) pendingRequestId.current = null;
-      throw new Error(response.status === 409 ? "Наборы закончились." : "Не удалось открыть набор.");
+      if (response.status === 409) {
+        // Сервер различает пустой кошелёк и зарезервированный requestId кодами.
+        const code = await response
+          .json()
+          .then((body: unknown) => (body && typeof body === "object" ? (body as { code?: unknown }).code : undefined))
+          .catch(() => undefined);
+        throw new Error(code === "reserved-request-id" ? "Повторите открытие набора." : "Наборы закончились.");
+      }
+      throw new Error("Не удалось открыть набор.");
     }
     const result = await response.json() as { card: { id: string }; packCount: number };
     pendingRequestId.current = null;
