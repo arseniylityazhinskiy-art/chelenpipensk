@@ -1,0 +1,1884 @@
+{
+  "game": "ЧленПипенск",
+  "version": "1.5",
+  "language": "ru",
+  "source": "ЧленПипенск_Мастер_каталог_v1.5.xlsx",
+  "baseStats": {
+    "hp": 24,
+    "attack": 7,
+    "defense": 4,
+    "speed": 6
+  },
+  "rarities": [
+    {
+      "id": "common",
+      "name": "Обычная",
+      "dropChance": 50,
+      "cooldown": 2
+    },
+    {
+      "id": "uncommon",
+      "name": "Необычная",
+      "dropChance": 25,
+      "cooldown": 2
+    },
+    {
+      "id": "rare",
+      "name": "Редкая",
+      "dropChance": 15,
+      "cooldown": 3
+    },
+    {
+      "id": "epic",
+      "name": "Эпическая",
+      "dropChance": 8,
+      "cooldown": 3
+    },
+    {
+      "id": "legendary",
+      "name": "Легендарная",
+      "dropChance": 2,
+      "cooldown": 4
+    }
+  ],
+  "characters": [
+    {
+      "id": "sergey_feoktistov",
+      "name": "Сергей Феоктистов"
+    },
+    {
+      "id": "nikita_yudaev",
+      "name": "Никита Юдаев"
+    },
+    {
+      "id": "gleb_kozlenko",
+      "name": "Глеб Козленко"
+    },
+    {
+      "id": "danila_polushin",
+      "name": "Данила Полушин"
+    },
+    {
+      "id": "pavel_ilyin",
+      "name": "Павел Ильин"
+    },
+    {
+      "id": "anatoly_losev",
+      "name": "Анатолий Лосев"
+    },
+    {
+      "id": "anton_mosalev",
+      "name": "Антон Мосалев"
+    },
+    {
+      "id": "timur_golubenkov",
+      "name": "Тимур Голубёнков"
+    },
+    {
+      "id": "nikita_bogadov",
+      "name": "Никита Богадов (Бага)"
+    },
+    {
+      "id": "sergey_ilyukhin",
+      "name": "Сергей Ильюхин"
+    },
+    {
+      "id": "anatoly_bragin",
+      "name": "Анатолий Брагин"
+    },
+    {
+      "id": "maxim_sapozhnikov",
+      "name": "Максим Сапожников"
+    },
+    {
+      "id": "mikhail_sokolov",
+      "name": "Михаил Соколов"
+    },
+    {
+      "id": "vanya_dyba",
+      "name": "Ваня Дыба"
+    },
+    {
+      "id": "arseniy_lityazhinsky",
+      "name": "Арсений Литяжинский"
+    },
+    {
+      "id": "vitaly_yudkin",
+      "name": "Виталий Юдкин (Депутат)"
+    }
+  ],
+  "cards": [
+    {
+      "id": "C001",
+      "characterId": "sergey_feoktistov",
+      "characterName": "Сергей Феоктистов",
+      "name": "А я тебе говорю!",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C002",
+      "characterId": "sergey_feoktistov",
+      "characterName": "Сергей Феоктистов",
+      "name": "Мем вне контекста",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C003",
+      "characterId": "sergey_feoktistov",
+      "characterName": "Сергей Феоктистов",
+      "name": "Нейросеть, сделай красиво",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 скорости и +1 атаки на 2 раунда.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C004",
+      "characterId": "sergey_feoktistov",
+      "characterName": "Сергей Феоктистов",
+      "name": "Я это уже видел",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+3 защиты на 2 раунда.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C005",
+      "characterId": "sergey_feoktistov",
+      "characterName": "Сергей Феоктистов",
+      "name": "Работа на два фронта",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Две последовательные обычные атаки; каждая отдельно проверяет уклонение и крит. Если первая атака уничтожает цель, вторая отменяется.",
+        "cooldown": 4,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C006",
+      "characterId": "nikita_yudaev",
+      "characterName": "Никита Юдаев",
+      "name": "Стафло под рукой",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C007",
+      "characterId": "nikita_yudaev",
+      "characterName": "Никита Юдаев",
+      "name": "Видеокружок Будённого",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 скорости на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C008",
+      "characterId": "nikita_yudaev",
+      "characterName": "Никита Юдаев",
+      "name": "Организаторский талант",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 атаки и +2 защиты на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C009",
+      "characterId": "nikita_yudaev",
+      "characterName": "Никита Юдаев",
+      "name": "Пыльца",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Все 3 союзника получают +2 защиты на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C010",
+      "characterId": "nikita_yudaev",
+      "characterName": "Никита Юдаев",
+      "name": "Ящики остаются у меня",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+3 защиты на 2 раунда; лечение 4 HP.",
+        "cooldown": 4,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C011",
+      "characterId": "gleb_kozlenko",
+      "characterName": "Глеб Козленко",
+      "name": "Нашёл дешевле",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C012",
+      "characterId": "gleb_kozlenko",
+      "characterName": "Глеб Козленко",
+      "name": "Рынок просел",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 защиты на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C013",
+      "characterId": "gleb_kozlenko",
+      "characterName": "Глеб Козленко",
+      "name": "Холодный расчёт",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 атаки и +1 скорости на 2 раунда.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C014",
+      "characterId": "gleb_kozlenko",
+      "characterName": "Глеб Козленко",
+      "name": "Арбитраж",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "5 прямого урона и лечение 3 HP.",
+        "cooldown": 3,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C015",
+      "characterId": "gleb_kozlenko",
+      "characterName": "Глеб Козленко",
+      "name": "Сделка века",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+3 атаки на 2 раунда; атаки игнорируют 2 защиты противника.",
+        "cooldown": 4,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C016",
+      "characterId": "danila_polushin",
+      "characterName": "Данила Полушин",
+      "name": "Крепкий орешек",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C017",
+      "characterId": "danila_polushin",
+      "characterName": "Данила Полушин",
+      "name": "Регбийный таран",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "4 фиксированного урона (уменьшается на защиту цели).",
+        "cooldown": 2,
+        "resolutionNote": "Фиксированный урон: итог = max(1, 4 − текущая защита цели). Не игнорирует защиту."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C018",
+      "characterId": "danila_polushin",
+      "characterName": "Данила Полушин",
+      "name": "Сломать ключ",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "5 прямого урона.",
+        "cooldown": 3,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C019",
+      "characterId": "danila_polushin",
+      "characterName": "Данила Полушин",
+      "name": "Стена из мышц",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+3 защиты на 2 раунда; первый входящий удар каждого раунда дополнительно снижается на 1.",
+        "cooldown": 3,
+        "resolutionNote": "+3 защиты на 2 раунда. Дополнительное снижение на 1 применяется к первому отдельному попаданию, полученному Данилой в каждом раунде, после расчёта обычного урона. Срабатывает и на прямой урон. Для многоударной атаки — только на первое попадание."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C020",
+      "characterId": "danila_polushin",
+      "characterName": "Данила Полушин",
+      "name": "Добрый гигант",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Лечение 5 HP и +3 защиты на 2 раунда.",
+        "cooldown": 4,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C021",
+      "characterId": "pavel_ilyin",
+      "characterName": "Павел Ильин",
+      "name": "Пункт выдачи",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C022",
+      "characterId": "pavel_ilyin",
+      "characterName": "Павел Ильин",
+      "name": "Всё на красное",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Случайно: +2 атаки ИЛИ +2 защиты на 2 раунда.",
+        "cooldown": 2,
+        "resolutionNote": "Случайный выбор 50/50: +2 атаки ИЛИ +2 защиты на 2 раунда."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C023",
+      "characterId": "pavel_ilyin",
+      "characterName": "Павел Ильин",
+      "name": "Неожиданная посылка",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Лечение 4 HP и +1 атака на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C024",
+      "characterId": "pavel_ilyin",
+      "characterName": "Павел Ильин",
+      "name": "Двойная ставка",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Случайно: 6 прямого урона ИЛИ лечение 6 HP.",
+        "cooldown": 3,
+        "resolutionNote": "Случайный выбор 50/50: 6 прямого урона противнику ИЛИ лечение Павла на 6 HP."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C025",
+      "characterId": "pavel_ilyin",
+      "characterName": "Павел Ильин",
+      "name": "Казино всегда выигрывает",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "3 независимых результата: каждый — 3 прямого урона ИЛИ лечение 3 HP.",
+        "cooldown": 4,
+        "resolutionNote": "Три независимых броска 50/50. Каждый результат: 3 прямого урона противнику ИЛИ лечение Павла на 3 HP. Если противник погибает, оставшиеся броски отменяются."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C026",
+      "characterId": "anatoly_losev",
+      "characterName": "Анатолий Лосев",
+      "name": "На биту",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C027",
+      "characterId": "anatoly_losev",
+      "characterName": "Анатолий Лосев",
+      "name": "Контроль карты",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 скорости на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C028",
+      "characterId": "anatoly_losev",
+      "characterName": "Анатолий Лосев",
+      "name": "Плотный флоу",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "2 удара по 4 фиксированного урона (уменьшается на защиту цели); каждый отдельно проверяет уклонение и крит.",
+        "cooldown": 3,
+        "resolutionNote": "Два отдельных попадания по 4 фиксированного урона. Каждый удар: max(1, 4 − текущая защита цели); отдельно проверяются уклонение и крит. Если цель погибла, второй удар отменяется."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C029",
+      "characterId": "anatoly_losev",
+      "characterName": "Анатолий Лосев",
+      "name": "Зелёная зона",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+3 защиты на 2 раунда и лечение 3 HP.",
+        "cooldown": 3,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C030",
+      "characterId": "anatoly_losev",
+      "characterName": "Анатолий Лосев",
+      "name": "LOSEV: Финальный раунд",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "6 прямого урона и +2 защиты на 1 раунд.",
+        "cooldown": 4,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C031",
+      "characterId": "anton_mosalev",
+      "characterName": "Антон Мосалев",
+      "name": "Подколол",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C032",
+      "characterId": "anton_mosalev",
+      "characterName": "Антон Мосалев",
+      "name": "Панчи прилетели",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "4 прямого урона.",
+        "cooldown": 2,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C033",
+      "characterId": "anton_mosalev",
+      "characterName": "Антон Мосалев",
+      "name": "Раунд за мной",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки и −1 скорость на 2 раунда.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C034",
+      "characterId": "anton_mosalev",
+      "characterName": "Антон Мосалев",
+      "name": "Четвероногий менеджер",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Пёс наносит 5 прямого урона; противник −2 скорости на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C035",
+      "characterId": "anton_mosalev",
+      "characterName": "Антон Мосалев",
+      "name": "Антон Ami: Без цензуры",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "3 удара по 3 фиксированного урона (уменьшается на защиту цели); каждый отдельно проверяет уклонение и крит; остановка при смерти цели.",
+        "cooldown": 4,
+        "resolutionNote": "Три отдельных попадания по 3 фиксированного урона. Каждый удар: max(1, 3 − текущая защита цели); отдельно проверяются уклонение и крит. Серия прекращается при смерти цели."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C036",
+      "characterId": "timur_golubenkov",
+      "characterName": "Тимур Голубёнков",
+      "name": "Разогрев перед каткой",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 скорости на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C037",
+      "characterId": "timur_golubenkov",
+      "characterName": "Тимур Голубёнков",
+      "name": "Старые рефлексы",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C038",
+      "characterId": "timur_golubenkov",
+      "characterName": "Тимур Голубёнков",
+      "name": "Помню эту карту",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 атаки и +2 защиты на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C039",
+      "characterId": "timur_golubenkov",
+      "characterName": "Тимур Голубёнков",
+      "name": "Когда-то я был хорош",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "2 удара по 4 фиксированного урона (уменьшается на защиту цели); каждый отдельно проверяет уклонение и крит.",
+        "cooldown": 3,
+        "resolutionNote": "Два отдельных попадания по 4 фиксированного урона. Каждый удар: max(1, 4 − текущая защита цели); отдельно проверяются уклонение и крит. Если цель погибла, второй удар отменяется."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C040",
+      "characterId": "timur_golubenkov",
+      "characterName": "Тимур Голубёнков",
+      "name": "Раз в году, но метко",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "6 прямого урона; нельзя уклониться, крит невозможен.",
+        "cooldown": 4,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C041",
+      "characterId": "nikita_bogadov",
+      "characterName": "Никита Богадов (Бага)",
+      "name": "Повторить заказ",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Лечение 3 HP.",
+        "cooldown": 2,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C042",
+      "characterId": "nikita_bogadov",
+      "characterName": "Никита Богадов (Бага)",
+      "name": "Бармен на смене",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты и +1 атака на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C043",
+      "characterId": "nikita_bogadov",
+      "characterName": "Никита Богадов (Бага)",
+      "name": "You'll Never Walk Alone",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Все 3 союзника получают +2 атаки на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C044",
+      "characterId": "nikita_bogadov",
+      "characterName": "Никита Богадов (Бага)",
+      "name": "Красно-белый характер",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "5 фиксированного урона (уменьшается на защиту цели) и +2 защиты на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "5 фиксированного урона: max(1, 5 − текущая защита цели); дополнительно +2 защиты Баге на 1 раунд."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C045",
+      "characterId": "nikita_bogadov",
+      "characterName": "Никита Богадов (Бага)",
+      "name": "Последний раунд в баре",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "5 фиксированного урона (уменьшается на защиту цели), лечение 4 HP и +2 атаки на 1 раунд.",
+        "cooldown": 4,
+        "resolutionNote": "5 фиксированного урона: max(1, 5 − текущая защита цели); затем лечение Баги на 4 HP и +2 атаки на 1 раунд."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C046",
+      "characterId": "sergey_ilyukhin",
+      "characterName": "Сергей Ильюхин",
+      "name": "А водички принесите",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Лечение 3 HP.",
+        "cooldown": 2,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C047",
+      "characterId": "sergey_ilyukhin",
+      "characterName": "Сергей Ильюхин",
+      "name": "Глоток свежести",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C048",
+      "characterId": "sergey_ilyukhin",
+      "characterName": "Сергей Ильюхин",
+      "name": "Бегуны Кайфологи",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 скорости на 2 раунда.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C049",
+      "characterId": "sergey_ilyukhin",
+      "characterName": "Сергей Ильюхин",
+      "name": "Я не понял мем",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки и −1 скорость на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C050",
+      "characterId": "sergey_ilyukhin",
+      "characterName": "Сергей Ильюхин",
+      "name": "Водный марафон",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Лечение 5 HP; +2 защиты и +1 скорость на 2 раунда.",
+        "cooldown": 4,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C051",
+      "characterId": "anatoly_bragin",
+      "characterName": "Анатолий Брагин",
+      "name": "Ну что, по одной?",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C052",
+      "characterId": "anatoly_bragin",
+      "characterName": "Анатолий Брагин",
+      "name": "Душа компании",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+3 защиты на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C053",
+      "characterId": "anatoly_bragin",
+      "characterName": "Анатолий Брагин",
+      "name": "На посошок",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Лечение 4 HP и +1 атака на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C054",
+      "characterId": "anatoly_bragin",
+      "characterName": "Анатолий Брагин",
+      "name": "Последний на танцполе",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты на 2 раунда; лечение 1 HP в конце своего хода в течение 2 ходов.",
+        "cooldown": 3,
+        "resolutionNote": "+2 защиты на 2 раунда. Дополнительно лечение 1 HP в конце хода Анатолия, применившего способность, и в конце его следующего собственного хода (два срабатывания). Не лечит погибшего бойца и не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C055",
+      "characterId": "anatoly_bragin",
+      "characterName": "Анатолий Брагин",
+      "name": "Самарский размах",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Лечение 5 HP; +2 атаки и +2 защиты на 1 раунд.",
+        "cooldown": 4,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C056",
+      "characterId": "maxim_sapozhnikov",
+      "characterName": "Максим Сапожников",
+      "name": "Командир сказал",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C057",
+      "characterId": "maxim_sapozhnikov",
+      "characterName": "Максим Сапожников",
+      "name": "Переговоры окончены",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C058",
+      "characterId": "maxim_sapozhnikov",
+      "characterName": "Максим Сапожников",
+      "name": "Собрать отряд",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Все 3 союзника получают +2 защиты на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C059",
+      "characterId": "maxim_sapozhnikov",
+      "characterName": "Максим Сапожников",
+      "name": "Исторический манёвр",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "5 прямого урона и +2 защиты на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C060",
+      "characterId": "maxim_sapozhnikov",
+      "characterName": "Максим Сапожников",
+      "name": "Приказ командира",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Все 3 союзника +2 атаки и +2 защиты на 1 раунд; Максим лечится на 3 HP.",
+        "cooldown": 4,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C061",
+      "characterId": "mikhail_sokolov",
+      "characterName": "Михаил Соколов",
+      "name": "Перезагрузочка",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Лечение 3 HP.",
+        "cooldown": 2,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C062",
+      "characterId": "mikhail_sokolov",
+      "characterName": "Михаил Соколов",
+      "name": "Системное обновление",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты и +1 скорость на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C063",
+      "characterId": "mikhail_sokolov",
+      "characterName": "Михаил Соколов",
+      "name": "Администратор системы",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Себе +2 защиты; противнику −2 атаки на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C064",
+      "characterId": "mikhail_sokolov",
+      "characterName": "Михаил Соколов",
+      "name": "Московская прописка",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+3 защиты на 2 раунда и лечение 3 HP.",
+        "cooldown": 3,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C065",
+      "characterId": "mikhail_sokolov",
+      "characterName": "Михаил Соколов",
+      "name": "Ипотека одобрена",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Себе +3 защиты, противнику −2 атаки на 2 раунда; лечение 4 HP.",
+        "cooldown": 4,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C066",
+      "characterId": "vanya_dyba",
+      "characterName": "Ваня Дыба",
+      "name": "Первый выход на сцену",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 скорости на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C067",
+      "characterId": "vanya_dyba",
+      "characterName": "Ваня Дыба",
+      "name": "Шутка зашла",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C068",
+      "characterId": "vanya_dyba",
+      "characterName": "Ваня Дыба",
+      "name": "Тектоник возвращается",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 скорости и +1 атака на 2 раунда.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C069",
+      "characterId": "vanya_dyba",
+      "characterName": "Ваня Дыба",
+      "name": "Импровизация",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Случайно: 6 прямого урона ИЛИ лечение 5 HP ИЛИ +2 атаки и +2 защиты на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Случайный выбор с равными шансами 1/3: 6 прямого урона противнику ИЛИ лечение Вани на 5 HP ИЛИ +2 атаки и +2 защиты Ване на 1 раунд."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C070",
+      "characterId": "vanya_dyba",
+      "characterName": "Ваня Дыба",
+      "name": "Дыба шоу",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "5 фиксированного урона (уменьшается на защиту цели), лечение 4 HP и +2 скорости на 1 раунд.",
+        "cooldown": 4,
+        "resolutionNote": "5 фиксированного урона: max(1, 5 − текущая защита цели); затем лечение Вани на 4 HP и +2 скорости на 1 раунд."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C071",
+      "characterId": "arseniy_lityazhinsky",
+      "characterName": "Арсений Литяжинский",
+      "name": "А давайте я вам расскажу",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C072",
+      "characterId": "arseniy_lityazhinsky",
+      "characterName": "Арсений Литяжинский",
+      "name": "Коммерческое предложение",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 атаки и +1 защита на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C073",
+      "characterId": "arseniy_lityazhinsky",
+      "characterName": "Арсений Литяжинский",
+      "name": "Согласовано с руководством",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "5 прямого урона и лечение 3 HP.",
+        "cooldown": 3,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C074",
+      "characterId": "arseniy_lityazhinsky",
+      "characterName": "Арсений Литяжинский",
+      "name": "На кууухниии!",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Все 3 союзника получают +2 атаки на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C075",
+      "characterId": "arseniy_lityazhinsky",
+      "characterName": "Арсений Литяжинский",
+      "name": "План продаж перевыполнен",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "6 прямого урона, лечение 4 HP и +2 атаки на 1 раунд.",
+        "cooldown": 4,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C076",
+      "characterId": "vitaly_yudkin",
+      "characterName": "Виталий Юдкин (Депутат)",
+      "name": "Прошу слова",
+      "rarity": "common",
+      "rarityName": "Обычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C077",
+      "characterId": "vitaly_yudkin",
+      "characterName": "Виталий Юдкин (Депутат)",
+      "name": "Заседание объявляется открытым",
+      "rarity": "uncommon",
+      "rarityName": "Необычная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "+2 защиты и +1 скорость на 1 раунд.",
+        "cooldown": 2,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C078",
+      "characterId": "vitaly_yudkin",
+      "characterName": "Виталий Юдкин (Депутат)",
+      "name": "Поправка принята",
+      "rarity": "rare",
+      "rarityName": "Редкая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки, себе +2 атаки на 1 раунд.",
+        "cooldown": 3,
+        "resolutionNote": "Эффект применяется к указанному персонажу/цели; длительность и ограничения — по общим правилам боя."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C079",
+      "characterId": "vitaly_yudkin",
+      "characterName": "Виталий Юдкин (Депутат)",
+      "name": "Внеплановое заседание",
+      "rarity": "epic",
+      "rarityName": "Эпическая",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "6 прямого урона.",
+        "cooldown": 3,
+        "resolutionNote": "Прямой урон игнорирует защиту. Фиксированный урон уменьшается на текущую защиту цели, минимум до 1."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    },
+    {
+      "id": "C080",
+      "characterId": "vitaly_yudkin",
+      "characterName": "Виталий Юдкин (Депутат)",
+      "name": "Постановление обязательно к исполнению",
+      "rarity": "legendary",
+      "rarityName": "Легендарная",
+      "stats": {
+        "hp": 24,
+        "attack": 7,
+        "defense": 4,
+        "speed": 6
+      },
+      "ability": {
+        "text": "Противник −2 атаки и −1 скорость; себе +3 защиты и лечение 4 HP; эффекты характеристик на 1 раунд.",
+        "cooldown": 4,
+        "resolutionNote": "Лечение получает сам персонаж карточки, если в тексте явно не указана другая цель. Максимум HP — 24; погибшего бойца не воскрешает."
+      },
+      "quote": null,
+      "dataStatus": "approved",
+      "visualStatus": "tracked_separately"
+    }
+  ],
+  "rulesNotes": [
+    "Все 80 игровых карточек утверждены; визуальный статус учитывается отдельно.",
+    "Базовые характеристики: 24 HP / 7 атака / 4 защита / 6 скорость.",
+    "Перезарядка: обычная 2, необычная 2, редкая 3, эпическая 3, легендарная 4 раунда.",
+    "Фиксированный урон = max(1, указанное значение − текущая защита цели); прямой урон игнорирует защиту.",
+    "Многоударные способности отдельно проверяют уклонение и крит на каждом попадании; после смерти цели серия прекращается.",
+    "Комбинированная способность: сначала урон, затем лечение и усиления применяющего бойца/союзников; эффекты на погибшую цель не применяются; лечение не воскрешает.",
+    "C022 и C024: случайные исходы 50/50; C025: три независимых броска 50/50; C069: три исхода с шансом 1/3.",
+    "C019: дополнительное снижение 1 урона применяется к первому отдельному попаданию в каждом раунде после обычного расчёта, включая прямой урон.",
+    "C054: постепенное лечение срабатывает в конце хода применения и в конце следующего собственного хода.",
+    "Все случайные результаты определяются сервером."
+  ]
+}

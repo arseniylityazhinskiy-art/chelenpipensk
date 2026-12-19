@@ -1,0 +1,1061 @@
+{
+  "strategyOutcomes": [
+    {
+      "mode": "control",
+      "strategy": "ability-forward",
+      "temperament": 0.8,
+      "seed": "20261219:control:ability-forward",
+      "battles": 10000,
+      "sideAWinRate": 49.97,
+      "sideBWinRate": 49.37,
+      "drawRate": 0.66,
+      "avgRounds": 28.4
+    },
+    {
+      "mode": "control",
+      "strategy": "baseline",
+      "temperament": 1,
+      "seed": "20261219:control:baseline",
+      "battles": 10000,
+      "sideAWinRate": 49.27,
+      "sideBWinRate": 49.67,
+      "drawRate": 1.06,
+      "avgRounds": 28.17
+    },
+    {
+      "mode": "control",
+      "strategy": "cautious",
+      "temperament": 1.25,
+      "seed": "20261219:control:cautious",
+      "battles": 10000,
+      "sideAWinRate": 49.49,
+      "sideBWinRate": 49.47,
+      "drawRate": 1.04,
+      "avgRounds": 27.64
+    },
+    {
+      "mode": "cards",
+      "strategy": "ability-forward",
+      "temperament": 0.8,
+      "seed": "20261219:cards:ability-forward",
+      "battles": 10000,
+      "sideAWinRate": 50.14,
+      "sideBWinRate": 49.01,
+      "drawRate": 0.85,
+      "avgRounds": 29.1
+    },
+    {
+      "mode": "cards",
+      "strategy": "baseline",
+      "temperament": 1,
+      "seed": "20261219:cards:baseline",
+      "battles": 10000,
+      "sideAWinRate": 49.5,
+      "sideBWinRate": 49.53,
+      "drawRate": 0.97,
+      "avgRounds": 29.01
+    },
+    {
+      "mode": "cards",
+      "strategy": "cautious",
+      "temperament": 1.25,
+      "seed": "20261219:cards:cautious",
+      "battles": 10000,
+      "sideAWinRate": 48.84,
+      "sideBWinRate": 50.14,
+      "drawRate": 1.02,
+      "avgRounds": 28.89
+    }
+  ],
+  "sensitivity": [
+    {
+      "mode": "control",
+      "characterWinRateSensitivity": [
+        {
+          "id": "sergey_feoktistov",
+          "name": "Сергей Феоктистов",
+          "baselineWinRate": 60.46,
+          "minWinRate": 56.8,
+          "maxWinRate": 61.28,
+          "rangePp": 4.48
+        },
+        {
+          "id": "pavel_ilyin",
+          "name": "Павел Ильин",
+          "baselineWinRate": 41.24,
+          "minWinRate": 40.42,
+          "maxWinRate": 44.44,
+          "rangePp": 4.01
+        },
+        {
+          "id": "gleb_kozlenko",
+          "name": "Глеб Козленко",
+          "baselineWinRate": 73.09,
+          "minWinRate": 71.35,
+          "maxWinRate": 75.2,
+          "rangePp": 3.85
+        },
+        {
+          "id": "vitaly_yudkin",
+          "name": "Виталий Юдкин (Депутат)",
+          "baselineWinRate": 45.77,
+          "minWinRate": 44.63,
+          "maxWinRate": 48.14,
+          "rangePp": 3.51
+        },
+        {
+          "id": "nikita_yudaev",
+          "name": "Никита Юдаев",
+          "baselineWinRate": 42.08,
+          "minWinRate": 41.53,
+          "maxWinRate": 44.74,
+          "rangePp": 3.21
+        },
+        {
+          "id": "anatoly_bragin",
+          "name": "Анатолий Брагин",
+          "baselineWinRate": 39.57,
+          "minWinRate": 37.15,
+          "maxWinRate": 39.98,
+          "rangePp": 2.83
+        },
+        {
+          "id": "vanya_dyba",
+          "name": "Ваня Дыба",
+          "baselineWinRate": 37.59,
+          "minWinRate": 35.26,
+          "maxWinRate": 37.59,
+          "rangePp": 2.32
+        },
+        {
+          "id": "timur_golubenkov",
+          "name": "Тимур Голубёнков",
+          "baselineWinRate": 44.5,
+          "minWinRate": 43.14,
+          "maxWinRate": 44.88,
+          "rangePp": 1.74
+        },
+        {
+          "id": "maxim_sapozhnikov",
+          "name": "Максим Сапожников",
+          "baselineWinRate": 45.36,
+          "minWinRate": 44.4,
+          "maxWinRate": 46.1,
+          "rangePp": 1.7
+        },
+        {
+          "id": "mikhail_sokolov",
+          "name": "Михаил Соколов",
+          "baselineWinRate": 35.77,
+          "minWinRate": 35.77,
+          "maxWinRate": 37.16,
+          "rangePp": 1.39
+        },
+        {
+          "id": "nikita_bogadov",
+          "name": "Никита Богадов (Бага)",
+          "baselineWinRate": 45.69,
+          "minWinRate": 45.69,
+          "maxWinRate": 47.02,
+          "rangePp": 1.32
+        },
+        {
+          "id": "anatoly_losev",
+          "name": "Анатолий Лосев",
+          "baselineWinRate": 40.28,
+          "minWinRate": 39.99,
+          "maxWinRate": 41.17,
+          "rangePp": 1.18
+        },
+        {
+          "id": "sergey_ilyukhin",
+          "name": "Сергей Ильюхин",
+          "baselineWinRate": 62.14,
+          "minWinRate": 62.14,
+          "maxWinRate": 63.23,
+          "rangePp": 1.09
+        },
+        {
+          "id": "anton_mosalev",
+          "name": "Антон Мосалев",
+          "baselineWinRate": 53.21,
+          "minWinRate": 52.87,
+          "maxWinRate": 53.6,
+          "rangePp": 0.73
+        },
+        {
+          "id": "danila_polushin",
+          "name": "Данила Полушин",
+          "baselineWinRate": 88.7,
+          "minWinRate": 88.7,
+          "maxWinRate": 89.39,
+          "rangePp": 0.69
+        },
+        {
+          "id": "arseniy_lityazhinsky",
+          "name": "Арсений Литяжинский",
+          "baselineWinRate": 36.15,
+          "minWinRate": 36.11,
+          "maxWinRate": 36.5,
+          "rangePp": 0.39
+        }
+      ],
+      "cardWinRateSensitivity": []
+    },
+    {
+      "mode": "cards",
+      "characterWinRateSensitivity": [
+        {
+          "id": "arseniy_lityazhinsky",
+          "name": "Арсений Литяжинский",
+          "baselineWinRate": 37.96,
+          "minWinRate": 35.68,
+          "maxWinRate": 42.99,
+          "rangePp": 7.32
+        },
+        {
+          "id": "gleb_kozlenko",
+          "name": "Глеб Козленко",
+          "baselineWinRate": 73.2,
+          "minWinRate": 69.99,
+          "maxWinRate": 76.23,
+          "rangePp": 6.25
+        },
+        {
+          "id": "anton_mosalev",
+          "name": "Антон Мосалев",
+          "baselineWinRate": 57.01,
+          "minWinRate": 54.1,
+          "maxWinRate": 58.12,
+          "rangePp": 4.02
+        },
+        {
+          "id": "sergey_ilyukhin",
+          "name": "Сергей Ильюхин",
+          "baselineWinRate": 66.79,
+          "minWinRate": 65.86,
+          "maxWinRate": 69.87,
+          "rangePp": 4.01
+        },
+        {
+          "id": "timur_golubenkov",
+          "name": "Тимур Голубёнков",
+          "baselineWinRate": 45.42,
+          "minWinRate": 42.55,
+          "maxWinRate": 45.42,
+          "rangePp": 2.87
+        },
+        {
+          "id": "nikita_bogadov",
+          "name": "Никита Богадов (Бага)",
+          "baselineWinRate": 45.63,
+          "minWinRate": 44.1,
+          "maxWinRate": 46.76,
+          "rangePp": 2.66
+        },
+        {
+          "id": "mikhail_sokolov",
+          "name": "Михаил Соколов",
+          "baselineWinRate": 39.25,
+          "minWinRate": 38.93,
+          "maxWinRate": 41.44,
+          "rangePp": 2.51
+        },
+        {
+          "id": "pavel_ilyin",
+          "name": "Павел Ильин",
+          "baselineWinRate": 43.3,
+          "minWinRate": 41.19,
+          "maxWinRate": 43.3,
+          "rangePp": 2.1
+        },
+        {
+          "id": "vanya_dyba",
+          "name": "Ваня Дыба",
+          "baselineWinRate": 30.56,
+          "minWinRate": 28.49,
+          "maxWinRate": 30.56,
+          "rangePp": 2.07
+        },
+        {
+          "id": "nikita_yudaev",
+          "name": "Никита Юдаев",
+          "baselineWinRate": 38.33,
+          "minWinRate": 38.33,
+          "maxWinRate": 40.29,
+          "rangePp": 1.96
+        },
+        {
+          "id": "anatoly_losev",
+          "name": "Анатолий Лосев",
+          "baselineWinRate": 42.73,
+          "minWinRate": 42.73,
+          "maxWinRate": 44.44,
+          "rangePp": 1.71
+        },
+        {
+          "id": "danila_polushin",
+          "name": "Данила Полушин",
+          "baselineWinRate": 87.69,
+          "minWinRate": 87.61,
+          "maxWinRate": 88.82,
+          "rangePp": 1.2
+        },
+        {
+          "id": "vitaly_yudkin",
+          "name": "Виталий Юдкин (Депутат)",
+          "baselineWinRate": 46.92,
+          "minWinRate": 46.1,
+          "maxWinRate": 47.18,
+          "rangePp": 1.08
+        },
+        {
+          "id": "maxim_sapozhnikov",
+          "name": "Максим Сапожников",
+          "baselineWinRate": 48.21,
+          "minWinRate": 47.43,
+          "maxWinRate": 48.39,
+          "rangePp": 0.96
+        },
+        {
+          "id": "anatoly_bragin",
+          "name": "Анатолий Брагин",
+          "baselineWinRate": 30.77,
+          "minWinRate": 30.67,
+          "maxWinRate": 31.42,
+          "rangePp": 0.75
+        },
+        {
+          "id": "sergey_feoktistov",
+          "name": "Сергей Феоктистов",
+          "baselineWinRate": 59.72,
+          "minWinRate": 59.41,
+          "maxWinRate": 60.1,
+          "rangePp": 0.69
+        }
+      ],
+      "cardWinRateSensitivity": [
+        {
+          "id": "C073",
+          "baselineWinRate": 49.36,
+          "minWinRate": 47.18,
+          "maxWinRate": 60.93,
+          "winRateRangePp": 13.75,
+          "minBattleUseRate": 89.78,
+          "maxBattleUseRate": 94.87
+        },
+        {
+          "id": "C011",
+          "baselineWinRate": 72.89,
+          "minWinRate": 63.24,
+          "maxWinRate": 75.35,
+          "winRateRangePp": 12.12,
+          "minBattleUseRate": 27.74,
+          "maxBattleUseRate": 36.25
+        },
+        {
+          "id": "C075",
+          "baselineWinRate": 55.31,
+          "minWinRate": 50.74,
+          "maxWinRate": 62.02,
+          "winRateRangePp": 11.28,
+          "minBattleUseRate": 96.68,
+          "maxBattleUseRate": 97.17
+        },
+        {
+          "id": "C047",
+          "baselineWinRate": 60.19,
+          "minWinRate": 59.47,
+          "maxWinRate": 68.21,
+          "winRateRangePp": 8.74,
+          "minBattleUseRate": 50.06,
+          "maxBattleUseRate": 66.71
+        },
+        {
+          "id": "C072",
+          "baselineWinRate": 27.38,
+          "minWinRate": 21.87,
+          "maxWinRate": 29.75,
+          "winRateRangePp": 7.88,
+          "minBattleUseRate": 86.42,
+          "maxBattleUseRate": 95.92
+        },
+        {
+          "id": "C002",
+          "baselineWinRate": 56.45,
+          "minWinRate": 51.5,
+          "maxWinRate": 58.54,
+          "winRateRangePp": 7.04,
+          "minBattleUseRate": 36.71,
+          "maxBattleUseRate": 45.25
+        },
+        {
+          "id": "C015",
+          "baselineWinRate": 70.16,
+          "minWinRate": 67.33,
+          "maxWinRate": 73.87,
+          "winRateRangePp": 6.55,
+          "minBattleUseRate": 88.67,
+          "maxBattleUseRate": 90.18
+        },
+        {
+          "id": "C032",
+          "baselineWinRate": 56.91,
+          "minWinRate": 55.12,
+          "maxWinRate": 61.59,
+          "winRateRangePp": 6.47,
+          "minBattleUseRate": 39.73,
+          "maxBattleUseRate": 47.07
+        },
+        {
+          "id": "C022",
+          "baselineWinRate": 37.84,
+          "minWinRate": 35.3,
+          "maxWinRate": 41.77,
+          "winRateRangePp": 6.46,
+          "minBattleUseRate": 53.62,
+          "maxBattleUseRate": 69.2
+        },
+        {
+          "id": "C069",
+          "baselineWinRate": 37.4,
+          "minWinRate": 30.97,
+          "maxWinRate": 37.4,
+          "winRateRangePp": 6.43,
+          "minBattleUseRate": 91.93,
+          "maxBattleUseRate": 94.1
+        },
+        {
+          "id": "C070",
+          "baselineWinRate": 35.54,
+          "minWinRate": 30.72,
+          "maxWinRate": 37.06,
+          "winRateRangePp": 6.34,
+          "minBattleUseRate": 94.96,
+          "maxBattleUseRate": 97.38
+        },
+        {
+          "id": "C040",
+          "baselineWinRate": 54.78,
+          "minWinRate": 50.15,
+          "maxWinRate": 56.34,
+          "winRateRangePp": 6.19,
+          "minBattleUseRate": 76.72,
+          "maxBattleUseRate": 83.48
+        },
+        {
+          "id": "C031",
+          "baselineWinRate": 53.56,
+          "minWinRate": 47.47,
+          "maxWinRate": 53.56,
+          "winRateRangePp": 6.09,
+          "minBattleUseRate": 32.6,
+          "maxBattleUseRate": 45.69
+        },
+        {
+          "id": "C043",
+          "baselineWinRate": 47.81,
+          "minWinRate": 41.97,
+          "maxWinRate": 47.81,
+          "winRateRangePp": 5.84,
+          "minBattleUseRate": 36.39,
+          "maxBattleUseRate": 44.72
+        },
+        {
+          "id": "C001",
+          "baselineWinRate": 55.03,
+          "minWinRate": 55.03,
+          "maxWinRate": 60.83,
+          "winRateRangePp": 5.8,
+          "minBattleUseRate": 28.66,
+          "maxBattleUseRate": 41.98
+        },
+        {
+          "id": "C067",
+          "baselineWinRate": 24.8,
+          "minWinRate": 21.24,
+          "maxWinRate": 26.95,
+          "winRateRangePp": 5.71,
+          "minBattleUseRate": 84.95,
+          "maxBattleUseRate": 89.31
+        },
+        {
+          "id": "C007",
+          "baselineWinRate": 36.52,
+          "minWinRate": 36.52,
+          "maxWinRate": 42.2,
+          "winRateRangePp": 5.69,
+          "minBattleUseRate": 30.88,
+          "maxBattleUseRate": 46.06
+        },
+        {
+          "id": "C063",
+          "baselineWinRate": 34.19,
+          "minWinRate": 30.42,
+          "maxWinRate": 35.84,
+          "winRateRangePp": 5.41,
+          "minBattleUseRate": 81.82,
+          "maxBattleUseRate": 87.76
+        },
+        {
+          "id": "C056",
+          "baselineWinRate": 42.25,
+          "minWinRate": 42.25,
+          "maxWinRate": 47.65,
+          "winRateRangePp": 5.4,
+          "minBattleUseRate": 53.92,
+          "maxBattleUseRate": 72.73
+        },
+        {
+          "id": "C066",
+          "baselineWinRate": 27.35,
+          "minWinRate": 24.79,
+          "maxWinRate": 30.07,
+          "winRateRangePp": 5.29,
+          "minBattleUseRate": 43.4,
+          "maxBattleUseRate": 78.45
+        },
+        {
+          "id": "C005",
+          "baselineWinRate": 72.41,
+          "minWinRate": 70.93,
+          "maxWinRate": 76.05,
+          "winRateRangePp": 5.12,
+          "minBattleUseRate": 72.62,
+          "maxBattleUseRate": 76.31
+        },
+        {
+          "id": "C052",
+          "baselineWinRate": 32.74,
+          "minWinRate": 29.19,
+          "maxWinRate": 34.29,
+          "winRateRangePp": 5.09,
+          "minBattleUseRate": 62.86,
+          "maxBattleUseRate": 73.7
+        },
+        {
+          "id": "C009",
+          "baselineWinRate": 34.35,
+          "minWinRate": 32.39,
+          "maxWinRate": 37.11,
+          "winRateRangePp": 4.72,
+          "minBattleUseRate": 51.84,
+          "maxBattleUseRate": 63.84
+        },
+        {
+          "id": "C050",
+          "baselineWinRate": 79.86,
+          "minWinRate": 77.05,
+          "maxWinRate": 81.68,
+          "winRateRangePp": 4.64,
+          "minBattleUseRate": 90.44,
+          "maxBattleUseRate": 94.52
+        },
+        {
+          "id": "C037",
+          "baselineWinRate": 41.31,
+          "minWinRate": 36.68,
+          "maxWinRate": 41.31,
+          "winRateRangePp": 4.63,
+          "minBattleUseRate": 61.05,
+          "maxBattleUseRate": 68.14
+        },
+        {
+          "id": "C038",
+          "baselineWinRate": 38.34,
+          "minWinRate": 33.72,
+          "maxWinRate": 38.36,
+          "winRateRangePp": 4.63,
+          "minBattleUseRate": 73.15,
+          "maxBattleUseRate": 82.42
+        },
+        {
+          "id": "C065",
+          "baselineWinRate": 50.34,
+          "minWinRate": 49.44,
+          "maxWinRate": 54,
+          "winRateRangePp": 4.57,
+          "minBattleUseRate": 97.12,
+          "maxBattleUseRate": 98.65
+        },
+        {
+          "id": "C029",
+          "baselineWinRate": 48.25,
+          "minWinRate": 47.03,
+          "maxWinRate": 51.51,
+          "winRateRangePp": 4.48,
+          "minBattleUseRate": 78.34,
+          "maxBattleUseRate": 82.53
+        },
+        {
+          "id": "C014",
+          "baselineWinRate": 85.87,
+          "minWinRate": 84.39,
+          "maxWinRate": 88.71,
+          "winRateRangePp": 4.32,
+          "minBattleUseRate": 78.73,
+          "maxBattleUseRate": 83.4
+        },
+        {
+          "id": "C057",
+          "baselineWinRate": 43.38,
+          "minWinRate": 39.1,
+          "maxWinRate": 43.38,
+          "winRateRangePp": 4.28,
+          "minBattleUseRate": 66.05,
+          "maxBattleUseRate": 72.12
+        },
+        {
+          "id": "C028",
+          "baselineWinRate": 39.76,
+          "minWinRate": 39.76,
+          "maxWinRate": 44.03,
+          "winRateRangePp": 4.27,
+          "minBattleUseRate": 22.19,
+          "maxBattleUseRate": 37.4
+        },
+        {
+          "id": "C044",
+          "baselineWinRate": 42.52,
+          "minWinRate": 42.52,
+          "maxWinRate": 46.71,
+          "winRateRangePp": 4.19,
+          "minBattleUseRate": 52.13,
+          "maxBattleUseRate": 62.19
+        },
+        {
+          "id": "C030",
+          "baselineWinRate": 49.94,
+          "minWinRate": 48.44,
+          "maxWinRate": 52.58,
+          "winRateRangePp": 4.13,
+          "minBattleUseRate": 67.11,
+          "maxBattleUseRate": 74.83
+        },
+        {
+          "id": "C078",
+          "baselineWinRate": 45.62,
+          "minWinRate": 41.51,
+          "maxWinRate": 45.62,
+          "winRateRangePp": 4.11,
+          "minBattleUseRate": 46.55,
+          "maxBattleUseRate": 59.45
+        },
+        {
+          "id": "C036",
+          "baselineWinRate": 45.27,
+          "minWinRate": 41.24,
+          "maxWinRate": 45.27,
+          "winRateRangePp": 4.03,
+          "minBattleUseRate": 24.02,
+          "maxBattleUseRate": 43.51
+        },
+        {
+          "id": "C012",
+          "baselineWinRate": 70.13,
+          "minWinRate": 70.13,
+          "maxWinRate": 74.16,
+          "winRateRangePp": 4.03,
+          "minBattleUseRate": 23.55,
+          "maxBattleUseRate": 32.8
+        },
+        {
+          "id": "C077",
+          "baselineWinRate": 45.75,
+          "minWinRate": 41.77,
+          "maxWinRate": 45.75,
+          "winRateRangePp": 3.98,
+          "minBattleUseRate": 43.07,
+          "maxBattleUseRate": 53.6
+        },
+        {
+          "id": "C013",
+          "baselineWinRate": 66.99,
+          "minWinRate": 65.02,
+          "maxWinRate": 68.94,
+          "winRateRangePp": 3.92,
+          "minBattleUseRate": 65.27,
+          "maxBattleUseRate": 69.75
+        },
+        {
+          "id": "C008",
+          "baselineWinRate": 39.23,
+          "minWinRate": 36.65,
+          "maxWinRate": 40.47,
+          "winRateRangePp": 3.82,
+          "minBattleUseRate": 54.53,
+          "maxBattleUseRate": 66.88
+        },
+        {
+          "id": "C004",
+          "baselineWinRate": 58.94,
+          "minWinRate": 55.27,
+          "maxWinRate": 58.94,
+          "winRateRangePp": 3.67,
+          "minBattleUseRate": 66.18,
+          "maxBattleUseRate": 74.51
+        },
+        {
+          "id": "C033",
+          "baselineWinRate": 52.61,
+          "minWinRate": 48.95,
+          "maxWinRate": 52.61,
+          "winRateRangePp": 3.66,
+          "minBattleUseRate": 58.82,
+          "maxBattleUseRate": 69.1
+        },
+        {
+          "id": "C034",
+          "baselineWinRate": 63.65,
+          "minWinRate": 62.52,
+          "maxWinRate": 66.15,
+          "winRateRangePp": 3.63,
+          "minBattleUseRate": 64.39,
+          "maxBattleUseRate": 73.57
+        },
+        {
+          "id": "C060",
+          "baselineWinRate": 52.66,
+          "minWinRate": 49.05,
+          "maxWinRate": 52.66,
+          "winRateRangePp": 3.61,
+          "minBattleUseRate": 84.99,
+          "maxBattleUseRate": 88.13
+        },
+        {
+          "id": "C064",
+          "baselineWinRate": 45.59,
+          "minWinRate": 45.59,
+          "maxWinRate": 49.13,
+          "winRateRangePp": 3.54,
+          "minBattleUseRate": 89.77,
+          "maxBattleUseRate": 92
+        },
+        {
+          "id": "C058",
+          "baselineWinRate": 43.25,
+          "minWinRate": 40.77,
+          "maxWinRate": 44.25,
+          "winRateRangePp": 3.48,
+          "minBattleUseRate": 71.49,
+          "maxBattleUseRate": 79.34
+        },
+        {
+          "id": "C059",
+          "baselineWinRate": 59.42,
+          "minWinRate": 59.42,
+          "maxWinRate": 62.88,
+          "winRateRangePp": 3.46,
+          "minBattleUseRate": 88.49,
+          "maxBattleUseRate": 91.69
+        },
+        {
+          "id": "C027",
+          "baselineWinRate": 39.64,
+          "minWinRate": 37.83,
+          "maxWinRate": 40.98,
+          "winRateRangePp": 3.15,
+          "minBattleUseRate": 22.72,
+          "maxBattleUseRate": 35.96
+        },
+        {
+          "id": "C042",
+          "baselineWinRate": 41.23,
+          "minWinRate": 40.59,
+          "maxWinRate": 43.61,
+          "winRateRangePp": 3.02,
+          "minBattleUseRate": 49.23,
+          "maxBattleUseRate": 56.52
+        },
+        {
+          "id": "C023",
+          "baselineWinRate": 43.36,
+          "minWinRate": 40.37,
+          "maxWinRate": 43.36,
+          "winRateRangePp": 2.99,
+          "minBattleUseRate": 59.89,
+          "maxBattleUseRate": 68.13
+        },
+        {
+          "id": "C049",
+          "baselineWinRate": 60.91,
+          "minWinRate": 60.91,
+          "maxWinRate": 63.89,
+          "winRateRangePp": 2.97,
+          "minBattleUseRate": 71.83,
+          "maxBattleUseRate": 76.33
+        },
+        {
+          "id": "C055",
+          "baselineWinRate": 28.5,
+          "minWinRate": 28.5,
+          "maxWinRate": 31.45,
+          "winRateRangePp": 2.95,
+          "minBattleUseRate": 81.11,
+          "maxBattleUseRate": 84.01
+        },
+        {
+          "id": "C076",
+          "baselineWinRate": 43.4,
+          "minWinRate": 43.4,
+          "maxWinRate": 46.25,
+          "winRateRangePp": 2.84,
+          "minBattleUseRate": 34.52,
+          "maxBattleUseRate": 46.6
+        },
+        {
+          "id": "C035",
+          "baselineWinRate": 59.16,
+          "minWinRate": 56.32,
+          "maxWinRate": 59.16,
+          "winRateRangePp": 2.83,
+          "minBattleUseRate": 27.54,
+          "maxBattleUseRate": 38.7
+        },
+        {
+          "id": "C017",
+          "baselineWinRate": 86.42,
+          "minWinRate": 85.47,
+          "maxWinRate": 88.19,
+          "winRateRangePp": 2.72,
+          "minBattleUseRate": 0,
+          "maxBattleUseRate": 7.46
+        },
+        {
+          "id": "C041",
+          "baselineWinRate": 44.82,
+          "minWinRate": 43.34,
+          "maxWinRate": 46.02,
+          "winRateRangePp": 2.68,
+          "minBattleUseRate": 39.95,
+          "maxBattleUseRate": 44.12
+        },
+        {
+          "id": "C016",
+          "baselineWinRate": 86.24,
+          "minWinRate": 84.91,
+          "maxWinRate": 87.47,
+          "winRateRangePp": 2.56,
+          "minBattleUseRate": 25.73,
+          "maxBattleUseRate": 34.38
+        },
+        {
+          "id": "C045",
+          "baselineWinRate": 51.89,
+          "minWinRate": 50.07,
+          "maxWinRate": 52.6,
+          "winRateRangePp": 2.53,
+          "minBattleUseRate": 60.75,
+          "maxBattleUseRate": 68.57
+        },
+        {
+          "id": "C074",
+          "baselineWinRate": 27.11,
+          "minWinRate": 27.11,
+          "maxWinRate": 29.57,
+          "winRateRangePp": 2.46,
+          "minBattleUseRate": 85.14,
+          "maxBattleUseRate": 92.91
+        },
+        {
+          "id": "C071",
+          "baselineWinRate": 29.62,
+          "minWinRate": 29.62,
+          "maxWinRate": 32.04,
+          "winRateRangePp": 2.42,
+          "minBattleUseRate": 82.44,
+          "maxBattleUseRate": 87.55
+        },
+        {
+          "id": "C046",
+          "baselineWinRate": 69.06,
+          "minWinRate": 68.84,
+          "maxWinRate": 71.19,
+          "winRateRangePp": 2.35,
+          "minBattleUseRate": 59.57,
+          "maxBattleUseRate": 63.38
+        },
+        {
+          "id": "C010",
+          "baselineWinRate": 46.22,
+          "minWinRate": 45.12,
+          "maxWinRate": 47.46,
+          "winRateRangePp": 2.34,
+          "minBattleUseRate": 70.01,
+          "maxBattleUseRate": 75.91
+        },
+        {
+          "id": "C026",
+          "baselineWinRate": 35.63,
+          "minWinRate": 35.63,
+          "maxWinRate": 37.9,
+          "winRateRangePp": 2.28,
+          "minBattleUseRate": 58.57,
+          "maxBattleUseRate": 61.76
+        },
+        {
+          "id": "C048",
+          "baselineWinRate": 63.43,
+          "minWinRate": 61.78,
+          "maxWinRate": 64.03,
+          "winRateRangePp": 2.25,
+          "minBattleUseRate": 75.89,
+          "maxBattleUseRate": 77.78
+        },
+        {
+          "id": "C024",
+          "baselineWinRate": 46.32,
+          "minWinRate": 44.13,
+          "maxWinRate": 46.32,
+          "winRateRangePp": 2.2,
+          "minBattleUseRate": 60.98,
+          "maxBattleUseRate": 69.2
+        },
+        {
+          "id": "C021",
+          "baselineWinRate": 42.91,
+          "minWinRate": 40.8,
+          "maxWinRate": 42.91,
+          "winRateRangePp": 2.12,
+          "minBattleUseRate": 35.99,
+          "maxBattleUseRate": 49.48
+        },
+        {
+          "id": "C080",
+          "baselineWinRate": 45.82,
+          "minWinRate": 45.82,
+          "maxWinRate": 47.95,
+          "winRateRangePp": 2.12,
+          "minBattleUseRate": 59.23,
+          "maxBattleUseRate": 70.07
+        },
+        {
+          "id": "C068",
+          "baselineWinRate": 27.36,
+          "minWinRate": 27.36,
+          "maxWinRate": 29.43,
+          "winRateRangePp": 2.07,
+          "minBattleUseRate": 90.09,
+          "maxBattleUseRate": 92.36
+        },
+        {
+          "id": "C003",
+          "baselineWinRate": 56.23,
+          "minWinRate": 54.55,
+          "maxWinRate": 56.23,
+          "winRateRangePp": 1.69,
+          "minBattleUseRate": 57.79,
+          "maxBattleUseRate": 67.98
+        },
+        {
+          "id": "C062",
+          "baselineWinRate": 30.92,
+          "minWinRate": 30.92,
+          "maxWinRate": 32.56,
+          "winRateRangePp": 1.63,
+          "minBattleUseRate": 82.16,
+          "maxBattleUseRate": 86.71
+        },
+        {
+          "id": "C006",
+          "baselineWinRate": 35.29,
+          "minWinRate": 35.29,
+          "maxWinRate": 36.88,
+          "winRateRangePp": 1.59,
+          "minBattleUseRate": 51.85,
+          "maxBattleUseRate": 59.19
+        },
+        {
+          "id": "C053",
+          "baselineWinRate": 32.09,
+          "minWinRate": 30.93,
+          "maxWinRate": 32.46,
+          "winRateRangePp": 1.53,
+          "minBattleUseRate": 67.93,
+          "maxBattleUseRate": 72.93
+        },
+        {
+          "id": "C039",
+          "baselineWinRate": 47.36,
+          "minWinRate": 45.84,
+          "maxWinRate": 47.36,
+          "winRateRangePp": 1.52,
+          "minBattleUseRate": 31.31,
+          "maxBattleUseRate": 49.41
+        },
+        {
+          "id": "C018",
+          "baselineWinRate": 90.16,
+          "minWinRate": 89.54,
+          "maxWinRate": 91.03,
+          "winRateRangePp": 1.49,
+          "minBattleUseRate": 45.11,
+          "maxBattleUseRate": 64.08
+        },
+        {
+          "id": "C019",
+          "baselineWinRate": 83.83,
+          "minWinRate": 83.83,
+          "maxWinRate": 85.33,
+          "winRateRangePp": 1.49,
+          "minBattleUseRate": 76.07,
+          "maxBattleUseRate": 81.07
+        },
+        {
+          "id": "C025",
+          "baselineWinRate": 46.05,
+          "minWinRate": 44.6,
+          "maxWinRate": 46.05,
+          "winRateRangePp": 1.45,
+          "minBattleUseRate": 54.76,
+          "maxBattleUseRate": 67.28
+        },
+        {
+          "id": "C051",
+          "baselineWinRate": 30.07,
+          "minWinRate": 30.07,
+          "maxWinRate": 31.5,
+          "winRateRangePp": 1.44,
+          "minBattleUseRate": 63.27,
+          "maxBattleUseRate": 68.42
+        },
+        {
+          "id": "C079",
+          "baselineWinRate": 54.03,
+          "minWinRate": 52.6,
+          "maxWinRate": 54.03,
+          "winRateRangePp": 1.43,
+          "minBattleUseRate": 48.63,
+          "maxBattleUseRate": 60.52
+        },
+        {
+          "id": "C020",
+          "baselineWinRate": 91.8,
+          "minWinRate": 91.8,
+          "maxWinRate": 93.06,
+          "winRateRangePp": 1.26,
+          "minBattleUseRate": 90.59,
+          "maxBattleUseRate": 93.91
+        },
+        {
+          "id": "C054",
+          "baselineWinRate": 30.54,
+          "minWinRate": 30.17,
+          "maxWinRate": 30.54,
+          "winRateRangePp": 0.37,
+          "minBattleUseRate": 74.97,
+          "maxBattleUseRate": 78.61
+        },
+        {
+          "id": "C061",
+          "baselineWinRate": 35.21,
+          "minWinRate": 35.21,
+          "maxWinRate": 35.57,
+          "winRateRangePp": 0.36,
+          "minBattleUseRate": 79.63,
+          "maxBattleUseRate": 81.29
+        }
+      ]
+    }
+  ]
+}

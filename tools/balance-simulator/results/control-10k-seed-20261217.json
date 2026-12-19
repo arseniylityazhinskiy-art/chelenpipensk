@@ -1,0 +1,304 @@
+{
+  "mode": "control",
+  "seed": 20261217,
+  "battles": 10000,
+  "wins": {
+    "sideA": 4965,
+    "sideB": 4949,
+    "draws": 86
+  },
+  "averageRounds": 28.12,
+  "characters": [
+    {
+      "character": "Данила Полушин",
+      "appearances": 3723,
+      "teamWinRate": 89.5,
+      "survivorRate": 96.56,
+      "avgDamageDealt": 51.88,
+      "avgDamageReceived": 9.92
+    },
+    {
+      "character": "Глеб Козленко",
+      "appearances": 3827,
+      "teamWinRate": 74.97,
+      "survivorRate": 85.18,
+      "avgDamageDealt": 35.38,
+      "avgDamageReceived": 12.77
+    },
+    {
+      "character": "Сергей Ильюхин",
+      "appearances": 3650,
+      "teamWinRate": 61.62,
+      "survivorRate": 81.97,
+      "avgDamageDealt": 37.71,
+      "avgDamageReceived": 22.56
+    },
+    {
+      "character": "Сергей Феоктистов",
+      "appearances": 3751,
+      "teamWinRate": 59.61,
+      "survivorRate": 75.69,
+      "avgDamageDealt": 17.42,
+      "avgDamageReceived": 14.77
+    },
+    {
+      "character": "Антон Мосалев",
+      "appearances": 3768,
+      "teamWinRate": 53.85,
+      "survivorRate": 71.84,
+      "avgDamageDealt": 11.96,
+      "avgDamageReceived": 12.81
+    },
+    {
+      "character": "Максим Сапожников",
+      "appearances": 3819,
+      "teamWinRate": 47.19,
+      "survivorRate": 67.92,
+      "avgDamageDealt": 18.96,
+      "avgDamageReceived": 22.25
+    },
+    {
+      "character": "Виталий Юдкин (Депутат)",
+      "appearances": 3739,
+      "teamWinRate": 46.32,
+      "survivorRate": 70.5,
+      "avgDamageDealt": 7.81,
+      "avgDamageReceived": 10.46
+    },
+    {
+      "character": "Никита Богадов (Бага)",
+      "appearances": 3700,
+      "teamWinRate": 45.49,
+      "survivorRate": 72.24,
+      "avgDamageDealt": 8.17,
+      "avgDamageReceived": 10.36
+    },
+    {
+      "character": "Тимур Голубёнков",
+      "appearances": 3742,
+      "teamWinRate": 43.96,
+      "survivorRate": 66.44,
+      "avgDamageDealt": 11.22,
+      "avgDamageReceived": 16.33
+    },
+    {
+      "character": "Павел Ильин",
+      "appearances": 3746,
+      "teamWinRate": 42.39,
+      "survivorRate": 64.82,
+      "avgDamageDealt": 3.87,
+      "avgDamageReceived": 15.6
+    },
+    {
+      "character": "Никита Юдаев",
+      "appearances": 3787,
+      "teamWinRate": 41.01,
+      "survivorRate": 67.86,
+      "avgDamageDealt": 6.36,
+      "avgDamageReceived": 12.65
+    },
+    {
+      "character": "Анатолий Лосев",
+      "appearances": 3811,
+      "teamWinRate": 40.83,
+      "survivorRate": 63.11,
+      "avgDamageDealt": 8.17,
+      "avgDamageReceived": 14.18
+    },
+    {
+      "character": "Анатолий Брагин",
+      "appearances": 3632,
+      "teamWinRate": 37.97,
+      "survivorRate": 62.11,
+      "avgDamageDealt": 3.3,
+      "avgDamageReceived": 19.17
+    },
+    {
+      "character": "Михаил Соколов",
+      "appearances": 3730,
+      "teamWinRate": 37.18,
+      "survivorRate": 65.76,
+      "avgDamageDealt": 15.8,
+      "avgDamageReceived": 24.9
+    },
+    {
+      "character": "Ваня Дыба",
+      "appearances": 3847,
+      "teamWinRate": 36.26,
+      "survivorRate": 62,
+      "avgDamageDealt": 12.37,
+      "avgDamageReceived": 22.07
+    },
+    {
+      "character": "Арсений Литяжинский",
+      "appearances": 3728,
+      "teamWinRate": 35.06,
+      "survivorRate": 60.35,
+      "avgDamageDealt": 12.24,
+      "avgDamageReceived": 21.74
+    }
+  ],
+  "cards": [],
+  "rarities": [
+    {
+      "rarity": "Обычная",
+      "appearances": 0,
+      "teamWinRate": 0,
+      "battleAbilityUseRate": 0,
+      "abilityUses": 0
+    },
+    {
+      "rarity": "Необычная",
+      "appearances": 0,
+      "teamWinRate": 0,
+      "battleAbilityUseRate": 0,
+      "abilityUses": 0
+    },
+    {
+      "rarity": "Редкая",
+      "appearances": 0,
+      "teamWinRate": 0,
+      "battleAbilityUseRate": 0,
+      "abilityUses": 0
+    },
+    {
+      "rarity": "Эпическая",
+      "appearances": 0,
+      "teamWinRate": 0,
+      "battleAbilityUseRate": 0,
+      "abilityUses": 0
+    },
+    {
+      "rarity": "Легендарная",
+      "appearances": 0,
+      "teamWinRate": 0,
+      "battleAbilityUseRate": 0,
+      "abilityUses": 0
+    }
+  ],
+  "strongestObservedCombinations": [
+    {
+      "combination": "danila_polushin+gleb_kozlenko+maxim_sapozhnikov",
+      "appearances": 39,
+      "wins": 39,
+      "winRate": 100
+    },
+    {
+      "combination": "anton_mosalev+danila_polushin+nikita_yudaev",
+      "appearances": 33,
+      "wins": 33,
+      "winRate": 100
+    },
+    {
+      "combination": "anatoly_bragin+danila_polushin+gleb_kozlenko",
+      "appearances": 37,
+      "wins": 37,
+      "winRate": 100
+    },
+    {
+      "combination": "anton_mosalev+danila_polushin+gleb_kozlenko",
+      "appearances": 37,
+      "wins": 37,
+      "winRate": 100
+    },
+    {
+      "combination": "danila_polushin+gleb_kozlenko+sergey_feoktistov",
+      "appearances": 37,
+      "wins": 37,
+      "winRate": 100
+    },
+    {
+      "combination": "danila_polushin+pavel_ilyin+sergey_feoktistov",
+      "appearances": 28,
+      "wins": 28,
+      "winRate": 100
+    },
+    {
+      "combination": "danila_polushin+timur_golubenkov+vanya_dyba",
+      "appearances": 21,
+      "wins": 21,
+      "winRate": 100
+    },
+    {
+      "combination": "anatoly_losev+danila_polushin+gleb_kozlenko",
+      "appearances": 33,
+      "wins": 33,
+      "winRate": 100
+    },
+    {
+      "combination": "danila_polushin+nikita_yudaev+sergey_feoktistov",
+      "appearances": 43,
+      "wins": 42,
+      "winRate": 97.67
+    },
+    {
+      "combination": "danila_polushin+gleb_kozlenko+vitaly_yudkin",
+      "appearances": 40,
+      "wins": 39,
+      "winRate": 97.5
+    }
+  ],
+  "weakestObservedCombinations": [
+    {
+      "combination": "anatoly_bragin+arseniy_lityazhinsky+nikita_yudaev",
+      "appearances": 30,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "arseniy_lityazhinsky+nikita_bogadov+pavel_ilyin",
+      "appearances": 33,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "arseniy_lityazhinsky+nikita_yudaev+vanya_dyba",
+      "appearances": 32,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "anatoly_bragin+arseniy_lityazhinsky+vanya_dyba",
+      "appearances": 38,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "anatoly_bragin+anatoly_losev+arseniy_lityazhinsky",
+      "appearances": 45,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "anatoly_losev+arseniy_lityazhinsky+mikhail_sokolov",
+      "appearances": 31,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "mikhail_sokolov+nikita_bogadov+vanya_dyba",
+      "appearances": 32,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "anatoly_bragin+nikita_bogadov+timur_golubenkov",
+      "appearances": 28,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "anatoly_bragin+anatoly_losev+vanya_dyba",
+      "appearances": 37,
+      "wins": 0,
+      "winRate": 0
+    },
+    {
+      "combination": "anatoly_bragin+arseniy_lityazhinsky+nikita_bogadov",
+      "appearances": 34,
+      "wins": 0,
+      "winRate": 0
+    }
+  ],
+  "abilitiesUsed": {}
+}
