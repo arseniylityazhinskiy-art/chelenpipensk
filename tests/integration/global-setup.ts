@@ -1,27 +1,22 @@
-import {
-  applyMigrations,
-  dropDatabase,
-  ensureMigrationPrerequisites,
-  listMigrationFiles,
-  recreateDatabase,
-} from "./harness/database";
+import { deployDatabase } from "../../scripts/db/deploy";
 import { assertSafeTestConfig } from "./harness/config";
+import { dropDatabase, recreateDatabase, toDeploymentTarget } from "./harness/database";
 
 /**
  * Выполняется один раз перед всеми интеграционными тестами.
- * База создаётся заново, миграции применяются только к ней,
- * а teardown удаляет её даже при падении тестов.
+ * База создаётся с нуля (TEMPLATE template0), схема приводится тем же
+ * кодом, что используется при развёртывании, а teardown удаляет базу
+ * даже при падении тестов.
  */
 export default async function setup() {
   const config = assertSafeTestConfig();
-  const files = listMigrationFiles();
 
   await recreateDatabase(config);
-  await ensureMigrationPrerequisites(config);
-  await applyMigrations(config);
+  const deployment = await deployDatabase(toDeploymentTarget(config));
 
   console.log(
-    `[integration] база ${config.database}@${config.host}:${config.port} создана, применено миграций: ${files.length}`,
+    `[integration] база ${config.database}@${config.host}:${config.port} создана, ` +
+      `применено миграций: ${deployment.migrations.length}, каталог ${deployment.catalogVersion} проверен по SHA-256`,
   );
 
   return async () => {

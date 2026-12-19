@@ -1,9 +1,13 @@
 /**
- * Гарантированно удаляет временную тестовую базу после прогона интеграционных тестов.
+ * Гарантированно удаляет временные тестовые базы после прогона интеграционных тестов.
  * Вызывается из CI шагом `if: always()`, поэтому срабатывает и при падении тестов,
  * и при аварийном завершении процесса Vitest (когда teardown не выполнился).
  *
- * Скрипт работает только с именем из TEST_DATABASE_PATTERN на loopback-хосте;
+ * Удаляются основная временная база (PGDATABASE) и все вспомогательные базы
+ * прогона вида chelenpipensk_test_<suffix>, которые создаются отдельными
+ * сценариями развёртывания.
+ *
+ * Скрипт работает только с именами из TEST_DATABASE_PATTERN на loopback-хосте;
  * при любой другой конфигурации он завершается с кодом 1 до выполнения SQL.
  */
 import pg from "pg";
@@ -35,16 +39,31 @@ const client = new pg.Client({
 
 try {
   await client.connect();
-  const existing = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [database]);
+  const existing = await client.query(
+    "SELECT datname FROM pg_database WHERE datname = $1 OR datname LIKE 'chelenpipensk\\_test%'",
+    [database],
+  );
 
-  if (existing.rowCount === 0) {
-    console.log(`Временная база ${database} уже удалена.`);
-  } else {
-    await client.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
-    console.log(`Временная база ${database} удалена шагом очистки.`);
+  const candidates = new Set([database]);
+  for (const row of existing.rows) {
+    if (TEST_DATABASE_PATTERN.test(row.datname)) candidates.add(row.datname);
   }
+
+  let removed = 0;
+  for (const name of candidates) {
+    const present = existing.rows.some((row) => row.datname === name);
+    if (!present) {
+      console.log(`Временная база ${name} уже удалена.`);
+      continue;
+    }
+    await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    console.log(`Временная база ${name} удалена шагом очистки.`);
+    removed += 1;
+  }
+
+  if (removed === 0) console.log("Временных баз для удаления не найдено.");
 } catch (error) {
-  console.error(`Не удалось удалить временную базу ${database}: ${error.message}`);
+  console.error(`Не удалось удалить временные базы: ${error.message}`);
   process.exitCode = 1;
 } finally {
   await client.end().catch(() => {});
