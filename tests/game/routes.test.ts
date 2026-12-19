@@ -3,11 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ getCurrentPlayer: vi.fn() }));
 vi.mock("@/lib/auth/origin", () => ({ hasTrustedOrigin: vi.fn() }));
-vi.mock("@/lib/game/packs", () => ({ getGameProfile: vi.fn(), openPackForPlayer: vi.fn() }));
+vi.mock("@/lib/game/packs", () => ({
+  getGameProfile: vi.fn(),
+  openPackForPlayer: vi.fn(),
+  PackOpeningError: class PackOpeningError extends Error {
+    code: string;
+    constructor(code: string) {
+      super(code);
+      this.name = "PackOpeningError";
+      this.code = code;
+    }
+  },
+}));
 
 import { getCurrentPlayer } from "@/lib/auth/session";
 import { hasTrustedOrigin } from "@/lib/auth/origin";
-import { openPackForPlayer } from "@/lib/game/packs";
+import { PackOpeningError, openPackForPlayer } from "@/lib/game/packs";
 import { POST } from "@/app/api/game/packs/open/route";
 import { JSON_BODY_LIMIT_BYTES } from "@/lib/http/json-body";
 
@@ -78,6 +89,34 @@ describe("POST /api/game/packs/open", () => {
     expect(arrayBody.status).toBe(400);
     expect(await arrayBody.json()).toEqual({ error: "A valid requestId is required." });
     expect(openPackForPlayer).not.toHaveBeenCalled();
+  });
+
+  it("возвращает 409 с машинно-читаемым кодом для зарезервированного requestId", async () => {
+    vi.mocked(hasTrustedOrigin).mockReturnValue(true);
+    vi.mocked(getCurrentPlayer).mockResolvedValue(player);
+    vi.mocked(openPackForPlayer).mockRejectedValue(
+      new (PackOpeningError as unknown as new (code: string) => Error)("reserved-request-id"),
+    );
+
+    const response = await POST(authenticated(JSON.stringify({ requestId: "00000000-0000-4000-8000-000000000001" })));
+
+    expect(response.status).toBe(409);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      error: "Request ID is reserved.",
+      code: "reserved-request-id",
+    });
+  });
+
+  it("возвращает 409 без кода, когда наборы закончились", async () => {
+    vi.mocked(hasTrustedOrigin).mockReturnValue(true);
+    vi.mocked(getCurrentPlayer).mockResolvedValue(player);
+    vi.mocked(openPackForPlayer).mockResolvedValue(null);
+
+    const response = await POST(authenticated(JSON.stringify({ requestId })));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "No packs are available." });
   });
 
   it("uses the session player ID and accepts no client supplied identity or result", async () => {

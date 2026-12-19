@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import catalog from "@/lib/catalog.json";
 import { getPool } from "@/lib/db";
 import { openPackForPlayer } from "@/lib/game/packs";
-import { ensureStarterPacks } from "@/lib/game/starter-packs";
+import { STARTER_GRANT_REQUEST_ID, ensureStarterPacks } from "@/lib/game/starter-packs";
 import {
   countRows,
   createPlayer,
@@ -15,7 +15,6 @@ const FIRST_CARD = catalog.cards[0];
 const SECOND_CARD = catalog.cards[1];
 const REQUEST_ID = "a7e875a1-23a5-4e16-a3da-4a980e0e0e01";
 const SECOND_REQUEST_ID = "a7e875a1-23a5-4e16-a3da-4a980e0e0e02";
-const STARTER_REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
 describe("открытие набора на реальной базе", () => {
   it("списывает набор, добавляет карту в коллекцию и пишет историю и журнал", async () => {
@@ -111,26 +110,52 @@ describe("открытие набора на реальной базе", () => {
     expect(await getPackCount(pool, player.id)).toBe(0);
   });
 
-  it("откатывает транзакцию целиком, если журнал отклоняет запись", async () => {
+  it("отклоняет зарезервированный requestId стартового гранта, не меняя данные", async () => {
     const pool = getPool();
     const player = await createPlayer(pool);
-    // Стартовый грант занимает request_id 00000000-...-0001 в журнале.
     await ensureStarterPacks(pool, player.id);
-    await pool.query(`UPDATE public.player_wallets SET pack_count = 1 WHERE player_id = $1`, [
-      player.id,
-    ]);
+
+    const packsBefore = await getPackCount(pool, player.id);
+    expect(packsBefore).toBe(20);
+    expect(await countRows(pool, "pack_openings", player.id)).toBe(0);
+    expect(await countRows(pool, "pack_transactions", player.id)).toBe(1);
 
     await expect(
-      openPackForPlayer(player.id, STARTER_REQUEST_ID, pool, () => FIRST_CARD),
-    ).rejects.toThrow(/duplicate key|23505/i);
+      openPackForPlayer(player.id, STARTER_GRANT_REQUEST_ID, pool, () => FIRST_CARD),
+    ).rejects.toMatchObject({ code: "reserved-request-id" });
 
-    expect(await getPackCount(pool, player.id)).toBe(1);
+    expect(await getPackCount(pool, player.id)).toBe(packsBefore);
     expect(await getOwnedQuantity(pool, player.id, FIRST_CARD.id)).toBe(0);
-    const openings = await pool.query(
-      `SELECT 1 FROM public.pack_openings WHERE player_id = $1 AND request_id = $2`,
-      [player.id, STARTER_REQUEST_ID],
-    );
-    expect(openings.rowCount).toBe(0);
+    expect(await countRows(pool, "pack_openings", player.id)).toBe(0);
     expect(await countRows(pool, "pack_transactions", player.id)).toBe(1);
+
+    const grant = await pool.query<{ kind: string; amount: number }>(
+      `SELECT kind, amount FROM public.pack_transactions
+        WHERE player_id = $1 AND request_id = $2`,
+      [player.id, STARTER_GRANT_REQUEST_ID],
+    );
+    expect(grant.rows).toEqual([{ kind: "grant", amount: 20 }]);
+  });
+
+  it("после отказа с зарезервированным requestId обычное открытие работает", async () => {
+    const pool = getPool();
+    const player = await createPlayer(pool);
+    await ensureStarterPacks(pool, player.id);
+
+    await expect(
+      openPackForPlayer(player.id, STARTER_GRANT_REQUEST_ID, pool, () => FIRST_CARD),
+    ).rejects.toMatchObject({ code: "reserved-request-id" });
+
+    const opened = await openPackForPlayer(player.id, REQUEST_ID, pool, () => FIRST_CARD);
+    expect(opened).toMatchObject({ packCount: 19, replayed: false });
+
+    const replay = await openPackForPlayer(player.id, REQUEST_ID, pool, () => {
+      throw new Error("Повторный запрос не должен выбирать карту заново.");
+    });
+    expect(replay).toMatchObject({ packCount: 19, replayed: true });
+
+    expect(await getPackCount(pool, player.id)).toBe(19);
+    expect(await countRows(pool, "pack_openings", player.id)).toBe(1);
+    expect(await countRows(pool, "pack_transactions", player.id)).toBe(2);
   });
 });

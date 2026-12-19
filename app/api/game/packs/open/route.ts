@@ -1,7 +1,7 @@
 import { getCurrentPlayer } from "@/lib/auth/session";
 import { hasTrustedOrigin } from "@/lib/auth/origin";
 import { isJsonObject, readJsonBody } from "@/lib/http/json-body";
-import { openPackForPlayer } from "@/lib/game/packs";
+import { PackOpeningError, openPackForPlayer } from "@/lib/game/packs";
 
 export const runtime = "nodejs";
 
@@ -32,7 +32,13 @@ export async function POST(request: Request) {
     const result = await openPackForPlayer(player.id, requestId);
     if (!result) return errorResponse(409, "No packs are available.");
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    if (error instanceof PackOpeningError) {
+      return Response.json(
+        { error: "Request ID is reserved.", code: error.code },
+        { status: 409, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     return errorResponse(500, "Pack could not be opened.");
   }
 }
