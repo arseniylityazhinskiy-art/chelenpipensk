@@ -95,3 +95,39 @@ jobs:
       - name: Drop test database if it still exists
         if: always()
         run: node scripts/db/drop-test-database.mjs
+
+  # Итоговый статус: единственная проверка, которую нужно требовать в branch protection.
+  # needs + always() гарантируют, что job выполнится даже при падении, пропуске или
+  # отмене предыдущих job, и не сможет «промолчать» и оставить прогон зелёным.
+  guard:
+    name: CI guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [checks, integration]
+    steps:
+      - name: Require checks and integration to succeed
+        env:
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+        run: |
+          echo "checks: $CHECKS_RESULT"
+          echo "integration: $INTEGRATION_RESULT"
+
+          failed=0
+          # Успех — только строка success: skipped, cancelled, failure считаются провалом.
+          if [ "$CHECKS_RESULT" != "success" ]; then
+            echo "::error::Job checks завершился со статусом '$CHECKS_RESULT'; требуется success."
+            failed=1
+          fi
+          if [ "$INTEGRATION_RESULT" != "success" ]; then
+            echo "::error::Job integration завершился со статусом '$INTEGRATION_RESULT'; требуется success."
+            failed=1
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::CI не пройден: guard требует успешного завершения checks и integration."
+            exit 1
+          fi
+
+          echo "Все обязательные job завершились успешно."
