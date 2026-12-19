@@ -13,6 +13,9 @@
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "db:deploy": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/deploy.ts",
     "db:apply-grants": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/apply-grants.ts",
+    "db:backup": "bash scripts/db/backup.sh",
+    "db:verify-backup": "bash scripts/db/verify-backup.sh",
+    "db:restore": "bash scripts/db/restore.sh",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
