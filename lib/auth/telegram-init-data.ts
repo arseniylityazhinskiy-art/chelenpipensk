@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { TelegramAuthErrorCode } from "@/lib/auth/telegram-auth-errors";
 
 export const MAX_INIT_DATA_AGE_SECONDS = 5 * 60;
 export const MAX_FUTURE_CLOCK_SKEW_SECONDS = 30;
@@ -12,15 +13,34 @@ export type TelegramPlayerIdentity = {
   avatarUrl: string | null;
 };
 
+export type TelegramInitDataErrorCode = TelegramAuthErrorCode;
+
+/**
+ * Ошибка проверки initData с машинно-читаемым кодом.
+ *
+ * Сообщение общее и не содержит ни подписи, ни токена, ни полей запроса:
+ * наружу уходит только код.
+ */
 export class TelegramInitDataError extends Error {
-  constructor() {
-    super("Telegram authentication data is invalid or expired.");
+  readonly code: TelegramInitDataErrorCode;
+
+  constructor(code: TelegramInitDataErrorCode = "init_data_invalid") {
+    super(`Telegram authentication data rejected (${code}).`);
     this.name = "TelegramInitDataError";
+    this.code = code;
   }
 }
 
 function invalidInitData(): never {
-  throw new TelegramInitDataError();
+  throw new TelegramInitDataError("init_data_invalid");
+}
+
+function expiredInitData(): never {
+  throw new TelegramInitDataError("init_data_expired");
+}
+
+function missingInitData(): never {
+  throw new TelegramInitDataError("init_data_missing");
 }
 
 export function verifyTelegramInitData(
@@ -28,9 +48,11 @@ export function verifyTelegramInitData(
   botToken: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): TelegramPlayerIdentity {
+  // Данные вообще не пришли — это отдельный сценарий, а не «неверная подпись».
+  if (typeof initData !== "string" || !initData.trim()) return missingInitData();
+
   if (
     !botToken ||
-    !initData ||
     initData.length > MAX_INIT_DATA_LENGTH ||
     !Number.isSafeInteger(nowSeconds)
   ) {
@@ -69,8 +91,9 @@ export function verifyTelegramInitData(
 
   const authDate = Number(authDateValue);
   if (!Number.isSafeInteger(authDate)) return invalidInitData();
+  // Подпись уже проверена, поэтому просроченные данные можно отличить от подделки.
   if (authDate > nowSeconds + MAX_FUTURE_CLOCK_SKEW_SECONDS) return invalidInitData();
-  if (nowSeconds - authDate > MAX_INIT_DATA_AGE_SECONDS) return invalidInitData();
+  if (nowSeconds - authDate > MAX_INIT_DATA_AGE_SECONDS) return expiredInitData();
 
   const userValue = fields.get("user");
   if (!userValue) return invalidInitData();

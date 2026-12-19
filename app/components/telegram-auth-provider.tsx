@@ -9,6 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import { isSignedOutInitData, rememberSignedOutInitData } from "@/lib/auth/client-logout-guard";
+import {
+  readTelegramAuthErrorCode,
+  type TelegramAuthErrorCode,
+} from "@/lib/auth/telegram-auth-errors";
 
 export type PublicPlayer = {
   telegramId: string;
@@ -24,9 +28,28 @@ type BootstrapResult = { player: PublicPlayer } | { player: null; signedOut?: bo
 type TelegramAuthContextValue = {
   status: AuthStatus;
   player: PublicPlayer | null;
+  /** Код ошибки входа из ответа сервера; `null` — неизвестная ошибка. */
+  errorCode: TelegramAuthErrorCode | null;
   retry: () => Promise<void>;
   logout: () => Promise<void>;
 };
+
+/**
+ * Ошибка входа с кодом от сервера.
+ *
+ * Автоматических повторов нет: повтор запускается только действием
+ * пользователя, поэтому «бесконечной» серии запросов с просроченной initData
+ * возникнуть не может.
+ */
+class TelegramAuthFailure extends Error {
+  readonly code: TelegramAuthErrorCode | null;
+
+  constructor(code: TelegramAuthErrorCode | null) {
+    super(code ? `Telegram sign-in failed: ${code}.` : "Telegram sign-in failed.");
+    this.name = "TelegramAuthFailure";
+    this.code = code;
+  }
+}
 
 const TelegramAuthContext = createContext<TelegramAuthContextValue | null>(null);
 let bootstrapPromise: Promise<BootstrapResult> | null = null;
@@ -80,7 +103,15 @@ async function performBootstrap(): Promise<BootstrapResult> {
     body: JSON.stringify({ initData }),
   });
 
-  if (!loginResponse.ok) throw new Error("Telegram sign-in failed.");
+  if (!loginResponse.ok) {
+    let code: TelegramAuthErrorCode | null = null;
+    try {
+      code = readTelegramAuthErrorCode(await loginResponse.json());
+    } catch {
+      code = null;
+    }
+    throw new TelegramAuthFailure(code);
+  }
   return { player: await parsePlayerResponse(loginResponse) };
 }
 
@@ -97,17 +128,28 @@ function getBootstrapResult(): Promise<BootstrapResult> {
 export function TelegramAuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("checking");
   const [player, setPlayer] = useState<PublicPlayer | null>(null);
+  const [errorCode, setErrorCode] = useState<TelegramAuthErrorCode | null>(null);
+
+  const applyResult = useCallback((result: BootstrapResult) => {
+    setErrorCode(null);
+    setPlayer(result.player);
+    setStatus(result.player ? "authenticated" : result.signedOut ? "signed-out" : "telegram-required");
+  }, []);
+
+  // Ошибка не должна сбрасывать уже авторизованного пользователя.
+  const applyFailure = useCallback((error: unknown) => {
+    setErrorCode(error instanceof TelegramAuthFailure ? error.code : null);
+    setStatus((current) => (current === "authenticated" ? current : "error"));
+  }, []);
 
   const refresh = useCallback(async () => {
-    setStatus("checking");
+    setStatus((current) => (current === "authenticated" ? current : "checking"));
     try {
-      const result = await getBootstrapResult();
-      setPlayer(result.player);
-      setStatus(result.player ? "authenticated" : result.signedOut ? "signed-out" : "telegram-required");
-    } catch {
-      setStatus("error");
+      applyResult(await getBootstrapResult());
+    } catch (error) {
+      applyFailure(error);
     }
-  }, []);
+  }, [applyResult, applyFailure]);
 
   useEffect(() => {
     let active = true;
@@ -130,17 +172,16 @@ export function TelegramAuthProvider({ children }: { children: ReactNode }) {
     void getBootstrapResult()
       .then((result) => {
         if (!active) return;
-        setPlayer(result.player);
-        setStatus(result.player ? "authenticated" : result.signedOut ? "signed-out" : "telegram-required");
+        applyResult(result);
       })
-      .catch(() => {
-        if (active) setStatus("error");
+      .catch((error: unknown) => {
+        if (active) applyFailure(error);
       });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [applyResult, applyFailure]);
 
   const logout = useCallback(async () => {
     setStatus("checking");
@@ -157,6 +198,7 @@ export function TelegramAuthProvider({ children }: { children: ReactNode }) {
       } catch {
         await rememberSignedOutInitData(initData);
       }
+      setErrorCode(null);
       setPlayer(null);
       setStatus("signed-out");
     } catch {
@@ -165,7 +207,7 @@ export function TelegramAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <TelegramAuthContext.Provider value={{ status, player, retry: refresh, logout }}>
+    <TelegramAuthContext.Provider value={{ status, player, errorCode, retry: refresh, logout }}>
       {children}
     </TelegramAuthContext.Provider>
   );

@@ -41,16 +41,16 @@ const cookieStore = {
   set: vi.fn(),
 };
 
-function makeInitData(): string {
+function makeInitData(authDate = Math.floor(Date.now() / 1000), botToken = "unit-test-bot-token"): string {
   const values = {
-    auth_date: String(Math.floor(Date.now() / 1000)),
+    auth_date: String(authDate),
     user: JSON.stringify({ id: 123456, first_name: "Telegram", username: "tg_user" }),
   };
   const checkString = Object.entries(values)
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
-  const secret = createHmac("sha256", "WebAppData").update("unit-test-bot-token").digest();
+  const secret = createHmac("sha256", "WebAppData").update(botToken).digest();
   const hash = createHmac("sha256", secret).update(checkString).digest("hex");
   return new URLSearchParams({ ...values, hash }).toString();
 }
@@ -147,12 +147,70 @@ describe("Telegram authentication API routes", () => {
     expect(cookieStore.set).not.toHaveBeenCalled();
   });
 
-  it("rejects missing initData without creating a player or session", async () => {
+  it("returns 401 with init_data_missing when initData is absent", async () => {
     const response = await telegramLogin(makeLoginRequest(""));
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({
+      error: "Telegram authentication data is required.",
+      code: "init_data_missing",
+    });
     expect(mocks.createOrUpdatePlayerAndSession).not.toHaveBeenCalled();
     expect(cookieStore.set).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 with init_data_invalid for a broken signature", async () => {
+    const response = await telegramLogin(makeLoginRequest(makeInitData(undefined, "another-bot-token")));
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({
+      error: "Telegram authentication data is invalid.",
+      code: "init_data_invalid",
+    });
+    expect(mocks.createOrUpdatePlayerAndSession).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 with init_data_expired for stale but correctly signed data", async () => {
+    const staleAuthDate = Math.floor(Date.now() / 1000) - 400;
+    const response = await telegramLogin(makeLoginRequest(makeInitData(staleAuthDate)));
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({
+      error: "Telegram authentication data is expired.",
+      code: "init_data_expired",
+    });
+    expect(mocks.createOrUpdatePlayerAndSession).not.toHaveBeenCalled();
+  });
+
+  it("does not reveal tokens, signatures or verification details in error responses", async () => {
+    const responses = [
+      await telegramLogin(makeLoginRequest("")),
+      await telegramLogin(makeLoginRequest(makeInitData(undefined, "another-bot-token"))),
+      await telegramLogin(makeLoginRequest(makeInitData(Math.floor(Date.now() / 1000) - 400))),
+    ];
+
+    for (const response of responses) {
+      const body = await response.text();
+      expect(body).not.toContain("unit-test-bot-token");
+      expect(body).not.toContain("another-bot-token");
+      expect(body).not.toContain("hash");
+      expect(body).not.toContain("signature");
+      expect(body).not.toContain("auth_date");
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+    }
+  });
+
+  it("returns 503 when the server configuration is missing", async () => {
+    delete process.env.TELEGRAM_BOT_TOKEN;
+
+    const response = await telegramLogin(makeLoginRequest(makeInitData()));
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body).toEqual({ error: "Telegram authentication is not configured." });
+    expect(JSON.stringify(body)).not.toContain("unit-test-bot-token");
+    expect(mocks.checkAuthRateLimit).not.toHaveBeenCalled();
+    expect(mocks.createOrUpdatePlayerAndSession).not.toHaveBeenCalled();
   });
 
   it("applies a second rate limit keyed by the verified Telegram ID", async () => {

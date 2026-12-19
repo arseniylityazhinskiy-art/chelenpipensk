@@ -132,3 +132,105 @@ describe("Telegram Mini App initData verification", () => {
     )).toThrow(TelegramInitDataError);
   });
 });
+
+describe("машинно-читаемые коды ошибок initData", () => {
+  function errorCodeOf(run: () => unknown): string | undefined {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof TelegramInitDataError ? error.code : "unexpected-error-type";
+    }
+    return undefined;
+  }
+
+  it("возвращает отдельный код, когда данные отсутствуют", () => {
+    expect(errorCodeOf(() => verifyTelegramInitData("", testBotToken, nowSeconds))).toBe("init_data_missing");
+    expect(errorCodeOf(() => verifyTelegramInitData("   ", testBotToken, nowSeconds))).toBe("init_data_missing");
+  });
+
+  it("возвращает отдельный код при неверной подписи или изменённых данных", () => {
+    const signed = makeInitData(validFields());
+    const modified = new URLSearchParams(signed);
+    modified.set("user", JSON.stringify({ id: 111, first_name: "Forged" }));
+
+    expect(errorCodeOf(() => verifyTelegramInitData(signed, "another-token", nowSeconds))).toBe("init_data_invalid");
+    expect(errorCodeOf(() => verifyTelegramInitData(modified.toString(), testBotToken, nowSeconds))).toBe("init_data_invalid");
+    expect(errorCodeOf(() => verifyTelegramInitData(`${signed}&hash=${"0".repeat(64)}`, testBotToken, nowSeconds)))
+      .toBe("init_data_invalid");
+    expect(errorCodeOf(() => verifyTelegramInitData("auth_date=1&hash=bad", testBotToken, nowSeconds)))
+      .toBe("init_data_invalid");
+  });
+
+  it("возвращает отдельный код для просроченных данных с верной подписью", () => {
+    expect(errorCodeOf(() => verifyTelegramInitData(
+      makeInitData(validFields(nowSeconds - MAX_INIT_DATA_AGE_SECONDS - 1)),
+      testBotToken,
+      nowSeconds,
+    ))).toBe("init_data_expired");
+  });
+
+  it("сохраняет границы времени 300 и 330 секунд", () => {
+    expect(errorCodeOf(() => verifyTelegramInitData(
+      makeInitData(validFields(nowSeconds - 300)),
+      testBotToken,
+      nowSeconds,
+    ))).toBeUndefined();
+
+    expect(errorCodeOf(() => verifyTelegramInitData(
+      makeInitData(validFields(nowSeconds - 301)),
+      testBotToken,
+      nowSeconds,
+    ))).toBe("init_data_expired");
+
+    expect(errorCodeOf(() => verifyTelegramInitData(
+      makeInitData(validFields(nowSeconds - 330)),
+      testBotToken,
+      nowSeconds,
+    ))).toBe("init_data_expired");
+  });
+
+  it("считает данные из будущего и сломанный auth_date недействительными, а не просроченными", () => {
+    expect(errorCodeOf(() => verifyTelegramInitData(
+      makeInitData(validFields(nowSeconds + MAX_FUTURE_CLOCK_SKEW_SECONDS + 1)),
+      testBotToken,
+      nowSeconds,
+    ))).toBe("init_data_invalid");
+
+    expect(errorCodeOf(() => verifyTelegramInitData(
+      makeInitData({ ...validFields(), auth_date: "not-a-date" }),
+      testBotToken,
+      nowSeconds,
+    ))).toBe("init_data_invalid");
+
+    expect(errorCodeOf(() => verifyTelegramInitData(
+      makeInitData({ auth_date: String(nowSeconds) }),
+      testBotToken,
+      nowSeconds,
+    ))).toBe("init_data_invalid");
+  });
+
+  it("проверяет подпись раньше срока действия и не даёт оракула", () => {
+    const expired = makeInitData(validFields(nowSeconds - 10_000));
+    const tampered = new URLSearchParams(expired);
+    tampered.set("auth_date", String(nowSeconds - 10_000 + 1));
+
+    // Подделка старой полезной нагрузки неотличима от подделки свежей.
+    expect(errorCodeOf(() => verifyTelegramInitData(tampered.toString(), testBotToken, nowSeconds)))
+      .toBe("init_data_invalid");
+    expect(errorCodeOf(() => verifyTelegramInitData(expired, "another-token", nowSeconds)))
+      .toBe("init_data_invalid");
+  });
+
+  it("не ослабляет криптографическую проверку и срок действия", () => {
+    expect(MAX_INIT_DATA_AGE_SECONDS).toBe(300);
+    expect(MAX_FUTURE_CLOCK_SKEW_SECONDS).toBe(30);
+
+    // Подпись всё ещё сравнивается по HMAC-SHA-256 с timingSafeEqual.
+    const identity = verifyTelegramInitData(makeInitData(validFields()), testBotToken, nowSeconds);
+    expect(identity.telegramId).toBe("987654321012");
+    const signed = new URLSearchParams(makeInitData(validFields()));
+    signed.set("user", JSON.stringify({ id: 1, first_name: "Other" }));
+    expect(errorCodeOf(() => verifyTelegramInitData(signed.toString(), testBotToken, nowSeconds)))
+      .toBe("init_data_invalid");
+  });
+});
