@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 vi.mock("server-only", () => ({}));
 import { hasTrustedOrigin } from "@/lib/auth/origin";
 import { checkAuthRateLimit } from "@/lib/auth/rate-limit";
+import { resetRateLimitWarningTimestamps } from "@/lib/rate-limit/warnings";
 
 describe("authentication request origin validation", () => {
   afterEach(() => {
@@ -117,6 +118,9 @@ describe("authentication request origin validation", () => {
 describe("PostgreSQL-backed authentication rate limit", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    resetRateLimitWarningTimestamps();
   });
 
   it("uses an HMAC of the client address and returns the database window limit", async () => {
@@ -160,19 +164,59 @@ describe("PostgreSQL-backed authentication rate limit", () => {
     expect(query.mock.calls[0][1]?.[0]).not.toEqual(query.mock.calls[1][1]?.[0]);
   });
 
-  it("ignores client IP headers unless a trusted proxy header is configured", async () => {
+  it("does not create a shared bucket when the trusted IP is unavailable", async () => {
     vi.stubEnv("TRUSTED_PROXY_IP_HEADER", "");
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ request_count: 1, window_ends_at: new Date(Date.now() + 600_000) }],
-    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const query = vi.fn();
+    const pool = { query } as never;
     const request = new Request("http://localhost", {
       headers: { "x-real-ip": "198.51.100.1", "x-forwarded-for": "203.0.113.8" },
     });
 
-    expect(await checkAuthRateLimit({ query } as never, request, "test-secret")).toEqual({ allowed: true });
-    expect(query.mock.calls[0][1]?.[0]).toEqual(createHmac("sha256", "test-secret")
-      .update("telegram-auth-rate-limit:client-ip:untrusted-or-missing")
-      .digest());
+    expect(await checkAuthRateLimit(pool, request, "test-secret")).toEqual({ allowed: true });
+    expect(await checkAuthRateLimit(pool, request, "test-secret")).toEqual({ allowed: true });
+
+    expect(query).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledOnce();
+    const message = String(warn.mock.calls[0][0]);
+    expect(message).toContain("per-Telegram-ID limit");
+    expect(message).not.toContain("198.51.100.1");
+    expect(message).not.toContain("203.0.113.8");
+  });
+
+  it("logs the missing trusted IP warning at most once in 60 seconds", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-19T00:00:00.000Z"));
+    vi.stubEnv("TRUSTED_PROXY_IP_HEADER", "");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const pool = { query: vi.fn() } as never;
+    const request = new Request("http://localhost");
+
+    await checkAuthRateLimit(pool, request, "test-secret");
+    vi.setSystemTime(new Date("2026-12-19T00:00:30.000Z"));
+    await checkAuthRateLimit(pool, request, "test-secret");
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date("2026-12-19T00:01:30.000Z"));
+    await checkAuthRateLimit(pool, request, "test-secret");
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the per-Telegram-ID bucket without a trusted IP", async () => {
+    vi.stubEnv("TRUSTED_PROXY_IP_HEADER", "");
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ request_count: 1, window_ends_at: new Date(Date.now() + 600_000) }],
+    });
+    const request = new Request("http://localhost");
+
+    expect(await checkAuthRateLimit({ query } as never, request, "test-secret", "123456789"))
+      .toEqual({ allowed: true });
+    expect(query).toHaveBeenCalledOnce();
+    expect(query.mock.calls[0][1]).toEqual([
+      createHmac("sha256", "test-secret").update("telegram-auth-rate-limit:telegram-id:123456789").digest(),
+      600,
+      20,
+    ]);
   });
 
   it("uses only a valid configured proxy address and supports a confirmed Telegram ID bucket", async () => {
@@ -208,12 +252,13 @@ describe("PostgreSQL-backed authentication rate limit", () => {
   });
 
   it("rechecks staleness during cleanup after selecting candidates", async () => {
+    vi.stubEnv("TRUSTED_PROXY_IP_HEADER", "x-real-ip");
     (globalThis as typeof globalThis & { authRateLimitCleanupCounter?: number }).authRateLimitCleanupCounter = 0;
     const query = vi.fn(async (sql: string) => sql.includes("INSERT INTO public.auth_rate_limits")
       ? { rows: [{ request_count: 1, window_ends_at: new Date(Date.now() + 600_000) }] }
       : { rows: [] });
     const pool = { query } as never;
-    const request = new Request("http://localhost");
+    const request = new Request("http://localhost", { headers: { "x-real-ip": "198.51.100.60" } });
 
     for (let i = 0; i < 100; i += 1) await checkAuthRateLimit(pool, request, "cleanup-test");
 

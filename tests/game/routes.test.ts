@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ getCurrentPlayer: vi.fn() }));
 vi.mock("@/lib/auth/origin", () => ({ hasTrustedOrigin: vi.fn() }));
+vi.mock("@/lib/rate-limit/pack-open", () => ({ checkPackOpenRateLimit: vi.fn() }));
 vi.mock("@/lib/game/packs", () => ({
   getGameProfile: vi.fn(),
   openPackForPlayer: vi.fn(),
@@ -19,10 +20,14 @@ vi.mock("@/lib/game/packs", () => ({
 import { getCurrentPlayer } from "@/lib/auth/session";
 import { hasTrustedOrigin } from "@/lib/auth/origin";
 import { PackOpeningError, openPackForPlayer } from "@/lib/game/packs";
+import { checkPackOpenRateLimit } from "@/lib/rate-limit/pack-open";
 import { POST } from "@/app/api/game/packs/open/route";
 import { JSON_BODY_LIMIT_BYTES } from "@/lib/http/json-body";
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(checkPackOpenRateLimit).mockResolvedValue({ allowed: true });
+});
 
 describe("POST /api/game/packs/open", () => {
   const requestId = "a7e875a1-23a5-4e16-a3da-4a980e0e0e01";
@@ -53,6 +58,51 @@ describe("POST /api/game/packs/open", () => {
     vi.mocked(getCurrentPlayer).mockResolvedValue(null);
     expect((await POST(request({ requestId }))).status).toBe(401);
     expect(openPackForPlayer).not.toHaveBeenCalled();
+  });
+
+  it("отвечает 429 с Retry-After до игровой логики, когда лимит исчерпан", async () => {
+    vi.mocked(hasTrustedOrigin).mockReturnValue(true);
+    vi.mocked(getCurrentPlayer).mockResolvedValue(player);
+    vi.mocked(checkPackOpenRateLimit).mockResolvedValue({ allowed: false, retryAfterSeconds: 42 });
+
+    const response = await POST(request({ requestId }));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("42");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "Too many pack opening requests." });
+    expect(checkPackOpenRateLimit).toHaveBeenCalledWith(player.id);
+    expect(openPackForPlayer).not.toHaveBeenCalled();
+  });
+
+  it("не вызывает игровую логику, если лимит проверить не удалось", async () => {
+    vi.mocked(hasTrustedOrigin).mockReturnValue(true);
+    vi.mocked(getCurrentPlayer).mockResolvedValue(player);
+    vi.mocked(checkPackOpenRateLimit).mockRejectedValue(new Error("private database details"));
+
+    const response = await POST(request({ requestId }));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "Pack opening is temporarily unavailable." });
+    expect(openPackForPlayer).not.toHaveBeenCalled();
+  });
+
+  it("проверяет лимит после аутентификации и использует серверный player.id", async () => {
+    vi.mocked(hasTrustedOrigin).mockReturnValue(true);
+    vi.mocked(getCurrentPlayer).mockResolvedValue(null);
+
+    expect((await POST(request({ requestId: "forged-by-client" }))).status).toBe(401);
+    expect(checkPackOpenRateLimit).not.toHaveBeenCalled();
+
+    vi.mocked(getCurrentPlayer).mockResolvedValue(player);
+    vi.mocked(openPackForPlayer).mockResolvedValue({
+      card: { id: "card", name: "Card", rarity: "common" },
+      packCount: 1,
+      replayed: false,
+    } as never);
+
+    expect((await POST(request({ requestId }))).status).toBe(200);
+    expect(checkPackOpenRateLimit).toHaveBeenCalledWith("session-player-id");
   });
 
   it("ограничивает размер тела и не доходит до игровой логики", async () => {

@@ -1,4 +1,5 @@
 import { getCurrentPlayer } from "@/lib/auth/session";
+import { checkPackOpenRateLimit } from "@/lib/rate-limit/pack-open";
 import { hasTrustedOrigin } from "@/lib/auth/origin";
 import { isJsonObject, readJsonBody } from "@/lib/http/json-body";
 import { PackOpeningError, openPackForPlayer } from "@/lib/game/packs";
@@ -19,6 +20,24 @@ export async function POST(request: Request) {
     return errorResponse(503, "Authentication is temporarily unavailable.");
   }
   if (!player) return errorResponse(401, "Unauthorized.");
+
+  try {
+    const rateLimit = await checkPackOpenRateLimit(player.id);
+    if (!rateLimit.allowed) {
+      return Response.json(
+        { error: "Too many pack opening requests." },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "no-store",
+            "Retry-After": String(rateLimit.retryAfterSeconds),
+          },
+        },
+      );
+    }
+  } catch {
+    return errorResponse(503, "Pack opening is temporarily unavailable.");
+  }
 
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) return errorResponse(parsedBody.status, parsedBody.error);
