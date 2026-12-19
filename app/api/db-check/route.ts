@@ -1,50 +1,33 @@
-﻿import { getPool } from "@/lib/db";
+﻿import { getDatabaseHealth, isDiagnosticsAuthorized } from "@/lib/health/database-health";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-export async function GET() {
-  let databaseConnected = false;
-  let catalogVersion15Found = false;
+const NO_STORE = { "Cache-Control": "no-store" } as const;
 
-  try {
-    const pool = getPool();
-    const databaseCheck = await pool.query<{ result: number }>("SELECT 1 AS result");
-    databaseConnected = databaseCheck.rows[0]?.result === 1;
+/**
+ * Публичный ответ — только факт доступности и время проверки.
+ * Подробности (checks, error) доступны лишь при верном DB_CHECK_TOKEN,
+ * поэтому нагрузка на БД не зависит от числа публичных запросов:
+ * результат кешируется на 30 секунд, а проба выполняется одна на всех.
+ */
+export async function GET(request: Request) {
+  const diagnostics = isDiagnosticsAuthorized(request.headers.get("authorization"));
+  const { health, stale } = await getDatabaseHealth({ force: diagnostics });
+  const status = health.ok ? 200 : 503;
 
-    if (!databaseConnected) {
-      throw new Error("PostgreSQL health query returned an unexpected result.");
-    }
-
-    const catalogCheck = await pool.query<{ found: boolean }>(
-      "SELECT EXISTS (SELECT 1 FROM public.catalog_releases WHERE version = $1) AS found",
-      ["1.5"],
-    );
-    catalogVersion15Found = catalogCheck.rows[0]?.found === true;
-
-    const ok = databaseConnected && catalogVersion15Found;
-
-    return Response.json(
-      {
-        ok,
-        checks: {
-          database: databaseConnected,
-          catalogVersion15: catalogVersion15Found,
-        },
-        ...(ok ? {} : { error: "Database health check failed." }),
-      },
-      { status: ok ? 200 : 500 },
-    );
-  } catch {
-    return Response.json(
-      {
-        ok: false,
-        checks: {
-          database: databaseConnected,
-          catalogVersion15: catalogVersion15Found,
-        },
-        error: "Database health check failed.",
-      },
-      { status: 500 },
-    );
+  if (!diagnostics) {
+    return Response.json({ ok: health.ok, checkedAt: health.checkedAt }, { status, headers: NO_STORE });
   }
+
+  return Response.json(
+    {
+      ok: health.ok,
+      checkedAt: health.checkedAt,
+      stale,
+      checks: health.checks,
+      ...(health.errorCode ? { error: health.errorCode } : {}),
+    },
+    { status, headers: NO_STORE },
+  );
 }
