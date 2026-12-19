@@ -23,28 +23,93 @@ describe("authentication request origin validation", () => {
     }))).toBe(false);
     expect(hasTrustedOrigin(new Request("https://game.example/api/auth/logout", {
       method: "POST",
-      headers: { origin: "https://yin-onscreen-blinked.ngrok-free.dev" },
+      headers: { origin: "https://dev-tunnel.example" },
     }))).toBe(false);
     expect(hasTrustedOrigin(new Request("https://game.example/api/auth/logout", {
       method: "POST",
     }))).toBe(false);
   });
 
-  it("accepts localhost and the exact configured ngrok origin during development", () => {
+  it("accepts localhost and the configured development origin", () => {
     vi.stubEnv("APP_ORIGIN", "http://localhost:3000");
     vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ALLOWED_DEV_ORIGINS", "https://dev-tunnel.example");
 
     expect(hasTrustedOrigin(new Request("http://localhost:3000/api/auth/telegram", {
       method: "POST",
       headers: { origin: "http://localhost:3000" },
     }))).toBe(true);
-    expect(hasTrustedOrigin(new Request("https://yin-onscreen-blinked.ngrok-free.dev/api/auth/telegram", {
+    expect(hasTrustedOrigin(new Request("https://dev-tunnel.example/api/auth/telegram", {
       method: "POST",
-      headers: { origin: "https://yin-onscreen-blinked.ngrok-free.dev" },
+      headers: { origin: "https://dev-tunnel.example" },
     }))).toBe(true);
-    expect(hasTrustedOrigin(new Request("https://yin-onscreen-blinked.ngrok-free.dev/api/auth/telegram", {
+    expect(hasTrustedOrigin(new Request("https://dev-tunnel.example/api/auth/telegram", {
       method: "POST",
       headers: { origin: "https://attacker.example" },
+    }))).toBe(false);
+  });
+
+  it("allows only localhost in development when ALLOWED_DEV_ORIGINS is not set", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    delete process.env.APP_ORIGIN;
+
+    expect(hasTrustedOrigin(new Request("http://localhost:3000/api/auth/telegram", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000" },
+    }))).toBe(true);
+    expect(hasTrustedOrigin(new Request("https://dev-tunnel.example/api/auth/telegram", {
+      method: "POST",
+      headers: { origin: "https://dev-tunnel.example" },
+    }))).toBe(false);
+  });
+
+  it("accepts every origin from a comma separated ALLOWED_DEV_ORIGINS list", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ALLOWED_DEV_ORIGINS", " https://dev-tunnel.example , http://192.168.1.10:3000 ");
+
+    for (const origin of ["http://localhost:3000", "https://dev-tunnel.example", "http://192.168.1.10:3000"]) {
+      expect(hasTrustedOrigin(new Request(`${origin}/api/auth/telegram`, {
+        method: "POST",
+        headers: { origin },
+      }))).toBe(true);
+    }
+    expect(hasTrustedOrigin(new Request("https://other.example/api/auth/telegram", {
+      method: "POST",
+      headers: { origin: "https://other.example" },
+    }))).toBe(false);
+  });
+
+  it("ignores invalid and wildcard ALLOWED_DEV_ORIGINS values", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ALLOWED_DEV_ORIGINS", "https://*.example.com, not-a-url, ftp://files.example, https://dev-tunnel.example/path");
+
+    expect(hasTrustedOrigin(new Request("https://any.example/api/auth/telegram", {
+      method: "POST",
+      headers: { origin: "https://any.example" },
+    }))).toBe(false);
+    // Ни одного корректного значения — работает значение по умолчанию.
+    expect(hasTrustedOrigin(new Request("http://localhost:3000/api/auth/telegram", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000" },
+    }))).toBe(true);
+  });
+
+  it("ignores development origins in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_ORIGIN", "https://game.example");
+    vi.stubEnv("ALLOWED_DEV_ORIGINS", "https://dev-tunnel.example");
+
+    expect(hasTrustedOrigin(new Request("https://game.example/api/auth/logout", {
+      method: "POST",
+      headers: { origin: "https://game.example" },
+    }))).toBe(true);
+    expect(hasTrustedOrigin(new Request("https://dev-tunnel.example/api/auth/logout", {
+      method: "POST",
+      headers: { origin: "https://dev-tunnel.example" },
+    }))).toBe(false);
+    expect(hasTrustedOrigin(new Request("http://localhost:3000/api/auth/logout", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000" },
     }))).toBe(false);
   });
 });

@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
+import { devOriginHosts } from "./lib/config/dev-origins";
+
+const isProduction = process.env.NODE_ENV === "production";
+
 const nextConfig: NextConfig = {
-  // Next dev protects internal assets and HMR from untrusted cross-origin hosts.
-  // This exact hostname is the project's HTTPS tunnel used to open the Mini App.
-  allowedDevOrigins: ["yin-onscreen-blinked.ngrok-free.dev"],
+  // Разрешённые dev-хосты берутся из того же ALLOWED_DEV_ORIGINS, что проверяет
+  // lib/auth/origin.ts, поэтому список приложения и настройка Next.js не расходятся.
+  // В production блок не задаётся: сторонние dev-origins запрещены.
+  ...(isProduction
+    ? {}
+    : { allowedDevOrigins: devOriginHosts(process.env.ALLOWED_DEV_ORIGINS) }),
 };
+
 export default nextConfig;

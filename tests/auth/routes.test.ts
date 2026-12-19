@@ -113,8 +113,9 @@ describe("Telegram authentication API routes", () => {
     );
   });
 
-  it("accepts a Telegram login request from the configured ngrok tunnel in development", async () => {
+  it("accepts a Telegram login request from the configured development origin", async () => {
     vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ALLOWED_DEV_ORIGINS", "https://dev-tunnel.example");
     mocks.createOrUpdatePlayerAndSession.mockResolvedValue({
       player: {
         id: "internal-id",
@@ -130,7 +131,7 @@ describe("Telegram authentication API routes", () => {
 
     const response = await telegramLogin(makeLoginRequest(
       makeInitData(),
-      "https://yin-onscreen-blinked.ngrok-free.dev",
+      "https://dev-tunnel.example",
     ));
 
     expect(response.status).toBe(200);
