@@ -84,6 +84,15 @@ describe("предупреждение о конфигурации прокси"
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
     delete process.env.TRUSTED_PROXY_IP_HEADER;
+    // Обязательные переменные заданы, чтобы в логе было только сообщение о прокси
+    // (сводку окружения проверяет tests/config/environment.test.ts).
+    vi.stubEnv("APP_ORIGIN", "https://game.example");
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "1".repeat(40));
+    vi.stubEnv("PGHOST", "127.0.0.1");
+    vi.stubEnv("PGPORT", "5432");
+    vi.stubEnv("PGDATABASE", "chelenpipensk");
+    vi.stubEnv("PGUSER", "chelenpipensk_app");
+    vi.stubEnv("PGPASSWORD", "password");
 
     const { register } = await import("../../instrumentation");
 
