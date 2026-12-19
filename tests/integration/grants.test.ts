@@ -173,10 +173,12 @@ describe("применение ролей и прав к существующе�
   });
 
   it("сообщает понятную ошибку при недоступной базе, не раскрывая пароль", async () => {
-    const config = assertSafeTestConfig();
+    // Пароль задаётся отдельно от окружения: в CI он совпадает с именем роли,
+    // и проверка на утечку была бы бессмысленной.
+    const unreachablePassword = randomBytes(18).toString("hex");
     const target: DeploymentTarget = {
       ...scratchTarget("chelenpipensk_test_absent"),
-      password: config.password,
+      password: unreachablePassword,
     };
 
     const message = await applyRolesAndGrants(target).then(
@@ -188,6 +190,7 @@ describe("применение ролей и прав к существующе�
 
     expect(message).toMatch(/Не удалось подключиться/);
     expect(message).toContain("chelenpipensk_test_absent");
-    expect(message).not.toContain(config.password);
+    expect(message).toContain(target.user);
+    expect(message).not.toContain(unreachablePassword);
   });
 });
