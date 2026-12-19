@@ -1,6 +1,5 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { Client, type QueryResultRow } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   APP_ROLE,
@@ -11,32 +10,14 @@ import {
   readDeploymentTarget,
 } from "../../scripts/db/deploy";
 import { assertSafeTestConfig } from "./harness/config";
-import { dropDatabase, recreateDatabase, toDeploymentTarget } from "./harness/database";
+import {
+  dropDatabase,
+  queryRows,
+  recreateDatabase,
+  toDeploymentTarget,
+} from "./harness/database";
 
 const SCRATCH_DATABASE = "chelenpipensk_test_deploy";
-
-async function queryScratch<T extends QueryResultRow>(
-  database: string,
-  sql: string,
-  values: unknown[] = [],
-): Promise<T[]> {
-  const config = assertSafeTestConfig();
-  const client = new Client({
-    host: config.host,
-    port: config.port,
-    user: config.user,
-    password: config.password || undefined,
-    database,
-  });
-
-  await client.connect();
-  try {
-    const result = await client.query<T>(sql, values);
-    return result.rows;
-  } finally {
-    await client.end();
-  }
-}
 
 describe("воспроизводимое развёртывание с нуля", () => {
   afterAll(async () => {
@@ -78,7 +59,8 @@ describe("воспроизводимое развёртывание с нуля"
     expect(deployment.catalogVersion).toBe("1.5");
     expect(deployment.catalogHash).toHaveLength(64);
 
-    const tables = await queryScratch<{ table: string }>(
+    const tables = await queryRows<{ table: string }>(
+      config,
       SCRATCH_DATABASE,
       `SELECT table_name AS "table" FROM information_schema.tables
         WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
@@ -86,14 +68,16 @@ describe("воспроизводимое развёртывание с нуля"
     );
     expect(tables.map((row) => row.table)).toHaveLength(10);
 
-    const privileges = await queryScratch<{ allowed: boolean }>(
+    const privileges = await queryRows<{ allowed: boolean }>(
+      config,
       SCRATCH_DATABASE,
       `SELECT has_table_privilege($1, 'public.players', 'SELECT') AS allowed`,
       [APP_ROLE],
     );
     expect(privileges[0]?.allowed).toBe(true);
 
-    const noDelete = await queryScratch<{ allowed: boolean }>(
+    const noDelete = await queryRows<{ allowed: boolean }>(
+      config,
       SCRATCH_DATABASE,
       `SELECT has_table_privilege($1, 'public.pack_transactions', 'DELETE') AS allowed`,
       [APP_ROLE],

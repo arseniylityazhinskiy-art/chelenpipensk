@@ -1,4 +1,4 @@
-import { Client } from "pg";
+import { Client, type QueryResultRow } from "pg";
 import type { DeploymentTarget } from "../../../scripts/db/deploy";
 import {
   assertDisposableDatabaseName,
@@ -45,6 +45,19 @@ async function withClient<T>(
   } finally {
     await client.end();
   }
+}
+
+/** Выполняет запрос к вспомогательной базе прогона (проверки и подготовка состояния). */
+export async function queryRows<T extends QueryResultRow>(
+  config: TestDatabaseConfig,
+  database: string,
+  sql: string,
+  values: unknown[] = [],
+): Promise<T[]> {
+  return withClient(config, assertDisposableDatabaseName(database), async (client) => {
+    const result = await client.query<T>(sql, values);
+    return result.rows;
+  });
 }
 
 /**
