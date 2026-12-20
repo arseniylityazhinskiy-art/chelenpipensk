@@ -23,6 +23,7 @@ import {
   type BattleActionKind,
   type BattleFighterView,
   type BattleIntent,
+  type BattleLogEntry,
   type BattleOutcomeKind,
   type BattleSummary,
   type BattleTurnView,
@@ -77,6 +78,9 @@ export const BATTLE_XP = {
 /** Предохранитель: столько ходов ИИ сервер сделает за один запрос максимум. */
 const MAX_COMPUTER_ACTIONS = 64;
 
+/** Сколько последних ходов боя отдаётся в журнале: ответ не должен расти. */
+export const BATTLE_LOG_LIMIT = 40;
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CARD_ID_PATTERN = /^C\d{3}$/;
 
@@ -124,6 +128,11 @@ export type BattleView = {
   outcome: BattleOutcomeKind | null;
   summary: BattleSummary | null;
   reward: { kind: "xp"; amount: number; xp: number } | null;
+  /**
+   * Журнал последних ходов: производные события из replay, без новых правил.
+   * Хранится только последние BATTLE_LOG_LIMIT записей, чтобы ответ не рос.
+   */
+  log: BattleLogEntry[];
   createdAt: string;
   expiresAt: string;
   finishedAt: string | null;
@@ -404,7 +413,7 @@ async function playComputerFrom(
 
 /** XP начисляется один раз за бой: уникальный индекс не даст начислить дважды. */
 /** Сколько боевого опыта игрок уже получил за текущие сутки (UTC). */
-async function battleXpToday(client: PoolClient, playerId: string): Promise<number> {
+async function battleXpToday(client: Queryable, playerId: string): Promise<number> {
   const result = await client.query<{ earned: number }>(
     `SELECT COALESCE(sum(amount), 0)::int AS earned
        FROM public.battle_rewards
@@ -510,6 +519,7 @@ function composeView(
     };
     players: { a: BattlePlayerView; b: BattlePlayerView | null };
     reward: BattleView["reward"];
+    log?: BattleLogEntry[];
   },
 ): BattleView {
   const active = row.status === "active";
@@ -528,6 +538,7 @@ function composeView(
     outcome: row.status === "finished" ? (options.snapshot.outcome ?? row.outcome) : null,
     summary: row.status === "finished" ? options.snapshot.summary : null,
     reward: options.reward,
+    log: options.log ?? [],
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
@@ -612,6 +623,7 @@ export async function loadBattle(
       },
       players,
       reward,
+      log: replay.log.slice(-BATTLE_LOG_LIMIT),
     }),
   };
 }
@@ -1014,6 +1026,93 @@ export async function listBattleHistory(
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
     summary: row.summary ?? null,
   }));
+}
+
+/**
+ * Сводка боёв игрока для профиля.
+ *
+ * Считается по всей истории, а не по последним матчам: один агрегирующий
+ * запрос по `battle_sessions` (по индексам игрока) и дневная сумма опыта из
+ * `battle_rewards`. Только чтение: экономика, награды и правила не затрагиваются.
+ */
+export type BattleStats = {
+  /** Общий опыт игрока (players.xp). */
+  xp: number;
+  /** Опыт, полученный в боях за текущие сутки UTC. */
+  xpToday: number;
+  /** Дневной потолок боевого опыта. */
+  dailyCap: number;
+  battles: {
+    /** Завершённые бои (победы + поражения + ничьи). */
+    total: number;
+    wins: number;
+    losses: number;
+    draws: number;
+    /** Завершённые PvE-бои. */
+    pve: number;
+    /** Завершённые PvP-бои. */
+    pvp: number;
+    /** Незавершённые партии: ожидание соперника или идущий бой. */
+    unfinished: number;
+  };
+};
+
+export async function battleStats(playerId: string, pool: Pool = getPool()): Promise<BattleStats> {
+  const [totals, xpToday, xp] = await Promise.all([
+    pool.query<{
+      total: number;
+      wins: number;
+      losses: number;
+      draws: number;
+      pve: number;
+      pvp: number;
+      unfinished: number;
+    }>(
+      `WITH mine AS (
+         SELECT mode,
+                status,
+                outcome,
+                CASE WHEN player_a = $1 THEN 0 ELSE 1 END AS side
+           FROM public.battle_sessions
+          WHERE player_a = $1 OR player_b = $1
+       )
+       SELECT COUNT(*) FILTER (WHERE status = 'finished')::int AS total,
+              COUNT(*) FILTER (
+                WHERE status = 'finished'
+                  AND outcome <> 'draw'
+                  AND ((side = 0 AND outcome = 'win_a') OR (side = 1 AND outcome = 'win_b'))
+              )::int AS wins,
+              COUNT(*) FILTER (
+                WHERE status = 'finished'
+                  AND outcome <> 'draw'
+                  AND ((side = 0 AND outcome = 'win_b') OR (side = 1 AND outcome = 'win_a'))
+              )::int AS losses,
+              COUNT(*) FILTER (WHERE status = 'finished' AND outcome = 'draw')::int AS draws,
+              COUNT(*) FILTER (WHERE status = 'finished' AND mode = 'pve')::int AS pve,
+              COUNT(*) FILTER (WHERE status = 'finished' AND mode = 'pvp')::int AS pvp,
+              COUNT(*) FILTER (WHERE status IN ('waiting', 'active'))::int AS unfinished
+         FROM mine`,
+      [playerId],
+    ),
+    battleXpToday(pool, playerId),
+    pool.query<{ xp: number }>(`SELECT xp FROM public.players WHERE id = $1`, [playerId]),
+  ]);
+
+  const row = totals.rows[0];
+  return {
+    xp: Number(xp.rows[0]?.xp ?? 0),
+    xpToday,
+    dailyCap: BATTLE_XP.dailyCap,
+    battles: {
+      total: Number(row?.total ?? 0),
+      wins: Number(row?.wins ?? 0),
+      losses: Number(row?.losses ?? 0),
+      draws: Number(row?.draws ?? 0),
+      pve: Number(row?.pve ?? 0),
+      pvp: Number(row?.pvp ?? 0),
+      unfinished: Number(row?.unfinished ?? 0),
+    },
+  };
 }
 
 export { outcomeKind };

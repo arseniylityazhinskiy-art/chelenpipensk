@@ -24,6 +24,7 @@ vi.mock("@/lib/battle/service", () => {
     submitMove: vi.fn(),
     resignBattle: vi.fn(),
     listBattleHistory: vi.fn(),
+    battleStats: vi.fn(),
   };
 });
 
@@ -31,6 +32,7 @@ import { getCurrentPlayer } from "@/lib/auth/session";
 import { hasTrustedOrigin } from "@/lib/auth/origin";
 import {
   BattleError,
+  battleStats,
   createBattle,
   currentBattle,
   joinBattle,
@@ -46,6 +48,7 @@ import { POST as postJoin } from "@/app/api/battle/[id]/join/route";
 import { POST as postResign } from "@/app/api/battle/[id]/resign/route";
 import { POST as postAutoJoin } from "@/app/api/battle/join/route";
 import { GET as getHistory } from "@/app/api/battle/history/route";
+import { GET as getStats } from "@/app/api/battle/stats/route";
 
 /**
  * Маршруты боёв: проверки Origin, сессии, тела запроса и перевод игровых
@@ -244,5 +247,45 @@ describe("PvP-маршруты", () => {
     const history = await getHistory();
     expect(history.status).toBe(200);
     expect(await history.json()).toMatchObject({ battles: [{ id: battleId }] });
+  });
+});
+
+describe("GET /api/battle/stats", () => {
+  it("отдаёт сводку игрока без кэширования", async () => {
+    vi.mocked(getCurrentPlayer).mockResolvedValue(player as never);
+    vi.mocked(battleStats).mockResolvedValue({
+      xp: 40,
+      xpToday: 40,
+      dailyCap: 300,
+      battles: { total: 2, wins: 1, losses: 1, draws: 0, pve: 1, pvp: 1, unfinished: 0 },
+    });
+
+    const response = await getStats();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const body = (await response.json()) as { battles: { total: number } };
+    expect(body.battles.total).toBe(2);
+    expect(vi.mocked(battleStats)).toHaveBeenCalledWith(player.id, expect.anything());
+  });
+
+  it("не отдаёт сводку без сессии", async () => {
+    vi.mocked(getCurrentPlayer).mockResolvedValue(null);
+
+    const response = await getStats();
+
+    expect(response.status).toBe(401);
+    expect(vi.mocked(battleStats)).not.toHaveBeenCalled();
+  });
+
+  it("не раскрывает детали внутренней ошибки", async () => {
+    vi.mocked(getCurrentPlayer).mockResolvedValue(player as never);
+    vi.mocked(battleStats).mockRejectedValue(new Error("secret database detail"));
+
+    const response = await getStats();
+    const body = (await response.json()) as { error: string };
+
+    expect(response.status).toBe(500);
+    expect(body.error).not.toContain("secret");
   });
 });

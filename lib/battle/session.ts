@@ -96,7 +96,119 @@ export type ReplayedBattle = {
   current: Fighter | null;
   finished: boolean;
   outcome: BattleOutcomeKind | null;
+  /** Журнал ходов: производные события, восстановленные из уже применённых решений. */
+  log: BattleLogEntry[];
 };
+
+/**
+ * Запись журнала боя.
+ *
+ * Это производные данные, а не новые правила: запись собирается сравнением
+ * состояния бойцов до и после хода, который движок и так выполняет. Никаких
+ * бросков, формул и решений здесь нет, seed наружу не попадает.
+ */
+export type BattleLogEntry = {
+  /** Номер хода (совпадает с battle_actions.turn_no). */
+  turnNo: number;
+  /** Раунд, в котором произошёл ход. */
+  round: number;
+  /** Сторона, чей боец действовал. */
+  side: 0 | 1;
+  actorUid: string;
+  actorName: string;
+  /** Что сделал боец: базовая атака или способность. */
+  action: BattleActionKind;
+  /** Выбранная цель; null — цель выбрал движок под правило. */
+  targetUid: string | null;
+  /** Изменения HP и щитов: только по тем бойцам, у кого они изменились. */
+  damage: BattleLogHpChange[];
+  /** Появившиеся и исчезнувшие эффекты. */
+  effects: BattleLogEffectChange[];
+  /** Бойцы, выбывшие этим ходом. */
+  deaths: string[];
+};
+
+export type BattleLogHpChange = {
+  uid: string;
+  hpFrom: number;
+  hpTo: number;
+  shieldFrom: number;
+  shieldTo: number;
+};
+
+export type BattleLogEffectChange = { uid: string; id: EffectId; added: boolean };
+
+type FighterState = {
+  uid: string;
+  hp: number;
+  shield: number;
+  alive: boolean;
+  effects: { id: EffectId; turns: number }[];
+};
+
+function fighterStates(session: BattleSession): FighterState[] {
+  return [...session.battle.teams[0], ...session.battle.teams[1]].map((fighter) => ({
+    uid: fighter.uid,
+    hp: fighter.hp,
+    shield: fighter.shield,
+    alive: fighter.alive,
+    effects: fighter.effects.map((effect) => ({ id: effect.id, turns: effect.turns })),
+  }));
+}
+
+/** Собирает запись журнала из двух состояний боя. Только отображение, без расчётов. */
+function logEntry(
+  turnNo: number,
+  round: number,
+  actor: Fighter,
+  intent: BattleIntent,
+  before: FighterState[],
+  after: FighterState[],
+): BattleLogEntry {
+  const damage: BattleLogHpChange[] = [];
+  const effects: BattleLogEffectChange[] = [];
+  const deaths: string[] = [];
+
+  for (const previous of before) {
+    const current = after.find((state) => state.uid === previous.uid);
+    if (!current) continue;
+    if (current.hp !== previous.hp || current.shield !== previous.shield) {
+      damage.push({
+        uid: current.uid,
+        hpFrom: previous.hp,
+        hpTo: current.hp,
+        shieldFrom: previous.shield,
+        shieldTo: current.shield,
+      });
+    }
+    if (previous.alive && !current.alive) deaths.push(current.uid);
+    for (const effect of current.effects) {
+      if (!previous.effects.some((known) => known.id === effect.id)) {
+        effects.push({ uid: current.uid, id: effect.id, added: true });
+      }
+    }
+    for (const effect of previous.effects) {
+      if (!current.effects.some((known) => known.id === effect.id)) {
+        effects.push({ uid: current.uid, id: effect.id, added: false });
+      }
+    }
+  }
+
+  const fallbackTarget = damage.find((change) => change.uid[0] !== String(actor.side))?.uid ?? null;
+
+  return {
+    turnNo,
+    round,
+    side: actor.side,
+    actorUid: actor.uid,
+    actorName: actor.name,
+    action: intent.action,
+    targetUid: intent.target ?? fallbackTarget,
+    damage,
+    effects,
+    deaths,
+  };
+}
 
 export function outcomeKind(winner: 0 | 1 | "draw"): BattleOutcomeKind {
   return winner === 0 ? "win_a" : winner === 1 ? "win_b" : "draw";
@@ -127,6 +239,7 @@ export function replayBattle(setup: BattleSetup): ReplayedBattle {
   if (!BATTLE_SEED_PATTERN.test(setup.seed)) throw new BattleIntegrityError("некорректный seed боя");
 
   const session = createSession(setup.teamA, setup.teamB, setup.seed);
+  const log: BattleLogEntry[] = [];
   let applied = 0;
 
   for (const stored of setup.actions) {
@@ -142,8 +255,11 @@ export function replayBattle(setup: BattleSetup): ReplayedBattle {
         `ход ${stored.turnNo} принадлежит стороне ${stored.side}, движок ждал сторону ${actor.side}`,
       );
     }
+    const round = session.battle.round;
+    const before = fighterStates(session);
     sessionApply(session, decisionFor(session, stored.intent));
     applied += 1;
+    log.push(logEntry(applied, round, actor, stored.intent, before, fighterStates(session)));
   }
 
   const current = sessionNextActor(session);
@@ -154,6 +270,7 @@ export function replayBattle(setup: BattleSetup): ReplayedBattle {
     current,
     finished,
     outcome: finished ? outcomeKind(sessionOutcome(session).winner) : null,
+    log,
   };
 }
 

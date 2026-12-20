@@ -4,9 +4,11 @@ import { getPool } from "@/lib/db";
 import type { CurrentPlayer } from "@/lib/auth/session";
 import { addCardToDeck } from "@/lib/game/decks";
 import {
+  BATTLE_LOG_LIMIT,
   BATTLE_TTL_SECONDS,
   BATTLE_XP,
   BattleError,
+  battleStats,
   createBattle,
   currentBattle,
   expireBattles,
@@ -704,5 +706,110 @@ describe("дневной потолок опыта и накрутка", () => {
     expect(rewards).toHaveLength(2);
     for (const reward of rewards) expect(reward.amount).toBeLessThanOrEqual(20);
     expect(rewards.reduce((sum, reward) => sum + reward.amount, 0)).toBeLessThanOrEqual(40);
+  });
+});
+
+describe("журнал боя в ответах API", () => {
+  it("PvE: журнал растёт вместе с ходами и совпадает с turnNo", async () => {
+    const player = await playerWithDeck();
+    const created = await createBattle(player, { mode: "pve", cards: PLAYER_TEAM });
+
+    expect(created.battle.log).toHaveLength(created.battle.turnNo);
+
+    const after = await submitMove(player, created.battle.id, basicMove(created));
+    expect(after.battle.log.length).toBeGreaterThan(0);
+    expect(after.battle.log).toHaveLength(Math.min(after.battle.turnNo, BATTLE_LOG_LIMIT));
+    expect(after.battle.log.at(-1)?.turnNo).toBe(after.battle.turnNo);
+    for (const entry of after.battle.log) {
+      expect(["basic", "special"]).toContain(entry.action);
+      expect([0, 1]).toContain(entry.side);
+      expect(entry.actorName.length).toBeGreaterThan(0);
+      expect(entry.turnNo).toBeGreaterThan(0);
+    }
+
+    // Журнал — производные данные: он не содержит seed партии.
+    const stored = await getPool().query<{ seed: string }>(
+      `SELECT seed FROM public.battle_sessions WHERE id = $1`,
+      [created.battle.id],
+    );
+    expect(JSON.stringify(after.battle.log)).not.toContain(stored.rows[0]!.seed);
+  });
+
+  it("PvP: оба игрока видят одинаковый журнал, ограниченный BATTLE_LOG_LIMIT", async () => {
+    const first = await playerWithDeck();
+    const second = await playerWithDeck(OPPONENT_TEAM);
+    const created = await createBattle(first, { mode: "pvp", cards: PLAYER_TEAM });
+    await joinBattle(second, { cards: OPPONENT_TEAM, sessionId: created.battle.id });
+
+    let payload = await loadBattle(getPool(), first.id, created.battle.id);
+    for (let guard = 0; guard < 6 && payload.battle.status === "active"; guard++) {
+      const side = payload.battle.turn?.side;
+      if (side === undefined) break;
+      payload = await submitMove(side === 0 ? first : second, created.battle.id, basicMove(payload));
+    }
+
+    const other = await loadBattle(getPool(), second.id, created.battle.id);
+    expect(other.battle.log).toEqual(payload.battle.log);
+    expect(payload.battle.log.length).toBeLessThanOrEqual(BATTLE_LOG_LIMIT);
+    expect(payload.battle.log.every((entry, index, all) => index === 0 || all[index - 1]!.turnNo < entry.turnNo)).toBe(true);
+  });
+});
+
+describe("сводка боёв для профиля", () => {
+  it("на пустой истории отдаёт нули, общий опыт и дневной потолок", async () => {
+    const player = await playerWithDeck();
+    const stats = await battleStats(player.id);
+
+    expect(stats).toEqual({
+      xp: 0,
+      xpToday: 0,
+      dailyCap: BATTLE_XP.dailyCap,
+      battles: { total: 0, wins: 0, losses: 0, draws: 0, pve: 0, pvp: 0, unfinished: 0 },
+    });
+    expect(await xpOf(player.id)).toBe(0);
+  });
+
+  it("считает исходы по всей истории, а не по последним матчам", async () => {
+    const player = await playerWithDeck();
+    const created = await createBattle(player, { mode: "pve", cards: PLAYER_TEAM });
+    const finished = await playToEnd(player, created.battle.id);
+    expect(finished.battle.status).toBe("finished");
+
+    const stats = await battleStats(player.id);
+    expect(stats.battles.total).toBe(1);
+    expect(stats.battles.pve).toBe(1);
+    expect(stats.battles.pvp).toBe(0);
+    expect(stats.battles.unfinished).toBe(0);
+    expect(stats.battles.wins + stats.battles.losses + stats.battles.draws).toBe(1);
+
+    const reward = finished.battle.reward?.amount ?? 0;
+    expect(stats.xpToday).toBe(reward);
+    expect(stats.xp).toBe(reward);
+    expect(await xpOf(player.id)).toBe(reward);
+  });
+
+  it("учитывает незавершённую PvP-партию как unfinished, но не как бой", async () => {
+    const player = await playerWithDeck();
+    await createBattle(player, { mode: "pvp", cards: PLAYER_TEAM });
+
+    const stats = await battleStats(player.id);
+    expect(stats.battles.unfinished).toBe(1);
+    expect(stats.battles.total).toBe(0);
+  });
+
+  it("дневной опыт не превышает потолок даже после нескольких боёв", async () => {
+    const player = await playerWithDeck();
+    await seedBattleXp(player.id, BATTLE_XP.dailyCap - 5);
+
+    const created = await createBattle(player, { mode: "pve", cards: PLAYER_TEAM });
+    const finished = await playToEnd(player, created.battle.id);
+
+    const stats = await battleStats(player.id);
+    expect(stats.xpToday).toBeLessThanOrEqual(BATTLE_XP.dailyCap);
+    expect(stats.xpToday).toBe(BATTLE_XP.dailyCap - 5 + (finished.battle.reward?.amount ?? 0));
+    // seedBattleXp добавляет ещё один завершённый бой для начисления опыта,
+    // поэтому в сводке их два: настоящий и подготовленный.
+    expect(stats.battles.total).toBe(2);
+    expect(stats.battles.pve).toBe(2);
   });
 });
