@@ -7,6 +7,8 @@ import {
   SYSTEM_DATABASES,
   assertGrantsConfirmation,
   readGrantsTarget,
+  roleProvisioningProblems,
+  type AppRoleAttributes,
 } from "../../scripts/db/apply-grants";
 
 const PASSWORD = "top-secret-value";
@@ -123,6 +125,70 @@ describe("согласованность списка таблиц и grants.sql
     for (const table of GRANTED_TABLES) {
       if (table === "auth_rate_limits" || table === "player_deck_cards") continue;
       expect(privileges.get(table)?.has("DELETE"), table).toBe(false);
+    }
+  });
+});
+
+describe("разворачивание роли приложения без суперпользователя", () => {
+  const safeRole: AppRoleAttributes = {
+    exists: true,
+    superuser: false,
+    canLogin: true,
+    createDb: false,
+    createRole: false,
+    replication: false,
+    bypassRls: false,
+  };
+
+  it("разрешает создание роли владельцу базы с CREATEROLE", () => {
+    expect(
+      roleProvisioningProblems({
+        deployer: { superuser: false, canCreateRole: true },
+        appRole: { ...safeRole, exists: false },
+      }),
+    ).toEqual([]);
+  });
+
+  it("разрешает суперпользователю всё", () => {
+    expect(
+      roleProvisioningProblems({
+        deployer: { superuser: true, canCreateRole: false },
+        appRole: { ...safeRole, exists: false },
+      }),
+    ).toEqual([]);
+    expect(
+      roleProvisioningProblems({
+        deployer: { superuser: true, canCreateRole: false },
+        appRole: { ...safeRole, superuser: true },
+      }),
+    ).toEqual([]);
+  });
+
+  it("требует CREATEROLE, если роли ещё нет", () => {
+    const problems = roleProvisioningProblems({
+      deployer: { superuser: false, canCreateRole: false },
+      appRole: { ...safeRole, exists: false },
+    });
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/CREATEROLE/);
+  });
+
+  it("не трогает уже безопасную существующую роль", () => {
+    expect(
+      roleProvisioningProblems({ deployer: { superuser: false, canCreateRole: false }, appRole: safeRole }),
+    ).toEqual([]);
+  });
+
+  it("останавливает развёртывание, если небезопасную роль не может исправить", () => {
+    for (const attribute of ["superuser", "replication", "bypassRls"] as const) {
+      const problems = roleProvisioningProblems({
+        deployer: { superuser: false, canCreateRole: true },
+        appRole: { ...safeRole, [attribute]: true },
+      });
+
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/суперпользовател/);
     }
   });
 });

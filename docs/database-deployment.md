@@ -11,8 +11,12 @@
 
 - **PostgreSQL 16** — целевая версия; проверено в CI (`postgres:16`) и локально на 16.2.
 - Минимально допустимая версия — 13 (используется `gen_random_uuid()` без расширения `pgcrypto`).
-- Для `db:deploy` и `db:apply-grants` нужна роль `superuser`: обе команды создают роль
-  приложения и приводят её атрибуты (`roles.sql`). Приложение под этой ролью не работает.
+- **Суперпользователь не обязателен.** `db:deploy` и `db:apply-grants` выполняются
+  ролью-владельцем базы (в Neon это владелец проекта). Если роль приложения ещё не
+  создана, исполнителю нужно право `CREATEROLE` — роль создаётся сразу безопасной
+  (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`). `SUPERUSER`
+  требуется только чтобы снять небезопасные атрибуты с уже существующей роли.
+  Приложение под ролью-исполнителем не работает.
 - Node.js 22.12+ (скрипт развёртывания) **или** клиент `psql`.
 
 ## Что применяется
@@ -22,10 +26,12 @@
 | 1 | `scripts/db/roles.sql` | идемпотентно (создаёт роль `chelenpipensk_app` и приводит её атрибуты к целевым) |
 | 2 | `supabase/migrations/202612150001_initial_game_core.sql` | **нет** (выполняется ровно один раз) |
 | 3 | `supabase/migrations/202612160001_auth_rate_limits.sql` | **нет** (выполняется ровно один раз) |
-| 4 | `scripts/db/grants.sql` | идемпотентно (права роли приложения) |
-| 5 | проверка каталога | сравнивает `catalog_releases` с SHA-256 `lib/catalog.json` |
+| 4 | `supabase/migrations/202612170001_battle_sessions.sql` | **нет** (выполняется ровно один раз) |
+| 5 | `scripts/db/grants.sql` | идемпотентно (права роли приложения) |
+| 6 | проверка каталога | сравнивает `catalog_releases` с SHA-256 `lib/catalog.json` |
 
-Порядок миграций задаётся именами файлов (`202612150001_…`, `202612160001_…`) и
+Порядок миграций задаётся именами файлов (`202612150001_…`, `202612160001_…`,
+`202612170001_…`) и
 фиксированным шаблоном `^\d{12}_[a-z0-9_]+\.sql$`. Любой файл, не подходящий под
 шаблон, автоматическим развёртыванием **не применяется**.
 
@@ -42,7 +48,7 @@
 ### Вариант 1 — скрипт (рекомендуется)
 
 ```bash
-# Роль-исполнитель: superuser (не приложение).
+# Роль-исполнитель: владелец базы (не приложение); суперпользователь не нужен.
 export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=chelenpipensk PGUSER=deployer PGPASSWORD=...
 export CONFIRM_DB_DEPLOY=1      # обязательное явное подтверждение
 
@@ -56,11 +62,12 @@ npm run db:deploy
 ### Вариант 2 — вручную через psql
 
 ```bash
-createdb -T template0 chelenpipensk          # пустая база, без объектов из template1
+createdb -T template0 chelenpipensk          # пустая база, без объектов из template1; владелец — роль-исполнитель
 
 psql -v ON_ERROR_STOP=1 -d chelenpipensk -f scripts/db/roles.sql
 psql -v ON_ERROR_STOP=1 -d chelenpipensk -f supabase/migrations/202612150001_initial_game_core.sql
 psql -v ON_ERROR_STOP=1 -d chelenpipensk -f supabase/migrations/202612160001_auth_rate_limits.sql
+psql -v ON_ERROR_STOP=1 -d chelenpipensk -f supabase/migrations/202612170001_battle_sessions.sql
 psql -v ON_ERROR_STOP=1 -d chelenpipensk -f scripts/db/grants.sql
 ```
 
@@ -70,7 +77,7 @@ psql -v ON_ERROR_STOP=1 -d chelenpipensk -f scripts/db/grants.sql
 и её права к модели A, **не трогая схему и данные**.
 
 ```bash
-# 1) Подключение под superuser (роль-исполнитель, не приложение).
+# 1) Подключение владельцем базы (роль-исполнитель, не приложение; суперпользователь не нужен).
 export PGHOST=… PGPORT=5432 PGDATABASE=… PGUSER=… PGPASSWORD=…
 
 # 2) Явное подтверждение: команда меняет права существующей базы.
@@ -82,8 +89,10 @@ npm run db:apply-grants
 Что команда делает:
 
 1. проверяет подключение и что фактическая база совпадает с `PGDATABASE`;
-2. проверяет, что подключение выполнено суперпользователем;
-3. проверяет, что схема приложения уже развёрнута (все 10 таблиц на месте);
+2. проверяет, что роль приложения можно развернуть безопасно: её ещё нет и у
+   исполнителя есть `CREATEROLE`, либо она уже есть без `SUPERUSER`, `REPLICATION`
+   и `BYPASSRLS` (снять их вправе только суперпользователь);
+3. проверяет, что схема приложения уже развёрнута (все 13 таблиц на месте);
 4. применяет `scripts/db/roles.sql`, затем `scripts/db/grants.sql`;
 5. сверяет права роли: нужные выданы, лишние (`DELETE` на `players`,
    `UPDATE` на `catalog_releases`, `CREATE` на схему) отсутствуют.
@@ -99,7 +108,8 @@ npm run db:apply-grants
 | `PGDATABASE=postgres/template0/template1` | «служебная база PostgreSQL» |
 | не заданы `PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD` | перечисление отсутствующих переменных |
 | база недоступна | «Не удалось подключиться к базе … под ролью …» |
-| подключение не суперпользователем | «… не суперпользователь» + требование `roles.sql` |
+| роль приложения отсутствует, у исполнителя нет `CREATEROLE` | «… не имеет права создавать роли (нужен CREATEROLE)» |
+| роль приложения есть, но с `SUPERUSER`/`REPLICATION`/`BYPASSRLS`, а исполнитель не суперпользователь | «роль chelenpipensk_app уже существует с атрибутами …» |
 | схема не развёрнута | «не содержит схемы приложения: отсутствуют таблицы …» |
 | ошибка SQL | «Не удалось применить scripts/db/roles.sql: …» |
 
@@ -110,10 +120,10 @@ npm run db:apply-grants
   "database": "chelenpipensk",
   "user": "postgres",
   "role": "chelenpipensk_app",
-  "tables": ["auth_rate_limits", "catalog_releases", "pack_openings", "pack_transactions",
-             "player_collection", "player_deck_cards", "player_decks", "player_sessions",
-             "player_wallets", "players"],
-  "privilegesChecked": 13
+  "tables": ["auth_rate_limits", "battle_actions", "battle_rewards", "battle_sessions",
+             "catalog_releases", "pack_openings", "pack_transactions", "player_collection",
+             "player_deck_cards", "player_decks", "player_sessions", "player_wallets", "players"],
+  "privilegesChecked": 20
 }
 ```
 
@@ -131,7 +141,7 @@ ALTER ROLE chelenpipensk_app WITH PASSWORD '<значение из хранил�
 ## Проверка после развёртывания
 
 ```sql
--- 10 таблиц схемы
+-- 13 таблиц схемы
 SELECT table_name FROM information_schema.tables
  WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1;
 
@@ -156,7 +166,12 @@ SELECT has_table_privilege('chelenpipensk_app', 'public.players', 'SELECT')     
   **до** выполнения SQL с сообщением «База … уже содержит схему приложения».
   Для такой базы нужен `db:apply-grants`.
 - **`roles.sql` и `grants.sql`** можно запускать повторно без последствий. `roles.sql` также
-  исправляет роль, созданную ранее с другими атрибутами (например, без `LOGIN`).
+  исправляет роль, созданную ранее с другими атрибутами (например, без `LOGIN`), — но
+  только те, что доступны не-суперпользователю. `SUPERUSER`, `REPLICATION` и
+  `BYPASSRLS` снимает лишь суперпользователь: если роль ими обладает, а исполнитель —
+  нет, скрипт останавливается с сообщением «Роль chelenpipensk_app небезопасна»,
+  `DETAIL` с текущими атрибутами и `HINT` с командой для суперпользователя, и ничего
+  не меняет.
 - Изменение схемы на уже развёрнутой базе — **только новым файлом миграции**
   (`supabase/migrations/<timestamp>_<name>.sql`); существующие файлы не редактируются.
 
@@ -166,7 +181,7 @@ SELECT has_table_privilege('chelenpipensk_app', 'public.players', 'SELECT')     
 
 | Роль | Назначение | Права |
 |---|---|---|
-| владелец БД / `superuser` | развёртывание, обслуживание | DDL, миграции; **не используется приложением** |
+| владелец БД (в Neon — владелец проекта) | развёртывание, обслуживание | DDL, миграции, `CREATEROLE` (создание роли приложения); `SUPERUSER` не требуется; **не используется приложением** |
 | `chelenpipensk_app` | работающее приложение (`PGUSER`) | `USAGE` на `public`; DML по таблицам приложения; без DDL, без `CREATEDB`/`CREATEROLE`, без `BYPASSRLS` |
 
 Права роли приложения (`scripts/db/grants.sql`) выведены из фактических запросов:
@@ -183,6 +198,9 @@ SELECT has_table_privilege('chelenpipensk_app', 'public.players', 'SELECT')     
 | `pack_transactions` | SELECT, INSERT | журнал операций |
 | `catalog_releases` | SELECT | проверка состояния в `/api/db-check` |
 | `auth_rate_limits` | SELECT, INSERT, UPDATE, DELETE | счётчики попыток входа |
+| `battle_sessions` | SELECT, INSERT, UPDATE | создание, ведение и завершение боя |
+| `battle_actions` | SELECT, INSERT | журнал решений игрока и ответов ИИ |
+| `battle_rewards` | SELECT, INSERT | выдача награды за бой (только добавление) |
 
 RLS на игровых таблицах не включён, поэтому изоляция данных между игроками
 обеспечивается только кодом (проверка сессии в route handlers). Это осознанное
@@ -212,9 +230,10 @@ RLS на игровых таблицах не включён, поэтому и�
 
 Как бесплатно опубликовать игру (Vercel + Neon либо домашний компьютер с
 Tailscale) — в [`docs/deployment.md`](./deployment.md). В управляемом
-PostgreSQL (Neon) нет суперпользователя, поэтому `db:deploy` там не
-применяется: схема разворачивается миграциями и `grants.sql` по шагам этой
-инструкции.
+PostgreSQL (Neon) нет суперпользователя, поэтому там используется штатный путь:
+`npm run db:deploy` выполняется владельцем проекта (у него есть `CREATEROLE`, роль
+приложения создаётся сразу безопасной), а `npm run db:apply-grants` приводит права
+уже существующей базы.
 
 ## Переменные окружения приложения
 

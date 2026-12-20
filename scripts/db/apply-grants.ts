@@ -9,9 +9,14 @@
  * удалять данные и запускать полное развёртывание deployDatabase. Если схема
  * ещё не развёрнута, команда останавливается до выполнения SQL.
  *
- * roles.sql меняет атрибуты другой роли (LOGIN и т.п.), поэтому требует
- * подключения под суперпользователем. Пароль роли приложения задаётся
- * оператором отдельно и никогда не выводится этой командой.
+ * Суперпользователь не обязателен: в управляемом PostgreSQL (Neon) его нет.
+ * Достаточно роли-владельца схемы с правом CREATEROLE, если роль приложения
+ * ещё не создана (см. scripts/db/roles.sql). Атрибуты, которые вправе менять
+ * только суперпользователь, не-суперпользователем не выставляются: если роль
+ * уже небезопасна, команда останавливается с понятным сообщением.
+ *
+ * Пароль роли приложения задаётся оператором отдельно и никогда не выводится
+ * этой командой.
  *
  * Запуск как CLI (требует явного подтверждения):
  *   CONFIRM_DB_GRANTS=1 PGHOST=... PGDATABASE=... npm run db:apply-grants
@@ -121,14 +126,23 @@ async function applyScript(client: Client, path: string, label: string): Promise
   }
 }
 
-/** Проверяет, что схема приложения уже развёрнута: права выдаются только существующим таблицам. */
+/**
+ * Проверяет, что схема приложения уже развёрнута: права выдаются только
+ * существующим таблицам.
+ *
+ * Читается системный каталог, а не information_schema: представления
+ * information_schema скрывают объекты, на которые у текущей роли нет прав,
+ * поэтому проверка под ролью без прав на таблицы ложно сообщала бы, что схемы
+ * нет (в управляемом PostgreSQL такие роли встречаются).
+ */
 async function assertSchemaReady(client: Client, database: string): Promise<string[]> {
   const result = await client.query<{ table: string }>(
-    `SELECT table_name AS "table"
-       FROM information_schema.tables
-      WHERE table_schema = 'public'
-        AND table_type = 'BASE TABLE'
-        AND table_name = ANY($1::text[])`,
+    `SELECT c.relname AS "table"
+       FROM pg_catalog.pg_class c
+       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relkind IN ('r', 'p')
+        AND c.relname = ANY($1::text[])`,
     [GRANTED_TABLES],
   );
   const present = result.rows.map((row) => row.table).sort();
@@ -144,16 +158,112 @@ async function assertSchemaReady(client: Client, database: string): Promise<stri
   return present;
 }
 
-/** roles.sql изменяет атрибуты другой роли — без суперпользователя он не выполнится. */
-async function assertSuperuser(client: Client, user: string): Promise<void> {
-  const result = await client.query<{ superuser: boolean }>(
-    `SELECT rolsuper AS superuser FROM pg_roles WHERE rolname = current_user`,
+/** Атрибуты роли приложения, которые важны для безопасности. */
+export type AppRoleAttributes = {
+  exists: boolean;
+  superuser: boolean;
+  canLogin: boolean;
+  createDb: boolean;
+  createRole: boolean;
+  replication: boolean;
+  bypassRls: boolean;
+};
+
+export type RoleProvisioningInput = {
+  /** Возможности роли, выполняющей развёртывание. */
+  deployer: { superuser: boolean; canCreateRole: boolean };
+  appRole: AppRoleAttributes;
+};
+
+/**
+ * Проверяет, что развёртывание сможет создать безопасную роль приложения.
+ *
+ * Суперпользователь не требуется: роль создаётся сразу с безопасными
+ * атрибутами. Ограничение только одно — если роль уже существует с
+ * атрибутами SUPERUSER/REPLICATION/BYPASSRLS, снять их вправе только
+ * суперпользователь, и развёртывание должно остановиться, а не продолжать
+ * работу с небезопасной ролью.
+ */
+export function roleProvisioningProblems(input: RoleProvisioningInput): string[] {
+  const { deployer, appRole } = input;
+
+  if (!appRole.exists) {
+    if (deployer.superuser || deployer.canCreateRole) return [];
+    return [
+      `роль ${APP_ROLE} отсутствует, а текущая роль не имеет права создавать роли (нужен CREATEROLE)`,
+    ];
+  }
+
+  const unsafe = [
+    appRole.superuser ? "SUPERUSER" : null,
+    appRole.replication ? "REPLICATION" : null,
+    appRole.bypassRls ? "BYPASSRLS" : null,
+  ].filter((attribute): attribute is string => attribute !== null);
+
+  if (unsafe.length > 0 && !deployer.superuser) {
+    return [
+      `роль ${APP_ROLE} уже существует с атрибутами ${unsafe.join(", ")}, ` +
+        "а снять их вправе только суперпользователь",
+    ];
+  }
+
+  return [];
+}
+
+/** Читает состояние роли приложения и проверяет возможность развернуть её безопасно. */
+async function assertRoleProvisioning(client: Client, user: string): Promise<void> {
+  const deployerResult = await client.query<{ superuser: boolean; canCreateRole: boolean }>(
+    `SELECT rolsuper AS superuser, rolcreaterole AS "canCreateRole"
+       FROM pg_roles WHERE rolname = current_user`,
+  );
+  const appRoleResult = await client.query<{
+    superuser: boolean;
+    canLogin: boolean;
+    createDb: boolean;
+    createRole: boolean;
+    replication: boolean;
+    bypassRls: boolean;
+  }>(
+    `SELECT rolsuper AS superuser,
+            rolcanlogin AS "canLogin",
+            rolcreatedb AS "createDb",
+            rolcreaterole AS "createRole",
+            rolreplication AS replication,
+            rolbypassrls AS "bypassRls"
+       FROM pg_roles WHERE rolname = $1`,
+    [APP_ROLE],
   );
 
-  if (result.rows[0]?.superuser !== true) {
+  const appRoleRow = appRoleResult.rows[0];
+  const problems = roleProvisioningProblems({
+    deployer: {
+      superuser: deployerResult.rows[0]?.superuser === true,
+      canCreateRole: deployerResult.rows[0]?.canCreateRole === true,
+    },
+    appRole: appRoleRow
+      ? {
+          exists: true,
+          superuser: appRoleRow.superuser,
+          canLogin: appRoleRow.canLogin,
+          createDb: appRoleRow.createDb,
+          createRole: appRoleRow.createRole,
+          replication: appRoleRow.replication,
+          bypassRls: appRoleRow.bypassRls,
+        }
+      : {
+          exists: false,
+          superuser: false,
+          canLogin: false,
+          createDb: false,
+          createRole: false,
+          replication: false,
+          bypassRls: false,
+        },
+  });
+
+  if (problems.length > 0) {
     throw new Error(
-      `Подключение выполнено ролью "${user}", а она не суперпользователь. ` +
-        "scripts/db/roles.sql создаёт роль приложения и приводит её атрибуты, для этого нужен superuser.",
+      `Подключение выполнено ролью "${user}", но развернуть роль приложения нельзя:\n- ${problems.join("\n- ")}`,
     );
   }
 }
@@ -246,7 +356,7 @@ export async function applyRolesAndGrants(target: DeploymentTarget): Promise<Gra
       );
     }
 
-    await assertSuperuser(client, target.user);
+    await assertRoleProvisioning(client, target.user);
     const tables = await assertSchemaReady(client, target.database);
 
     await applyScript(client, ROLES_SCRIPT, "scripts/db/roles.sql");

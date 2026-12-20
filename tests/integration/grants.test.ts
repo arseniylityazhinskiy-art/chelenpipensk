@@ -149,8 +149,12 @@ describe("применение ролей и прав к существующе�
     expect(await schemaSnapshot(config)).toBe(schemaBefore);
   });
 
-  it("объясняет отказ, если подключение выполнено без прав суперпользователя", async () => {
+  it("объясняет отказ, если у роли нет прав выдать гранты", async () => {
     const config = assertSafeTestConfig();
+
+    // Тест самодостаточен: база разворачивается заново, роль-читатель не владеет схемой.
+    await recreateDatabase(config, SCRATCH_DATABASE);
+    await deployDatabase(scratchTarget());
 
     await queryRows(
       config,
@@ -172,12 +176,14 @@ describe("применение ролей и прав к существующе�
 
     const message = await applyRolesAndGrants(target).then(
       () => {
-        throw new Error("Ожидался отказ для роли без прав суперпользователя.");
+        throw new Error("Ожидался отказ для роли без прав выдать гранты.");
       },
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     );
 
-    expect(message).toMatch(/не суперпользователь/);
+    // Не-владелец схемы не может выдать права: сообщение полезно и без пароля.
+    expect(message).toMatch(/Не удалось применить scripts\/db\/grants\.sql/);
+    expect(message).toMatch(/permission denied/);
     expect(message).not.toContain(LIMITED_PASSWORD);
   });
 

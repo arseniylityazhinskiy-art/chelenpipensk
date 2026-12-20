@@ -54,8 +54,8 @@ cp .env.example .env.local     # Next.js читает .env.local: APP_ORIGIN, TE
 ```
 
 Схему разворачивает отдельная команда. Она читает переменные процесса (не
-`.env.local`), подключается **суперпользователем** и работает **только с пустой
-базой**:
+`.env.local`), работает **только с пустой базой** и **не требует суперпользователя**:
+достаточно владельца базы (если роли приложения ещё нет — с правом `CREATEROLE`).
 
 ```bash
 export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=chelenpipensk PGUSER=postgres PGPASSWORD=<пароль>
@@ -85,7 +85,7 @@ npm run dev                    # http://localhost:3000
 ### Если база уже развёрнута
 
 ```bash
-export PGHOST=… PGPORT=5432 PGDATABASE=… PGUSER=<superuser> PGPASSWORD=…
+export PGHOST=… PGPORT=5432 PGDATABASE=… PGUSER=<владелец базы> PGPASSWORD=…
 export CONFIRM_DB_GRANTS=1
 npm run db:apply-grants        # только роль и права, без миграций и DDL
 ```
@@ -122,7 +122,7 @@ npm run db:apply-grants        # только роль и права, без м�
 | `npm test` | unit-тесты (Vitest) |
 | `npm run test:integration` | интеграционные тесты против временной локальной базы `chelenpipensk_test` |
 | `npm run lint` / `npm run typecheck` | ESLint и `tsc --noEmit` |
-| `npm run db:deploy` | развёртывание схемы с нуля (superuser, пустая база) |
+| `npm run db:deploy` | развёртывание схемы с нуля (пустая база; суперпользователь не нужен) |
 | `npm run db:apply-grants` | только роль и права в существующей базе |
 | `npm run db:backup` / `db:verify-backup` / `db:restore` | копия базы, проверка копии, восстановление |
 | `npm run host:check` | проверка уже опубликованного адреса (HTTPS, `/`, `/api/db-check`, Origin-политика) |
@@ -145,8 +145,8 @@ npm run db:apply-grants        # только роль и права, без м�
 > - **до миграций** — займёт имена таблиц, и миграции упадут на
 >   `relation "players" already exists`;
 > - **после миграций** — выполнится без ошибки (в файле всюду `create … if not
->   exists`) и добавит лишние устаревшие таблицы и индексы: станет 14 таблиц
->   вместо 10, и проверка схемы из `docs/deployment.md` перестанет сходиться.
+>   exists`) и добавит лишние устаревшие таблицы и индексы: станет 16 таблиц
+>   вместо 13, и проверка схемы из `docs/deployment.md` перестанет сходиться.
 >
 > В каталоге `supabase/` актуальны только файлы `supabase/migrations/`;
 > `schema.sql` лежит рядом как исторический артефакт и не используется ни
@@ -154,10 +154,12 @@ npm run db:apply-grants        # только роль и права, без м�
 
 ### Neon (production)
 
-В управляемом PostgreSQL нет суперпользователя, поэтому `npm run db:deploy` для
-Neon не подходит. Схема разворачивается по шагам 2–5 из `docs/deployment.md`:
-роль `chelenpipensk_app` создаётся в SQL Editor, затем применяются два файла
-миграций и `scripts/db/grants.sql`.
+В управляемом PostgreSQL нет суперпользователя, и это больше не мешает
+развёртыванию: `npm run db:deploy` выполняется владельцем проекта Neon (у него
+есть `CREATEROLE`), роль `chelenpipensk_app` создаётся сразу безопасной, поэтому
+`ALTER ROLE … NOSUPERUSER` не нужен. Ручной путь по шагам 2–5 из
+`docs/deployment.md` (SQL Editor: роль, три файла миграций, `grants.sql`) остаётся
+равнозначной альтернативой.
 
 Для текущего проекта Neon это уже сделано: база `neondb` (PostgreSQL 16,
 `eu-central-1`) содержит схему, роль приложения и её права. Поэтому шаги 2–4
