@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   GRANTS_CONFIRMATION_VARIABLE,
+  GRANTED_TABLES,
   SYSTEM_DATABASES,
   assertGrantsConfirmation,
   readGrantsTarget,
@@ -82,5 +85,44 @@ describe("проверка целевой базы", () => {
     const message = caught(() => readGrantsTarget({ ...VALID_ENV, PGDATABASE: "" }));
 
     expect(message).not.toContain(PASSWORD);
+  });
+});
+
+describe("согласованность списка таблиц и grants.sql", () => {
+  const grantsSql = readFileSync(join(process.cwd(), "scripts", "db", "grants.sql"), "utf8");
+
+  /** Разбирает строки вида: GRANT SELECT, INSERT ON TABLE public.x TO chelenpipensk_app; */
+  function grantedPrivileges(): Map<string, Set<string>> {
+    const privileges = new Map<string, Set<string>>();
+    const pattern = /^GRANT\s+([A-Z, ]+?)\s+ON\s+TABLE\s+public\.([a-z0-9_]+)\s+TO\s+chelenpipensk_app;/gm;
+
+    for (const match of grantsSql.matchAll(pattern)) {
+      const [, list, table] = match;
+      const set = privileges.get(table!) ?? new Set<string>();
+      for (const privilege of list!.split(",").map((value) => value.trim())) set.add(privilege);
+      privileges.set(table!, set);
+    }
+    return privileges;
+  }
+
+  it("выдаёт права ровно на таблицы из GRANTED_TABLES", () => {
+    expect([...grantedPrivileges().keys()].sort()).toEqual([...GRANTED_TABLES].sort());
+  });
+
+  it("ограничивает права на таблицы боёв минимумом", () => {
+    const privileges = grantedPrivileges();
+
+    expect([...(privileges.get("battle_sessions") ?? [])].sort()).toEqual(["INSERT", "SELECT", "UPDATE"]);
+    expect([...(privileges.get("battle_actions") ?? [])].sort()).toEqual(["INSERT", "SELECT"]);
+    expect([...(privileges.get("battle_rewards") ?? [])].sort()).toEqual(["INSERT", "SELECT"]);
+  });
+
+  it("не выдаёт роли удаление игровых данных", () => {
+    const privileges = grantedPrivileges();
+
+    for (const table of GRANTED_TABLES) {
+      if (table === "auth_rate_limits" || table === "player_deck_cards") continue;
+      expect(privileges.get(table)?.has("DELETE"), table).toBe(false);
+    }
   });
 });

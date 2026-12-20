@@ -37,6 +37,9 @@ export const SYSTEM_DATABASES = new Set(["postgres", "template0", "template1"]);
 /** Таблицы, на которые grants.sql выдаёт права роли приложения. */
 export const GRANTED_TABLES = [
   "auth_rate_limits",
+  "battle_actions",
+  "battle_rewards",
+  "battle_sessions",
   "catalog_releases",
   "pack_openings",
   "pack_transactions",
@@ -168,6 +171,14 @@ const PRIVILEGE_EXPECTATIONS: { table: string; privilege: string; allowed: boole
   { table: "catalog_releases", privilege: "SELECT", allowed: true },
   { table: "catalog_releases", privilege: "UPDATE", allowed: false },
   { table: "auth_rate_limits", privilege: "DELETE", allowed: true },
+  // Бои: сервер ведёт партию, но не удаляет её; журнал и награды — только добавление.
+  { table: "battle_sessions", privilege: "SELECT", allowed: true },
+  { table: "battle_sessions", privilege: "UPDATE", allowed: true },
+  { table: "battle_sessions", privilege: "DELETE", allowed: false },
+  { table: "battle_actions", privilege: "INSERT", allowed: true },
+  { table: "battle_actions", privilege: "UPDATE", allowed: false },
+  { table: "battle_rewards", privilege: "INSERT", allowed: true },
+  { table: "battle_rewards", privilege: "DELETE", allowed: false },
 ];
 
 async function verifyPrivileges(client: Client, database: string): Promise<number> {

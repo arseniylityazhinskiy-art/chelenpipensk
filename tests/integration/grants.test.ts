@@ -108,15 +108,24 @@ describe("применение ролей и прав к существующе�
     expect(result).toMatchObject({
       database: SCRATCH_DATABASE,
       role: APP_ROLE,
-      privilegesChecked: 13,
+      privilegesChecked: 20,
     });
     expect(result.tables).toEqual([...result.tables].sort());
-    expect(result.tables).toHaveLength(10);
+    expect(result.tables).toHaveLength(13);
 
     expect(await tablePrivilege(config, "players", "SELECT")).toBe(true);
     expect(await tablePrivilege(config, "players", "DELETE")).toBe(false);
     expect(await tablePrivilege(config, "pack_transactions", "INSERT")).toBe(true);
     expect(await tablePrivilege(config, "catalog_releases", "UPDATE")).toBe(false);
+
+    // Бои: сервер ведёт партию, журнал решений и награды — только добавление.
+    expect(await tablePrivilege(config, "battle_sessions", "SELECT")).toBe(true);
+    expect(await tablePrivilege(config, "battle_sessions", "UPDATE")).toBe(true);
+    expect(await tablePrivilege(config, "battle_sessions", "DELETE")).toBe(false);
+    expect(await tablePrivilege(config, "battle_actions", "INSERT")).toBe(true);
+    expect(await tablePrivilege(config, "battle_actions", "UPDATE")).toBe(false);
+    expect(await tablePrivilege(config, "battle_rewards", "INSERT")).toBe(true);
+    expect(await tablePrivilege(config, "battle_rewards", "DELETE")).toBe(false);
 
     const role = await queryRows<{ superuser: boolean; canLogin: boolean }>(
       config,

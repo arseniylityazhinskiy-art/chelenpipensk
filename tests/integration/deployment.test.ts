@@ -66,7 +66,7 @@ describe("воспроизводимое развёртывание с нуля"
         WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
         ORDER BY table_name`,
     );
-    expect(tables.map((row) => row.table)).toHaveLength(10);
+    expect(tables.map((row) => row.table)).toHaveLength(13);
 
     const privileges = await queryRows<{ allowed: boolean }>(
       config,

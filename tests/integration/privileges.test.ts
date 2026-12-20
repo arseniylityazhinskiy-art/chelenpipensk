@@ -130,6 +130,10 @@ describe("роль приложения chelenpipensk_app", () => {
     const statements = [
       "DELETE FROM public.players",
       "DELETE FROM public.pack_transactions",
+      "DELETE FROM public.battle_sessions",
+      "DELETE FROM public.battle_actions",
+      "DELETE FROM public.battle_rewards",
+      "UPDATE public.battle_actions SET side = side",
       "UPDATE public.catalog_releases SET source = source",
       "INSERT INTO public.catalog_releases (version, source) VALUES ('9.9', 'hack')",
     ];
