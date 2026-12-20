@@ -1,0 +1,101 @@
+{
+  "experiment": "turn-model",
+  "battles": 3000,
+  "speedBattles": 1500,
+  "models": {
+    "slots": {
+      "summary": {
+        "battles": 3000,
+        "sideAWinRate": 50.5,
+        "sideBWinRate": 49.5,
+        "drawRate": 0,
+        "capRate": 0.07,
+        "avgActions": 32.59,
+        "avgRounds": 7.88,
+        "actionsPerSide": [
+          16.3,
+          16.3
+        ]
+      },
+      "speed": [
+        {
+          "speedBiasA": 0.8,
+          "sideAWinRate": 44.8,
+          "avgActions": 32.5,
+          "turnsRatio": 0.979
+        },
+        {
+          "speedBiasA": 0.9,
+          "sideAWinRate": 48.2,
+          "avgActions": 32.59,
+          "turnsRatio": 0.993
+        },
+        {
+          "speedBiasA": 1,
+          "sideAWinRate": 50.67,
+          "avgActions": 32.5,
+          "turnsRatio": 1.003
+        },
+        {
+          "speedBiasA": 1.1,
+          "sideAWinRate": 49.73,
+          "avgActions": 32.54,
+          "turnsRatio": 1.005
+        },
+        {
+          "speedBiasA": 1.2,
+          "sideAWinRate": 52.53,
+          "avgActions": 32.51,
+          "turnsRatio": 1.014
+        }
+      ]
+    },
+    "meter": {
+      "summary": {
+        "battles": 3000,
+        "sideAWinRate": 50.97,
+        "sideBWinRate": 49.03,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 31.92,
+        "avgRounds": 8.17,
+        "actionsPerSide": [
+          16,
+          15.9
+        ]
+      },
+      "speed": [
+        {
+          "speedBiasA": 0.8,
+          "sideAWinRate": 2.07,
+          "avgActions": 31.17,
+          "turnsRatio": 0.647
+        },
+        {
+          "speedBiasA": 0.9,
+          "sideAWinRate": 21,
+          "avgActions": 31.65,
+          "turnsRatio": 0.814
+        },
+        {
+          "speedBiasA": 1,
+          "sideAWinRate": 51.07,
+          "avgActions": 31.84,
+          "turnsRatio": 1.008
+        },
+        {
+          "speedBiasA": 1.1,
+          "sideAWinRate": 78.07,
+          "avgActions": 31.68,
+          "turnsRatio": 1.219
+        },
+        {
+          "speedBiasA": 1.2,
+          "sideAWinRate": 93.67,
+          "avgActions": 31.25,
+          "turnsRatio": 1.435
+        }
+      ]
+    }
+  }
+}

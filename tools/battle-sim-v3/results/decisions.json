@@ -1,0 +1,11 @@
+{
+  "experiment": "decisions",
+  "battles": 6000,
+  "turns": 196045,
+  "turnsPerBattle": 32.67,
+  "specialShare": 32.04,
+  "specialOffers": 69274,
+  "offersPerTurn": 35.34,
+  "closeShare": 3.33,
+  "note": "closeShare — доля ходов, где способность была доступна и по полезности отличалась от базовой атаки не более чем на 10 %."
+}

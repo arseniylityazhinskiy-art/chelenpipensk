@@ -154,11 +154,35 @@ export type Fighter = {
 export type Effect = { key: string; sourceId: string; stat: StatName | "ward" | "regen"; value: number; roundsLeft: number };
 export type Team = { fighters: Fighter[]; activeId: string; consecutivePasses: number };
 export type Battle = { teams: [Team, Team]; round: number; ended: boolean; winner: 0 | 1 | "draw" | null };
+/**
+ * Счётчики действий бойцов за все бои прогона.
+ *
+ * Только наблюдение: значения ни на что не влияют и математику боя не меняют.
+ */
+export type ActionTotals = {
+  /** Обычные атаки. */
+  attack: number;
+  /** Применения способностей карт. */
+  ability: number;
+  /** Действия «Защита». */
+  defend: number;
+  /** Смены активного бойца на резервного. */
+  switch: number;
+  /** Из атак — те, что нанесли урон (не промах и не нулевой результат). */
+  damagingAttack: number;
+  /** Из способностей — те, что нанесли урон цели. */
+  damagingAbility: number;
+  /** Суммарный урон всех действий обеих сторон. */
+  damage: number;
+};
+/** Средние значения счётчиков действий на один бой. */
+export type ActionAverages = ActionTotals & { damagingAction: number };
 export type BattleMetrics = {
   card: Record<string, { appearances: number; wins: number; abilityUses: number; battlesUsed: number; damageDealt: number; damageReceived: number; healing: number; effectiveAbilityValue: number }>;
   character: Record<string, { appearances: number; wins: number; damageDealt: number; damageReceived: number; survivors: number }>;
   combinations: Record<string, { appearances: number; wins: number }>;
   abilitiesUsed: Record<string, number>;
+  actions: ActionTotals;
 };
 export type SimulationResult = {
   seed: number | string;
@@ -167,11 +191,18 @@ export type SimulationResult = {
   wins: [number, number];
   draws: number;
   avgRounds: number;
+  avgActionsPerBattle: ActionAverages;
   metrics: BattleMetrics;
   recentOutcomes: { winner: 0 | 1 | "draw"; rounds: number }[];
 };
 
-export function emptyMetrics(): BattleMetrics { return { card: {}, character: {}, combinations: {}, abilitiesUsed: {} }; }
+export function emptyActionTotals(): ActionTotals {
+  return { attack: 0, ability: 0, defend: 0, switch: 0, damagingAttack: 0, damagingAbility: 0, damage: 0 };
+}
+
+export function emptyMetrics(): BattleMetrics {
+  return { card: {}, character: {}, combinations: {}, abilitiesUsed: {}, actions: emptyActionTotals() };
+}
 const cardMetric = (metrics: BattleMetrics, id: string) => metrics.card[id] ??= { appearances: 0, wins: 0, abilityUses: 0, battlesUsed: 0, damageDealt: 0, damageReceived: 0, healing: 0, effectiveAbilityValue: 0 };
 const charMetric = (metrics: BattleMetrics, id: string) => metrics.character[id] ??= { appearances: 0, wins: 0, damageDealt: 0, damageReceived: 0, survivors: 0 };
 
@@ -294,6 +325,7 @@ function applyDamage(target: Fighter, source: Fighter, raw: number, ctx: Context
     if (reduction > 0) { amount = Math.max(1, amount - reduction); target.wardUsedRound = ctx.round; }
   }
   amount = Math.min(target.hp, amount);
+  ctx.metrics.actions.damage += amount;
   target.hp -= amount;
   if (target.hp <= 0) { target.hp = 0; target.alive = false; }
   if (source.cardId) cardMetric(ctx.metrics, source.cardId).damageDealt += amount;
@@ -420,13 +452,15 @@ function takeTurn(battle: Battle, side: number, round: number, rng: () => number
   const actor = activeFighter(team);
   const choice = chooseAction(team, enemyTeam, round, temperament);
   if (choice.action === "switch" && choice.replacement) {
+    metrics.actions.switch += 1;
     team.activeId = choice.replacement.instanceId;
     finishOwnTurn(team, round, metrics);
     return;
   }
-  if (choice.action === "defend") { actor.guard = true; finishOwnTurn(team, round, metrics); return; }
+  if (choice.action === "defend") { metrics.actions.defend += 1; actor.guard = true; finishOwnTurn(team, round, metrics); return; }
   if (choice.action === "ability" && actor.cardId) {
     const id = actor.cardId;
+    metrics.actions.ability += 1;
     cardMetric(metrics, id).abilityUses++;
     metrics.abilitiesUsed[id] = (metrics.abilitiesUsed[id] ?? 0) + 1;
     abilitiesUsedThisBattle.add(id);
@@ -434,7 +468,9 @@ function takeTurn(battle: Battle, side: number, round: number, rng: () => number
     const targetEnemyId = activeFighter(enemyTeam).instanceId;
     applySteps(actor, { rng, metrics, round, teamIndex: side, enemyIndex: 1 - side, battle, targetEnemyId }, abilityRegistry[id].steps);
     const after = alive(enemyTeam).reduce((sum, fighter) => sum + fighter.hp, 0);
-    cardMetric(metrics, id).effectiveAbilityValue += Math.max(0, before - after);
+    const abilityDamage = Math.max(0, before - after);
+    if (abilityDamage > 0) metrics.actions.damagingAbility += 1;
+    cardMetric(metrics, id).effectiveAbilityValue += abilityDamage;
     const rarity = catalog.rarities.find((entry) => entry.id === actor.rarity)!;
     actor.readyRound = cooldownReadyRound(round, rarity.cooldown);
     finishOwnTurn(team, round, metrics);
@@ -442,7 +478,9 @@ function takeTurn(battle: Battle, side: number, round: number, rng: () => number
   }
   if (choice.action === "attack") {
     const enemy = activeFighter(enemyTeam);
-    resolveStrike(actor, enemy, "normal", undefined, { rng, metrics, round, teamIndex: side, enemyIndex: 1 - side, battle, targetEnemyId: enemy.instanceId });
+    metrics.actions.attack += 1;
+    const dealt = resolveStrike(actor, enemy, "normal", undefined, { rng, metrics, round, teamIndex: side, enemyIndex: 1 - side, battle, targetEnemyId: enemy.instanceId });
+    if (dealt > 0) metrics.actions.damagingAttack += 1;
     promote(enemyTeam, rng);
     finishOwnTurn(team, round, metrics);
   }
@@ -536,7 +574,18 @@ export function simulate(options: { mode: Mode; battles: number; seed: number | 
     roundsTotal += result.rounds;
     if (recentOutcomes.length < 20) recentOutcomes.push({ winner: result.winner, rounds: result.rounds });
   }
-  return { seed: options.seed, mode: options.mode, battles: options.battles, wins, draws, avgRounds: roundsTotal / options.battles, metrics, recentOutcomes };
+  const actions = metrics.actions;
+  const avgActionsPerBattle: ActionAverages = {
+    attack: actions.attack / options.battles,
+    ability: actions.ability / options.battles,
+    defend: actions.defend / options.battles,
+    switch: actions.switch / options.battles,
+    damagingAttack: actions.damagingAttack / options.battles,
+    damagingAbility: actions.damagingAbility / options.battles,
+    damagingAction: (actions.damagingAttack + actions.damagingAbility) / options.battles,
+    damage: actions.damage / options.battles,
+  };
+  return { seed: options.seed, mode: options.mode, battles: options.battles, wins, draws, avgRounds: roundsTotal / options.battles, avgActionsPerBattle, metrics, recentOutcomes };
 }
 
 export function applyAbilityForTest(cardId: string, source: Fighter, target: Fighter, rng = () => 0.99): void {

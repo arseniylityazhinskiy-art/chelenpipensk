@@ -1,0 +1,393 @@
+{
+  "experiment": "resource-balance",
+  "battles": 1200,
+  "modes": {
+    "cooldown": {
+      "battles": 1200,
+      "capRate": 0.17,
+      "avgActions": 33.24,
+      "characterSpread": {
+        "min": 38.86,
+        "max": 60,
+        "stdev": 6.53
+      },
+      "characters": [
+        {
+          "id": "timur_golubenkov",
+          "name": "Тимур Голубёнков",
+          "winRate": 60
+        },
+        {
+          "id": "vitaly_yudkin",
+          "name": "Виталий Юдкин (Депутат)",
+          "winRate": 59.62
+        },
+        {
+          "id": "nikita_bogadov",
+          "name": "Никита Богадов (Бага)",
+          "winRate": 59.36
+        },
+        {
+          "id": "nikita_yudaev",
+          "name": "Никита Юдаев",
+          "winRate": 58.48
+        },
+        {
+          "id": "arseniy_lityazhinsky",
+          "name": "Арсений Литяжинский",
+          "winRate": 55.96
+        },
+        {
+          "id": "sergey_ilyukhin",
+          "name": "Сергей Ильюхин",
+          "winRate": 54.82
+        },
+        {
+          "id": "vanya_dyba",
+          "name": "Ваня Дыба",
+          "winRate": 54.46
+        },
+        {
+          "id": "anatoly_losev",
+          "name": "Анатолий Лосев",
+          "winRate": 51.15
+        },
+        {
+          "id": "pavel_ilyin",
+          "name": "Павел Ильин",
+          "winRate": 49.3
+        },
+        {
+          "id": "anton_mosalev",
+          "name": "Антон Мосалев",
+          "winRate": 49.15
+        },
+        {
+          "id": "gleb_kozlenko",
+          "name": "Глеб Козленко",
+          "winRate": 48.43
+        },
+        {
+          "id": "mikhail_sokolov",
+          "name": "Михаил Соколов",
+          "winRate": 47.11
+        },
+        {
+          "id": "anatoly_bragin",
+          "name": "Анатолий Брагин",
+          "winRate": 46.93
+        },
+        {
+          "id": "danila_polushin",
+          "name": "Данила Полушин",
+          "winRate": 44.22
+        },
+        {
+          "id": "maxim_sapozhnikov",
+          "name": "Максим Сапожников",
+          "winRate": 42.61
+        },
+        {
+          "id": "sergey_feoktistov",
+          "name": "Сергей Феоктистов",
+          "winRate": 38.86
+        }
+      ],
+      "compositions": [
+        {
+          "composition": "seer+striker+striker",
+          "appearances": 209,
+          "winRate": 55.5
+        },
+        {
+          "composition": "guardian+striker+striker",
+          "appearances": 171,
+          "winRate": 54.97
+        },
+        {
+          "composition": "seer+seer+striker",
+          "appearances": 223,
+          "winRate": 53.36
+        },
+        {
+          "composition": "guardian+seer+striker",
+          "appearances": 305,
+          "winRate": 48.85
+        },
+        {
+          "composition": "guardian+guardian+seer",
+          "appearances": 89,
+          "winRate": 48.31
+        },
+        {
+          "composition": "guardian+guardian+striker",
+          "appearances": 73,
+          "winRate": 46.58
+        },
+        {
+          "composition": "guardian+seer+seer",
+          "appearances": 129,
+          "winRate": 45.74
+        }
+      ]
+    },
+    "energy": {
+      "battles": 1200,
+      "capRate": 0.5,
+      "avgActions": 33.49,
+      "characterSpread": {
+        "min": 36.06,
+        "max": 60.09,
+        "stdev": 7.6
+      },
+      "characters": [
+        {
+          "id": "nikita_yudaev",
+          "name": "Никита Юдаев",
+          "winRate": 60.09
+        },
+        {
+          "id": "vitaly_yudkin",
+          "name": "Виталий Юдкин (Депутат)",
+          "winRate": 59.84
+        },
+        {
+          "id": "timur_golubenkov",
+          "name": "Тимур Голубёнков",
+          "winRate": 58.16
+        },
+        {
+          "id": "nikita_bogadov",
+          "name": "Никита Богадов (Бага)",
+          "winRate": 55.11
+        },
+        {
+          "id": "mikhail_sokolov",
+          "name": "Михаил Соколов",
+          "winRate": 53.97
+        },
+        {
+          "id": "arseniy_lityazhinsky",
+          "name": "Арсений Литяжинский",
+          "winRate": 53.77
+        },
+        {
+          "id": "pavel_ilyin",
+          "name": "Павел Ильин",
+          "winRate": 53.39
+        },
+        {
+          "id": "anton_mosalev",
+          "name": "Антон Мосалев",
+          "winRate": 52.75
+        },
+        {
+          "id": "vanya_dyba",
+          "name": "Ваня Дыба",
+          "winRate": 52.4
+        },
+        {
+          "id": "gleb_kozlenko",
+          "name": "Глеб Козленко",
+          "winRate": 50.2
+        },
+        {
+          "id": "sergey_ilyukhin",
+          "name": "Сергей Ильюхин",
+          "winRate": 46.31
+        },
+        {
+          "id": "danila_polushin",
+          "name": "Данила Полушин",
+          "winRate": 44.44
+        },
+        {
+          "id": "anatoly_bragin",
+          "name": "Анатолий Брагин",
+          "winRate": 43.69
+        },
+        {
+          "id": "maxim_sapozhnikov",
+          "name": "Максим Сапожников",
+          "winRate": 39.41
+        },
+        {
+          "id": "sergey_feoktistov",
+          "name": "Сергей Феоктистов",
+          "winRate": 38.63
+        },
+        {
+          "id": "anatoly_losev",
+          "name": "Анатолий Лосев",
+          "winRate": 36.06
+        }
+      ],
+      "compositions": [
+        {
+          "composition": "guardian+striker+striker",
+          "appearances": 154,
+          "winRate": 55.84
+        },
+        {
+          "composition": "guardian+seer+seer",
+          "appearances": 153,
+          "winRate": 52.29
+        },
+        {
+          "composition": "guardian+guardian+striker",
+          "appearances": 104,
+          "winRate": 51.92
+        },
+        {
+          "composition": "seer+striker+striker",
+          "appearances": 210,
+          "winRate": 50.48
+        },
+        {
+          "composition": "guardian+seer+striker",
+          "appearances": 289,
+          "winRate": 48.44
+        },
+        {
+          "composition": "guardian+guardian+seer",
+          "appearances": 77,
+          "winRate": 46.75
+        },
+        {
+          "composition": "seer+seer+striker",
+          "appearances": 213,
+          "winRate": 46.48
+        }
+      ]
+    },
+    "points": {
+      "battles": 1200,
+      "capRate": 0,
+      "avgActions": 33.39,
+      "characterSpread": {
+        "min": 36.75,
+        "max": 57.47,
+        "stdev": 5.93
+      },
+      "characters": [
+        {
+          "id": "arseniy_lityazhinsky",
+          "name": "Арсений Литяжинский",
+          "winRate": 57.47
+        },
+        {
+          "id": "timur_golubenkov",
+          "name": "Тимур Голубёнков",
+          "winRate": 54.55
+        },
+        {
+          "id": "vitaly_yudkin",
+          "name": "Виталий Юдкин (Депутат)",
+          "winRate": 53.42
+        },
+        {
+          "id": "anatoly_bragin",
+          "name": "Анатолий Брагин",
+          "winRate": 52.07
+        },
+        {
+          "id": "gleb_kozlenko",
+          "name": "Глеб Козленко",
+          "winRate": 51.74
+        },
+        {
+          "id": "nikita_bogadov",
+          "name": "Никита Богадов (Бага)",
+          "winRate": 51.42
+        },
+        {
+          "id": "vanya_dyba",
+          "name": "Ваня Дыба",
+          "winRate": 50.81
+        },
+        {
+          "id": "pavel_ilyin",
+          "name": "Павел Ильин",
+          "winRate": 50
+        },
+        {
+          "id": "anton_mosalev",
+          "name": "Антон Мосалев",
+          "winRate": 48.83
+        },
+        {
+          "id": "sergey_ilyukhin",
+          "name": "Сергей Ильюхин",
+          "winRate": 44.68
+        },
+        {
+          "id": "mikhail_sokolov",
+          "name": "Михаил Соколов",
+          "winRate": 44.49
+        },
+        {
+          "id": "nikita_yudaev",
+          "name": "Никита Юдаев",
+          "winRate": 44.23
+        },
+        {
+          "id": "danila_polushin",
+          "name": "Данила Полушин",
+          "winRate": 43.24
+        },
+        {
+          "id": "maxim_sapozhnikov",
+          "name": "Максим Сапожников",
+          "winRate": 40.09
+        },
+        {
+          "id": "anatoly_losev",
+          "name": "Анатолий Лосев",
+          "winRate": 40.08
+        },
+        {
+          "id": "sergey_feoktistov",
+          "name": "Сергей Феоктистов",
+          "winRate": 36.75
+        }
+      ],
+      "compositions": [
+        {
+          "composition": "guardian+striker+striker",
+          "appearances": 143,
+          "winRate": 56.64
+        },
+        {
+          "composition": "guardian+guardian+striker",
+          "appearances": 82,
+          "winRate": 54.88
+        },
+        {
+          "composition": "seer+striker+striker",
+          "appearances": 231,
+          "winRate": 51.52
+        },
+        {
+          "composition": "guardian+guardian+seer",
+          "appearances": 76,
+          "winRate": 48.68
+        },
+        {
+          "composition": "guardian+seer+striker",
+          "appearances": 303,
+          "winRate": 46.2
+        },
+        {
+          "composition": "seer+seer+striker",
+          "appearances": 217,
+          "winRate": 43.78
+        },
+        {
+          "composition": "guardian+seer+seer",
+          "appearances": 147,
+          "winRate": 36.73
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "experiment": "resource-dependency",
+  "battles": 1500,
+  "seed": "res-dep",
+  "modes": {
+    "cooldown": {
+      "battles": 1500,
+      "winRateA": 50.53,
+      "legendaryShare": 49.87,
+      "winRateWithLegendary": 59.76,
+      "winRateWithoutLegendary": 41.36,
+      "avgSpecialUses": 5.23,
+      "correlationUsesWin": 0.332,
+      "byUses": [
+        {
+          "uses": 1,
+          "battles": 2,
+          "winRate": 0
+        },
+        {
+          "uses": 2,
+          "battles": 7,
+          "winRate": 0
+        },
+        {
+          "uses": 3,
+          "battles": 36,
+          "winRate": 22.22
+        },
+        {
+          "uses": 4,
+          "battles": 216,
+          "winRate": 18.06
+        },
+        {
+          "uses": 5,
+          "battles": 682,
+          "winRate": 49.27
+        },
+        {
+          "uses": 6,
+          "battles": 557,
+          "winRate": 67.32
+        }
+      ]
+    },
+    "energy": {
+      "battles": 1500,
+      "winRateA": 52.93,
+      "legendaryShare": 49.13,
+      "winRateWithLegendary": 60.38,
+      "winRateWithoutLegendary": 45.8,
+      "avgSpecialUses": 5.09,
+      "correlationUsesWin": 0.386,
+      "byUses": [
+        {
+          "uses": 1,
+          "battles": 3,
+          "winRate": 0
+        },
+        {
+          "uses": 2,
+          "battles": 9,
+          "winRate": 33.33
+        },
+        {
+          "uses": 3,
+          "battles": 68,
+          "winRate": 13.24
+        },
+        {
+          "uses": 4,
+          "battles": 288,
+          "winRate": 18.4
+        },
+        {
+          "uses": 5,
+          "battles": 642,
+          "winRate": 57.94
+        },
+        {
+          "uses": 6,
+          "battles": 489,
+          "winRate": 73.01
+        }
+      ]
+    },
+    "points": {
+      "battles": 1500,
+      "winRateA": 50.67,
+      "legendaryShare": 27.4,
+      "winRateWithLegendary": 60.58,
+      "winRateWithoutLegendary": 46.92,
+      "avgSpecialUses": 3.83,
+      "correlationUsesWin": 0.308,
+      "byUses": [
+        {
+          "uses": 2,
+          "battles": 18,
+          "winRate": 0
+        },
+        {
+          "uses": 3,
+          "battles": 440,
+          "winRate": 31.14
+        },
+        {
+          "uses": 4,
+          "battles": 825,
+          "winRate": 55.76
+        },
+        {
+          "uses": 5,
+          "battles": 210,
+          "winRate": 75.24
+        },
+        {
+          "uses": 6,
+          "battles": 7,
+          "winRate": 71.43
+        }
+      ]
+    }
+  }
+}

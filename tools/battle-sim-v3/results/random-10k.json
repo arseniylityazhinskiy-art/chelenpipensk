@@ -1,0 +1,1049 @@
+{
+  "experiment": "random-teams",
+  "summary": {
+    "battles": 10000,
+    "sideAWinRate": 50.81,
+    "sideBWinRate": 49.19,
+    "drawRate": 0,
+    "endedByWipe": 99.74,
+    "endedByCap": 0.26,
+    "avgRounds": 7.93,
+    "avgActions": 33.28,
+    "estimatedMinutes": 3.33,
+    "avgDeaths": 4.69,
+    "burstBattles": 47.78,
+    "maxHit": 1550,
+    "specialShare": 31.98
+  },
+  "characters": [
+    {
+      "id": "nikita_yudaev",
+      "name": "Никита Юдаев",
+      "role": "Провидец",
+      "appearances": 3667,
+      "teamWinRate": 57.43,
+      "deathRate": 68.78,
+      "damagePerTurn": 206.7,
+      "healingPerAppearance": 57.4,
+      "shieldPerAppearance": 0,
+      "specialShare": 33.01
+    },
+    {
+      "id": "arseniy_lityazhinsky",
+      "name": "Арсений Литяжинский",
+      "role": "Штурмовик",
+      "appearances": 3821,
+      "teamWinRate": 56.11,
+      "deathRate": 65.14,
+      "damagePerTurn": 255.9,
+      "healingPerAppearance": 24.6,
+      "shieldPerAppearance": 0,
+      "specialShare": 32.63
+    },
+    {
+      "id": "vitaly_yudkin",
+      "name": "Виталий Юдкин (Депутат)",
+      "role": "Хранитель",
+      "appearances": 3953,
+      "teamWinRate": 55.25,
+      "deathRate": 76.52,
+      "damagePerTurn": 174.3,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 52.2,
+      "specialShare": 32.54
+    },
+    {
+      "id": "timur_golubenkov",
+      "name": "Тимур Голубёнков",
+      "role": "Штурмовик",
+      "appearances": 3696,
+      "teamWinRate": 54.84,
+      "deathRate": 80.33,
+      "damagePerTurn": 267.7,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 0,
+      "specialShare": 33.7
+    },
+    {
+      "id": "anton_mosalev",
+      "name": "Антон Мосалев",
+      "role": "Штурмовик",
+      "appearances": 3665,
+      "teamWinRate": 52.99,
+      "deathRate": 87.29,
+      "damagePerTurn": 216.1,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 0,
+      "specialShare": 34.33
+    },
+    {
+      "id": "nikita_bogadov",
+      "name": "Никита Богадов (Бага)",
+      "role": "Провидец",
+      "appearances": 3728,
+      "teamWinRate": 52.12,
+      "deathRate": 66.36,
+      "damagePerTurn": 207.1,
+      "healingPerAppearance": 217.8,
+      "shieldPerAppearance": 0,
+      "specialShare": 32.11
+    },
+    {
+      "id": "gleb_kozlenko",
+      "name": "Глеб Козленко",
+      "role": "Штурмовик",
+      "appearances": 3725,
+      "teamWinRate": 51.76,
+      "deathRate": 77.45,
+      "damagePerTurn": 248.9,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 0,
+      "specialShare": 33.03
+    },
+    {
+      "id": "anatoly_bragin",
+      "name": "Анатолий Брагин",
+      "role": "Хранитель",
+      "appearances": 3834,
+      "teamWinRate": 50.05,
+      "deathRate": 50.44,
+      "damagePerTurn": 260,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 0,
+      "specialShare": 31.71
+    },
+    {
+      "id": "pavel_ilyin",
+      "name": "Павел Ильин",
+      "role": "Провидец",
+      "appearances": 3664,
+      "teamWinRate": 49.59,
+      "deathRate": 80.7,
+      "damagePerTurn": 206.4,
+      "healingPerAppearance": 58.8,
+      "shieldPerAppearance": 0,
+      "specialShare": 33.5
+    },
+    {
+      "id": "vanya_dyba",
+      "name": "Ваня Дыба",
+      "role": "Штурмовик",
+      "appearances": 3614,
+      "teamWinRate": 49.45,
+      "deathRate": 77.45,
+      "damagePerTurn": 255.9,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 0,
+      "specialShare": 33.31
+    },
+    {
+      "id": "mikhail_sokolov",
+      "name": "Михаил Соколов",
+      "role": "Хранитель",
+      "appearances": 3910,
+      "teamWinRate": 48.24,
+      "deathRate": 96.19,
+      "damagePerTurn": 106.3,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 351.2,
+      "specialShare": 33.79
+    },
+    {
+      "id": "sergey_ilyukhin",
+      "name": "Сергей Ильюхин",
+      "role": "Провидец",
+      "appearances": 3648,
+      "teamWinRate": 47.81,
+      "deathRate": 62.77,
+      "damagePerTurn": 221.9,
+      "healingPerAppearance": 197.2,
+      "shieldPerAppearance": 129.5,
+      "specialShare": 29.96
+    },
+    {
+      "id": "danila_polushin",
+      "name": "Данила Полушин",
+      "role": "Хранитель",
+      "appearances": 3856,
+      "teamWinRate": 45.64,
+      "deathRate": 96.42,
+      "damagePerTurn": 111.2,
+      "healingPerAppearance": 12.5,
+      "shieldPerAppearance": 118,
+      "specialShare": 34.31
+    },
+    {
+      "id": "anatoly_losev",
+      "name": "Анатолий Лосев",
+      "role": "Штурмовик",
+      "appearances": 3692,
+      "teamWinRate": 45.12,
+      "deathRate": 93.66,
+      "damagePerTurn": 205.9,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 0,
+      "specialShare": 34.43
+    },
+    {
+      "id": "maxim_sapozhnikov",
+      "name": "Максим Сапожников",
+      "role": "Провидец",
+      "appearances": 3737,
+      "teamWinRate": 41.88,
+      "deathRate": 75.06,
+      "damagePerTurn": 210.1,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 0,
+      "specialShare": 21.81
+    },
+    {
+      "id": "sergey_feoktistov",
+      "name": "Сергей Феоктистов",
+      "role": "Провидец",
+      "appearances": 3790,
+      "teamWinRate": 41.74,
+      "deathRate": 96.36,
+      "damagePerTurn": 109.3,
+      "healingPerAppearance": 0,
+      "shieldPerAppearance": 0,
+      "specialShare": 31.74
+    }
+  ],
+  "roles": [
+    {
+      "role": "striker",
+      "name": "Штурмовик",
+      "appearances": 22213,
+      "teamWinRate": 51.74,
+      "deathRate": 80.13,
+      "damagePerTurn": 244.4,
+      "healingPerAppearance": 4.2,
+      "shieldPerAppearance": 0
+    },
+    {
+      "role": "guardian",
+      "name": "Хранитель",
+      "appearances": 15553,
+      "teamWinRate": 49.82,
+      "deathRate": 79.97,
+      "damagePerTurn": 178.8,
+      "healingPerAppearance": 3.1,
+      "shieldPerAppearance": 130.8
+    },
+    {
+      "role": "seer",
+      "name": "Провидец",
+      "appearances": 22234,
+      "teamWinRate": 48.38,
+      "deathRate": 75.11,
+      "damagePerTurn": 199.6,
+      "healingPerAppearance": 88,
+      "shieldPerAppearance": 21.2
+    }
+  ],
+  "rarities": [
+    {
+      "rarity": "uncommon",
+      "appearances": 11890,
+      "teamWinRate": 45.53,
+      "specialUsesPerBattle": 1.97
+    },
+    {
+      "rarity": "common",
+      "appearances": 12020,
+      "teamWinRate": 41.29,
+      "specialUsesPerBattle": 1.91
+    },
+    {
+      "rarity": "rare",
+      "appearances": 12170,
+      "teamWinRate": 47.48,
+      "specialUsesPerBattle": 1.63
+    },
+    {
+      "rarity": "epic",
+      "appearances": 12018,
+      "teamWinRate": 56.67,
+      "specialUsesPerBattle": 1.7
+    },
+    {
+      "rarity": "legendary",
+      "appearances": 11902,
+      "teamWinRate": 59.1,
+      "specialUsesPerBattle": 1.5
+    }
+  ],
+  "cards": [
+    {
+      "cardId": "v3:anatoly_bragin:legendary",
+      "characterId": "anatoly_bragin",
+      "rarity": "legendary",
+      "appearances": 750,
+      "teamWinRate": 65.47,
+      "damagePerAppearance": 2143.5,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_yudaev:epic",
+      "characterId": "nikita_yudaev",
+      "rarity": "epic",
+      "appearances": 784,
+      "teamWinRate": 64.54,
+      "damagePerAppearance": 1348.6,
+      "healingPerAppearance": 104.8
+    },
+    {
+      "cardId": "v3:vitaly_yudkin:epic",
+      "characterId": "vitaly_yudkin",
+      "rarity": "epic",
+      "appearances": 736,
+      "teamWinRate": 64.4,
+      "damagePerAppearance": 1081.4,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_yudaev:legendary",
+      "characterId": "nikita_yudaev",
+      "rarity": "legendary",
+      "appearances": 697,
+      "teamWinRate": 63.7,
+      "damagePerAppearance": 1327.8,
+      "healingPerAppearance": 93.2
+    },
+    {
+      "cardId": "v3:anatoly_losev:legendary",
+      "characterId": "anatoly_losev",
+      "rarity": "legendary",
+      "appearances": 707,
+      "teamWinRate": 63.22,
+      "damagePerAppearance": 894.5,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anton_mosalev:legendary",
+      "characterId": "anton_mosalev",
+      "rarity": "legendary",
+      "appearances": 695,
+      "teamWinRate": 63.02,
+      "damagePerAppearance": 1095.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anton_mosalev:rare",
+      "characterId": "anton_mosalev",
+      "rarity": "rare",
+      "appearances": 736,
+      "teamWinRate": 62.91,
+      "damagePerAppearance": 1080.2,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:sergey_feoktistov:epic",
+      "characterId": "sergey_feoktistov",
+      "rarity": "epic",
+      "appearances": 765,
+      "teamWinRate": 61.83,
+      "damagePerAppearance": 480.6,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:sergey_feoktistov:legendary",
+      "characterId": "sergey_feoktistov",
+      "rarity": "legendary",
+      "appearances": 785,
+      "teamWinRate": 61.15,
+      "damagePerAppearance": 473.5,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:vitaly_yudkin:uncommon",
+      "characterId": "vitaly_yudkin",
+      "rarity": "uncommon",
+      "appearances": 789,
+      "teamWinRate": 61.09,
+      "damagePerAppearance": 1013.7,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:maxim_sapozhnikov:legendary",
+      "characterId": "maxim_sapozhnikov",
+      "rarity": "legendary",
+      "appearances": 743,
+      "teamWinRate": 60.16,
+      "damagePerAppearance": 1483.4,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:vanya_dyba:legendary",
+      "characterId": "vanya_dyba",
+      "rarity": "legendary",
+      "appearances": 722,
+      "teamWinRate": 60.11,
+      "damagePerAppearance": 1589.9,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:timur_golubenkov:epic",
+      "characterId": "timur_golubenkov",
+      "rarity": "epic",
+      "appearances": 742,
+      "teamWinRate": 59.43,
+      "damagePerAppearance": 1376,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anton_mosalev:epic",
+      "characterId": "anton_mosalev",
+      "rarity": "epic",
+      "appearances": 798,
+      "teamWinRate": 59.15,
+      "damagePerAppearance": 1050.6,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:gleb_kozlenko:epic",
+      "characterId": "gleb_kozlenko",
+      "rarity": "epic",
+      "appearances": 706,
+      "teamWinRate": 59.07,
+      "damagePerAppearance": 1457.5,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:gleb_kozlenko:legendary",
+      "characterId": "gleb_kozlenko",
+      "rarity": "legendary",
+      "appearances": 784,
+      "teamWinRate": 58.93,
+      "damagePerAppearance": 1456.2,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:arseniy_lityazhinsky:uncommon",
+      "characterId": "arseniy_lityazhinsky",
+      "rarity": "uncommon",
+      "appearances": 749,
+      "teamWinRate": 58.88,
+      "damagePerAppearance": 1593.9,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:vitaly_yudkin:rare",
+      "characterId": "vitaly_yudkin",
+      "rarity": "rare",
+      "appearances": 851,
+      "teamWinRate": 58.75,
+      "damagePerAppearance": 1076.7,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:maxim_sapozhnikov:epic",
+      "characterId": "maxim_sapozhnikov",
+      "rarity": "epic",
+      "appearances": 705,
+      "teamWinRate": 58.72,
+      "damagePerAppearance": 1470.6,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_bogadov:legendary",
+      "characterId": "nikita_bogadov",
+      "rarity": "legendary",
+      "appearances": 711,
+      "teamWinRate": 58.37,
+      "damagePerAppearance": 1409.4,
+      "healingPerAppearance": 179.8
+    },
+    {
+      "cardId": "v3:arseniy_lityazhinsky:epic",
+      "characterId": "arseniy_lityazhinsky",
+      "rarity": "epic",
+      "appearances": 743,
+      "teamWinRate": 57.6,
+      "damagePerAppearance": 1708.5,
+      "healingPerAppearance": 44.3
+    },
+    {
+      "cardId": "v3:anatoly_losev:epic",
+      "characterId": "anatoly_losev",
+      "rarity": "epic",
+      "appearances": 732,
+      "teamWinRate": 57.51,
+      "damagePerAppearance": 859,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:pavel_ilyin:legendary",
+      "characterId": "pavel_ilyin",
+      "rarity": "legendary",
+      "appearances": 747,
+      "teamWinRate": 57.43,
+      "damagePerAppearance": 1210.3,
+      "healingPerAppearance": 52.7
+    },
+    {
+      "cardId": "v3:sergey_ilyukhin:legendary",
+      "characterId": "sergey_ilyukhin",
+      "rarity": "legendary",
+      "appearances": 735,
+      "teamWinRate": 56.6,
+      "damagePerAppearance": 1654.7,
+      "healingPerAppearance": 178.8
+    },
+    {
+      "cardId": "v3:vitaly_yudkin:legendary",
+      "characterId": "vitaly_yudkin",
+      "rarity": "legendary",
+      "appearances": 794,
+      "teamWinRate": 56.55,
+      "damagePerAppearance": 1072.5,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:arseniy_lityazhinsky:legendary",
+      "characterId": "arseniy_lityazhinsky",
+      "rarity": "legendary",
+      "appearances": 764,
+      "teamWinRate": 56.41,
+      "damagePerAppearance": 1688.2,
+      "healingPerAppearance": 33.3
+    },
+    {
+      "cardId": "v3:danila_polushin:legendary",
+      "characterId": "danila_polushin",
+      "rarity": "legendary",
+      "appearances": 768,
+      "teamWinRate": 55.6,
+      "damagePerAppearance": 664.1,
+      "healingPerAppearance": 28.1
+    },
+    {
+      "cardId": "v3:timur_golubenkov:rare",
+      "characterId": "timur_golubenkov",
+      "rarity": "rare",
+      "appearances": 759,
+      "teamWinRate": 55.47,
+      "damagePerAppearance": 1316.5,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:timur_golubenkov:legendary",
+      "characterId": "timur_golubenkov",
+      "rarity": "legendary",
+      "appearances": 700,
+      "teamWinRate": 55.43,
+      "damagePerAppearance": 1373.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:pavel_ilyin:epic",
+      "characterId": "pavel_ilyin",
+      "rarity": "epic",
+      "appearances": 737,
+      "teamWinRate": 55.22,
+      "damagePerAppearance": 1171.9,
+      "healingPerAppearance": 56.4
+    },
+    {
+      "cardId": "v3:arseniy_lityazhinsky:rare",
+      "characterId": "arseniy_lityazhinsky",
+      "rarity": "rare",
+      "appearances": 802,
+      "teamWinRate": 55.11,
+      "damagePerAppearance": 1647.5,
+      "healingPerAppearance": 44.5
+    },
+    {
+      "cardId": "v3:anatoly_bragin:epic",
+      "characterId": "anatoly_bragin",
+      "rarity": "epic",
+      "appearances": 787,
+      "teamWinRate": 54.51,
+      "damagePerAppearance": 2073.4,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:mikhail_sokolov:legendary",
+      "characterId": "mikhail_sokolov",
+      "rarity": "legendary",
+      "appearances": 800,
+      "teamWinRate": 54.5,
+      "damagePerAppearance": 459.6,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_bogadov:uncommon",
+      "characterId": "nikita_bogadov",
+      "rarity": "uncommon",
+      "appearances": 781,
+      "teamWinRate": 54.42,
+      "damagePerAppearance": 1395.9,
+      "healingPerAppearance": 247.9
+    },
+    {
+      "cardId": "v3:nikita_yudaev:rare",
+      "characterId": "nikita_yudaev",
+      "rarity": "rare",
+      "appearances": 728,
+      "teamWinRate": 54.4,
+      "damagePerAppearance": 1215.5,
+      "healingPerAppearance": 87.1
+    },
+    {
+      "cardId": "v3:mikhail_sokolov:epic",
+      "characterId": "mikhail_sokolov",
+      "rarity": "epic",
+      "appearances": 800,
+      "teamWinRate": 53.87,
+      "damagePerAppearance": 443.8,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:gleb_kozlenko:rare",
+      "characterId": "gleb_kozlenko",
+      "rarity": "rare",
+      "appearances": 780,
+      "teamWinRate": 53.85,
+      "damagePerAppearance": 1381.1,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:arseniy_lityazhinsky:common",
+      "characterId": "arseniy_lityazhinsky",
+      "rarity": "common",
+      "appearances": 763,
+      "teamWinRate": 52.69,
+      "damagePerAppearance": 1540.2,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:timur_golubenkov:common",
+      "characterId": "timur_golubenkov",
+      "rarity": "common",
+      "appearances": 752,
+      "teamWinRate": 52.53,
+      "damagePerAppearance": 1267.7,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_yudaev:uncommon",
+      "characterId": "nikita_yudaev",
+      "rarity": "uncommon",
+      "appearances": 685,
+      "teamWinRate": 52.26,
+      "damagePerAppearance": 1246.8,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_yudaev:common",
+      "characterId": "nikita_yudaev",
+      "rarity": "common",
+      "appearances": 773,
+      "teamWinRate": 52.01,
+      "damagePerAppearance": 1234.8,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:timur_golubenkov:uncommon",
+      "characterId": "timur_golubenkov",
+      "rarity": "uncommon",
+      "appearances": 743,
+      "teamWinRate": 51.41,
+      "damagePerAppearance": 1312.1,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_bogadov:rare",
+      "characterId": "nikita_bogadov",
+      "rarity": "rare",
+      "appearances": 770,
+      "teamWinRate": 51.3,
+      "damagePerAppearance": 1356.4,
+      "healingPerAppearance": 191.2
+    },
+    {
+      "cardId": "v3:sergey_ilyukhin:epic",
+      "characterId": "sergey_ilyukhin",
+      "rarity": "epic",
+      "appearances": 727,
+      "teamWinRate": 51.03,
+      "damagePerAppearance": 1647.8,
+      "healingPerAppearance": 197.9
+    },
+    {
+      "cardId": "v3:vanya_dyba:epic",
+      "characterId": "vanya_dyba",
+      "rarity": "epic",
+      "appearances": 742,
+      "teamWinRate": 50.94,
+      "damagePerAppearance": 1470.7,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_bogadov:epic",
+      "characterId": "nikita_bogadov",
+      "rarity": "epic",
+      "appearances": 752,
+      "teamWinRate": 49.87,
+      "damagePerAppearance": 1412.9,
+      "healingPerAppearance": 202.5
+    },
+    {
+      "cardId": "v3:mikhail_sokolov:rare",
+      "characterId": "mikhail_sokolov",
+      "rarity": "rare",
+      "appearances": 794,
+      "teamWinRate": 49.37,
+      "damagePerAppearance": 431.4,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:danila_polushin:epic",
+      "characterId": "danila_polushin",
+      "rarity": "epic",
+      "appearances": 762,
+      "teamWinRate": 49.08,
+      "damagePerAppearance": 477.8,
+      "healingPerAppearance": 35.2
+    },
+    {
+      "cardId": "v3:sergey_ilyukhin:rare",
+      "characterId": "sergey_ilyukhin",
+      "rarity": "rare",
+      "appearances": 754,
+      "teamWinRate": 48.41,
+      "damagePerAppearance": 1601.2,
+      "healingPerAppearance": 181.3
+    },
+    {
+      "cardId": "v3:pavel_ilyin:uncommon",
+      "characterId": "pavel_ilyin",
+      "rarity": "uncommon",
+      "appearances": 716,
+      "teamWinRate": 47.63,
+      "damagePerAppearance": 1060.2,
+      "healingPerAppearance": 64.2
+    },
+    {
+      "cardId": "v3:anton_mosalev:uncommon",
+      "characterId": "anton_mosalev",
+      "rarity": "uncommon",
+      "appearances": 705,
+      "teamWinRate": 47.52,
+      "damagePerAppearance": 880.5,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:vanya_dyba:common",
+      "characterId": "vanya_dyba",
+      "rarity": "common",
+      "appearances": 735,
+      "teamWinRate": 46.67,
+      "damagePerAppearance": 1373.6,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:nikita_bogadov:common",
+      "characterId": "nikita_bogadov",
+      "rarity": "common",
+      "appearances": 714,
+      "teamWinRate": 46.64,
+      "damagePerAppearance": 1339.9,
+      "healingPerAppearance": 267.6
+    },
+    {
+      "cardId": "v3:gleb_kozlenko:uncommon",
+      "characterId": "gleb_kozlenko",
+      "rarity": "uncommon",
+      "appearances": 705,
+      "teamWinRate": 46.52,
+      "damagePerAppearance": 1257.8,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:vanya_dyba:uncommon",
+      "characterId": "vanya_dyba",
+      "rarity": "uncommon",
+      "appearances": 730,
+      "teamWinRate": 46.16,
+      "damagePerAppearance": 1430.6,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anatoly_bragin:common",
+      "characterId": "anatoly_bragin",
+      "rarity": "common",
+      "appearances": 779,
+      "teamWinRate": 45.57,
+      "damagePerAppearance": 1922,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:pavel_ilyin:common",
+      "characterId": "pavel_ilyin",
+      "rarity": "common",
+      "appearances": 723,
+      "teamWinRate": 45.23,
+      "damagePerAppearance": 1097.1,
+      "healingPerAppearance": 62.6
+    },
+    {
+      "cardId": "v3:mikhail_sokolov:uncommon",
+      "characterId": "mikhail_sokolov",
+      "rarity": "uncommon",
+      "appearances": 765,
+      "teamWinRate": 43.53,
+      "damagePerAppearance": 432.8,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:vanya_dyba:rare",
+      "characterId": "vanya_dyba",
+      "rarity": "rare",
+      "appearances": 685,
+      "teamWinRate": 43.07,
+      "damagePerAppearance": 1380.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anatoly_bragin:uncommon",
+      "characterId": "anatoly_bragin",
+      "rarity": "uncommon",
+      "appearances": 762,
+      "teamWinRate": 43.04,
+      "damagePerAppearance": 1907.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:danila_polushin:uncommon",
+      "characterId": "danila_polushin",
+      "rarity": "uncommon",
+      "appearances": 821,
+      "teamWinRate": 43,
+      "damagePerAppearance": 423.1,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:pavel_ilyin:rare",
+      "characterId": "pavel_ilyin",
+      "rarity": "rare",
+      "appearances": 741,
+      "teamWinRate": 42.24,
+      "damagePerAppearance": 1149.2,
+      "healingPerAppearance": 58.3
+    },
+    {
+      "cardId": "v3:anatoly_bragin:rare",
+      "characterId": "anatoly_bragin",
+      "rarity": "rare",
+      "appearances": 756,
+      "teamWinRate": 41.8,
+      "damagePerAppearance": 1972.9,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:sergey_ilyukhin:uncommon",
+      "characterId": "sergey_ilyukhin",
+      "rarity": "uncommon",
+      "appearances": 721,
+      "teamWinRate": 41.75,
+      "damagePerAppearance": 1521.5,
+      "healingPerAppearance": 224
+    },
+    {
+      "cardId": "v3:danila_polushin:rare",
+      "characterId": "danila_polushin",
+      "rarity": "rare",
+      "appearances": 721,
+      "teamWinRate": 41.61,
+      "damagePerAppearance": 463.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:sergey_ilyukhin:common",
+      "characterId": "sergey_ilyukhin",
+      "rarity": "common",
+      "appearances": 711,
+      "teamWinRate": 40.93,
+      "damagePerAppearance": 1521.9,
+      "healingPerAppearance": 205.1
+    },
+    {
+      "cardId": "v3:gleb_kozlenko:common",
+      "characterId": "gleb_kozlenko",
+      "rarity": "common",
+      "appearances": 750,
+      "teamWinRate": 40.13,
+      "damagePerAppearance": 1252.7,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:mikhail_sokolov:common",
+      "characterId": "mikhail_sokolov",
+      "rarity": "common",
+      "appearances": 751,
+      "teamWinRate": 39.15,
+      "damagePerAppearance": 404.4,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:danila_polushin:common",
+      "characterId": "danila_polushin",
+      "rarity": "common",
+      "appearances": 784,
+      "teamWinRate": 39.03,
+      "damagePerAppearance": 394.5,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anatoly_losev:rare",
+      "characterId": "anatoly_losev",
+      "rarity": "rare",
+      "appearances": 762,
+      "teamWinRate": 36.48,
+      "damagePerAppearance": 825.8,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:vitaly_yudkin:common",
+      "characterId": "vitaly_yudkin",
+      "rarity": "common",
+      "appearances": 783,
+      "teamWinRate": 35.63,
+      "damagePerAppearance": 870.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anatoly_losev:uncommon",
+      "characterId": "anatoly_losev",
+      "rarity": "uncommon",
+      "appearances": 742,
+      "teamWinRate": 35.18,
+      "damagePerAppearance": 817.2,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anatoly_losev:common",
+      "characterId": "anatoly_losev",
+      "rarity": "common",
+      "appearances": 749,
+      "teamWinRate": 34.58,
+      "damagePerAppearance": 776.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:maxim_sapozhnikov:rare",
+      "characterId": "maxim_sapozhnikov",
+      "rarity": "rare",
+      "appearances": 783,
+      "teamWinRate": 32.82,
+      "damagePerAppearance": 1287.2,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:anton_mosalev:common",
+      "characterId": "anton_mosalev",
+      "rarity": "common",
+      "appearances": 731,
+      "teamWinRate": 32.01,
+      "damagePerAppearance": 693.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:maxim_sapozhnikov:common",
+      "characterId": "maxim_sapozhnikov",
+      "rarity": "common",
+      "appearances": 799,
+      "teamWinRate": 30.79,
+      "damagePerAppearance": 1239.4,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:sergey_feoktistov:rare",
+      "characterId": "sergey_feoktistov",
+      "rarity": "rare",
+      "appearances": 748,
+      "teamWinRate": 30.08,
+      "damagePerAppearance": 411.3,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:maxim_sapozhnikov:uncommon",
+      "characterId": "maxim_sapozhnikov",
+      "rarity": "uncommon",
+      "appearances": 707,
+      "teamWinRate": 28.43,
+      "damagePerAppearance": 1275.1,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:sergey_feoktistov:common",
+      "characterId": "sergey_feoktistov",
+      "rarity": "common",
+      "appearances": 723,
+      "teamWinRate": 27.11,
+      "damagePerAppearance": 371.4,
+      "healingPerAppearance": 0
+    },
+    {
+      "cardId": "v3:sergey_feoktistov:uncommon",
+      "characterId": "sergey_feoktistov",
+      "rarity": "uncommon",
+      "appearances": 769,
+      "teamWinRate": 27.05,
+      "damagePerAppearance": 368,
+      "healingPerAppearance": 0
+    }
+  ],
+  "compositionStandings": [
+    {
+      "roles": "Хранитель + Штурмовик + Штурмовик",
+      "appearances": 1205,
+      "wins": 699,
+      "distinctCompositions": 60,
+      "winRate": 58.01
+    },
+    {
+      "roles": "Хранитель + Хранитель + Штурмовик",
+      "appearances": 707,
+      "wins": 374,
+      "distinctCompositions": 36,
+      "winRate": 52.9
+    },
+    {
+      "roles": "Провидец + Штурмовик + Штурмовик",
+      "appearances": 1814,
+      "wins": 928,
+      "distinctCompositions": 90,
+      "winRate": 51.16
+    },
+    {
+      "roles": "Хранитель + Провидец + Штурмовик",
+      "appearances": 2574,
+      "wins": 1306,
+      "distinctCompositions": 144,
+      "winRate": 50.74
+    },
+    {
+      "roles": "Провидец + Провидец + Штурмовик",
+      "appearances": 1800,
+      "wins": 887,
+      "distinctCompositions": 90,
+      "winRate": 49.28
+    },
+    {
+      "roles": "Хранитель + Хранитель + Провидец",
+      "appearances": 695,
+      "wins": 327,
+      "distinctCompositions": 36,
+      "winRate": 47.05
+    },
+    {
+      "roles": "Хранитель + Провидец + Провидец",
+      "appearances": 1205,
+      "wins": 560,
+      "distinctCompositions": 60,
+      "winRate": 46.47
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "experiment": "policies",
+  "battlesPerPair": 3000,
+  "matrix": [
+    {
+      "policyA": "balanced",
+      "policyB": "balanced",
+      "winRateA": 49.9
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "aggressive",
+      "winRateA": 50.17
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "support",
+      "winRateA": 49.77
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "control",
+      "winRateA": 53.2
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "random",
+      "winRateA": 94.8
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "planner",
+      "winRateA": 41.57
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "balanced",
+      "winRateA": 51
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "aggressive",
+      "winRateA": 49.43
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "support",
+      "winRateA": 49.93
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "control",
+      "winRateA": 52.27
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "random",
+      "winRateA": 95.13
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "planner",
+      "winRateA": 41.9
+    },
+    {
+      "policyA": "support",
+      "policyB": "balanced",
+      "winRateA": 50.4
+    },
+    {
+      "policyA": "support",
+      "policyB": "aggressive",
+      "winRateA": 49.33
+    },
+    {
+      "policyA": "support",
+      "policyB": "support",
+      "winRateA": 50.67
+    },
+    {
+      "policyA": "support",
+      "policyB": "control",
+      "winRateA": 52.1
+    },
+    {
+      "policyA": "support",
+      "policyB": "random",
+      "winRateA": 94.47
+    },
+    {
+      "policyA": "support",
+      "policyB": "planner",
+      "winRateA": 43.57
+    },
+    {
+      "policyA": "control",
+      "policyB": "balanced",
+      "winRateA": 47.33
+    },
+    {
+      "policyA": "control",
+      "policyB": "aggressive",
+      "winRateA": 46.9
+    },
+    {
+      "policyA": "control",
+      "policyB": "support",
+      "winRateA": 46.73
+    },
+    {
+      "policyA": "control",
+      "policyB": "control",
+      "winRateA": 50.57
+    },
+    {
+      "policyA": "control",
+      "policyB": "random",
+      "winRateA": 91.1
+    },
+    {
+      "policyA": "control",
+      "policyB": "planner",
+      "winRateA": 41.37
+    },
+    {
+      "policyA": "random",
+      "policyB": "balanced",
+      "winRateA": 5.4
+    },
+    {
+      "policyA": "random",
+      "policyB": "aggressive",
+      "winRateA": 4.7
+    },
+    {
+      "policyA": "random",
+      "policyB": "support",
+      "winRateA": 4.8
+    },
+    {
+      "policyA": "random",
+      "policyB": "control",
+      "winRateA": 9.23
+    },
+    {
+      "policyA": "random",
+      "policyB": "random",
+      "winRateA": 49.5
+    },
+    {
+      "policyA": "random",
+      "policyB": "planner",
+      "winRateA": 4.1
+    },
+    {
+      "policyA": "planner",
+      "policyB": "balanced",
+      "winRateA": 56.77
+    },
+    {
+      "policyA": "planner",
+      "policyB": "aggressive",
+      "winRateA": 57.7
+    },
+    {
+      "policyA": "planner",
+      "policyB": "support",
+      "winRateA": 58
+    },
+    {
+      "policyA": "planner",
+      "policyB": "control",
+      "winRateA": 59.97
+    },
+    {
+      "policyA": "planner",
+      "policyB": "random",
+      "winRateA": 95.17
+    },
+    {
+      "policyA": "planner",
+      "policyB": "planner",
+      "winRateA": 50.9
+    }
+  ],
+  "standings": [
+    {
+      "policy": "balanced",
+      "averageWinRate": 56.57,
+      "worstMatchup": 41.57
+    },
+    {
+      "policy": "aggressive",
+      "averageWinRate": 56.61,
+      "worstMatchup": 41.9
+    },
+    {
+      "policy": "support",
+      "averageWinRate": 56.76,
+      "worstMatchup": 43.57
+    },
+    {
+      "policy": "control",
+      "averageWinRate": 54,
+      "worstMatchup": 41.37
+    },
+    {
+      "policy": "random",
+      "averageWinRate": 12.95,
+      "worstMatchup": 4.1
+    },
+    {
+      "policy": "planner",
+      "averageWinRate": 63.09,
+      "worstMatchup": 50.9
+    }
+  ]
+}

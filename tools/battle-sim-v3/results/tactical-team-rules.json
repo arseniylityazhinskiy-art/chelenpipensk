@@ -1,0 +1,388 @@
+{
+  "experiment": "team-rules",
+  "battles": 6000,
+  "variants": [
+    {
+      "id": "current",
+      "label": "не больше 2 карт одной роли (текущее правило)",
+      "battles": 6000,
+      "drawRate": 0,
+      "capRate": 0.07,
+      "characterSpread": {
+        "min": 44.65,
+        "max": 51.67,
+        "stdev": 1.91
+      },
+      "strongest": [
+        {
+          "id": "anatoly_losev",
+          "name": "Анатолий Лосев",
+          "winRate": 51.67
+        },
+        {
+          "id": "nikita_yudaev",
+          "name": "Никита Юдаев",
+          "winRate": 50.46
+        },
+        {
+          "id": "gleb_kozlenko",
+          "name": "Глеб Козленко",
+          "winRate": 50.37
+        }
+      ],
+      "weakest": [
+        {
+          "id": "maxim_sapozhnikov",
+          "name": "Максим Сапожников",
+          "winRate": 47.95
+        },
+        {
+          "id": "nikita_bogadov",
+          "name": "Никита Богадов (Бага)",
+          "winRate": 44.79
+        },
+        {
+          "id": "vitaly_yudkin",
+          "name": "Виталий Юдкин (Депутат)",
+          "winRate": 44.65
+        }
+      ],
+      "tripleSameRole": {
+        "appearances": 0,
+        "wins": 0,
+        "winRate": 0
+      },
+      "compositions": [
+        {
+          "composition": "guardian+striker+striker",
+          "appearances": 735,
+          "winRate": 53.47
+        },
+        {
+          "composition": "seer+seer+striker",
+          "appearances": 1129,
+          "winRate": 50.84
+        },
+        {
+          "composition": "guardian+seer+striker",
+          "appearances": 1477,
+          "winRate": 49.15
+        },
+        {
+          "composition": "seer+striker+striker",
+          "appearances": 1092,
+          "winRate": 47.44
+        },
+        {
+          "composition": "guardian+guardian+seer",
+          "appearances": 445,
+          "winRate": 47.42
+        },
+        {
+          "composition": "guardian+seer+seer",
+          "appearances": 725,
+          "winRate": 46.62
+        },
+        {
+          "composition": "guardian+guardian+striker",
+          "appearances": 397,
+          "winRate": 45.59
+        }
+      ]
+    },
+    {
+      "id": "no-role-cap",
+      "label": "без ограничения ролей",
+      "battles": 6000,
+      "drawRate": 0,
+      "capRate": 0.05,
+      "characterSpread": {
+        "min": 48.64,
+        "max": 52.52,
+        "stdev": 1.18
+      },
+      "strongest": [
+        {
+          "id": "nikita_yudaev",
+          "name": "Никита Юдаев",
+          "winRate": 52.52
+        },
+        {
+          "id": "mikhail_sokolov",
+          "name": "Михаил Соколов",
+          "winRate": 52.5
+        },
+        {
+          "id": "anton_mosalev",
+          "name": "Антон Мосалев",
+          "winRate": 52.36
+        }
+      ],
+      "weakest": [
+        {
+          "id": "nikita_bogadov",
+          "name": "Никита Богадов (Бага)",
+          "winRate": 49.54
+        },
+        {
+          "id": "vanya_dyba",
+          "name": "Ваня Дыба",
+          "winRate": 48.73
+        },
+        {
+          "id": "danila_polushin",
+          "name": "Данила Полушин",
+          "winRate": 48.64
+        }
+      ],
+      "tripleSameRole": {
+        "appearances": 508,
+        "wins": 264,
+        "winRate": 51.97
+      },
+      "compositions": [
+        {
+          "composition": "seer+seer+seer",
+          "appearances": 224,
+          "winRate": 57.59
+        },
+        {
+          "composition": "guardian+seer+striker",
+          "appearances": 1506,
+          "winRate": 53.32
+        },
+        {
+          "composition": "guardian+guardian+striker",
+          "appearances": 372,
+          "winRate": 52.69
+        },
+        {
+          "composition": "guardian+striker+striker",
+          "appearances": 655,
+          "winRate": 52.52
+        },
+        {
+          "composition": "striker+striker+striker",
+          "appearances": 236,
+          "winRate": 50.85
+        },
+        {
+          "composition": "seer+seer+striker",
+          "appearances": 929,
+          "winRate": 49.95
+        },
+        {
+          "composition": "guardian+guardian+seer",
+          "appearances": 406,
+          "winRate": 48.28
+        },
+        {
+          "composition": "seer+striker+striker",
+          "appearances": 990,
+          "winRate": 47.68
+        },
+        {
+          "composition": "guardian+seer+seer",
+          "appearances": 634,
+          "winRate": 47.63
+        },
+        {
+          "composition": "guardian+guardian+guardian",
+          "appearances": 48,
+          "winRate": 31.25
+        }
+      ]
+    },
+    {
+      "id": "two-copies-role-cap",
+      "label": "до 2 копий персонажа, лимит ролей сохранён",
+      "battles": 6000,
+      "drawRate": 0,
+      "capRate": 0.1,
+      "characterSpread": {
+        "min": 46,
+        "max": 52.15,
+        "stdev": 1.93
+      },
+      "strongest": [
+        {
+          "id": "nikita_bogadov",
+          "name": "Никита Богадов (Бага)",
+          "winRate": 52.15
+        },
+        {
+          "id": "arseniy_lityazhinsky",
+          "name": "Арсений Литяжинский",
+          "winRate": 51.71
+        },
+        {
+          "id": "vanya_dyba",
+          "name": "Ваня Дыба",
+          "winRate": 51.69
+        }
+      ],
+      "weakest": [
+        {
+          "id": "vitaly_yudkin",
+          "name": "Виталий Юдкин (Депутат)",
+          "winRate": 47.32
+        },
+        {
+          "id": "anatoly_bragin",
+          "name": "Анатолий Брагин",
+          "winRate": 46.92
+        },
+        {
+          "id": "sergey_feoktistov",
+          "name": "Сергей Феоктистов",
+          "winRate": 46
+        }
+      ],
+      "tripleSameRole": {
+        "appearances": 0,
+        "wins": 0,
+        "winRate": 0
+      },
+      "compositions": [
+        {
+          "composition": "guardian+striker+striker",
+          "appearances": 718,
+          "winRate": 52.65
+        },
+        {
+          "composition": "guardian+seer+striker",
+          "appearances": 1269,
+          "winRate": 52.32
+        },
+        {
+          "composition": "seer+seer+striker",
+          "appearances": 1193,
+          "winRate": 50.96
+        },
+        {
+          "composition": "seer+striker+striker",
+          "appearances": 1151,
+          "winRate": 49.35
+        },
+        {
+          "composition": "guardian+guardian+seer",
+          "appearances": 490,
+          "winRate": 46.53
+        },
+        {
+          "composition": "guardian+seer+seer",
+          "appearances": 754,
+          "winRate": 46.15
+        },
+        {
+          "composition": "guardian+guardian+striker",
+          "appearances": 425,
+          "winRate": 43.76
+        }
+      ]
+    },
+    {
+      "id": "two-copies",
+      "label": "до 2 копий персонажа, роли без ограничения",
+      "battles": 6000,
+      "drawRate": 0,
+      "capRate": 0.05,
+      "characterSpread": {
+        "min": 49.08,
+        "max": 53.83,
+        "stdev": 1.62
+      },
+      "strongest": [
+        {
+          "id": "timur_golubenkov",
+          "name": "Тимур Голубёнков",
+          "winRate": 53.83
+        },
+        {
+          "id": "anatoly_bragin",
+          "name": "Анатолий Брагин",
+          "winRate": 53.76
+        },
+        {
+          "id": "pavel_ilyin",
+          "name": "Павел Ильин",
+          "winRate": 53.22
+        }
+      ],
+      "weakest": [
+        {
+          "id": "nikita_yudaev",
+          "name": "Никита Юдаев",
+          "winRate": 49.57
+        },
+        {
+          "id": "sergey_ilyukhin",
+          "name": "Сергей Ильюхин",
+          "winRate": 49.12
+        },
+        {
+          "id": "danila_polushin",
+          "name": "Данила Полушин",
+          "winRate": 49.08
+        }
+      ],
+      "tripleSameRole": {
+        "appearances": 745,
+        "wins": 366,
+        "winRate": 49.13
+      },
+      "compositions": [
+        {
+          "composition": "guardian+striker+striker",
+          "appearances": 630,
+          "winRate": 55.87
+        },
+        {
+          "composition": "guardian+seer+striker",
+          "appearances": 1212,
+          "winRate": 54.54
+        },
+        {
+          "composition": "striker+striker+striker",
+          "appearances": 347,
+          "winRate": 51.59
+        },
+        {
+          "composition": "seer+seer+striker",
+          "appearances": 912,
+          "winRate": 50.88
+        },
+        {
+          "composition": "guardian+guardian+striker",
+          "appearances": 422,
+          "winRate": 50.47
+        },
+        {
+          "composition": "seer+seer+seer",
+          "appearances": 303,
+          "winRate": 49.5
+        },
+        {
+          "composition": "seer+striker+striker",
+          "appearances": 981,
+          "winRate": 48.83
+        },
+        {
+          "composition": "guardian+seer+seer",
+          "appearances": 681,
+          "winRate": 48.6
+        },
+        {
+          "composition": "guardian+guardian+seer",
+          "appearances": 417,
+          "winRate": 48.44
+        },
+        {
+          "composition": "guardian+guardian+guardian",
+          "appearances": 95,
+          "winRate": 38.95
+        }
+      ]
+    }
+  ]
+}

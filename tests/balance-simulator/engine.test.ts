@@ -301,3 +301,66 @@ describe("effect and ability rules", () => {
     expect(Object.keys(result.metrics.card).length).toBeGreaterThan(0);
   });
 });
+
+describe("action accounting (diagnostics only)", () => {
+  it("counts every turn choice in control mode", () => {
+    const result = simulate({ mode: "control", battles: 200, seed: 20261217 });
+    const actions = result.metrics.actions;
+    const totalActions = actions.attack + actions.ability + actions.defend + actions.switch;
+    expect(totalActions).toBeGreaterThan(0);
+    expect(actions.attack).toBeGreaterThan(0);
+    expect(actions.defend).toBeGreaterThan(0);
+    expect(actions.switch).toBeGreaterThan(0);
+    // в контрольном режиме карт нет, поэтому способности не применяются
+    expect(actions.ability).toBe(0);
+    expect(actions.damagingAbility).toBe(0);
+    expect(actions.damagingAttack).toBeGreaterThan(0);
+    expect(actions.damagingAttack).toBeLessThanOrEqual(actions.attack);
+    expect(actions.damage).toBeGreaterThan(0);
+  });
+
+  it("separates damaging ability uses in card mode", () => {
+    const result = simulate({ mode: "cards", battles: 500, seed: 20261218 });
+    const actions = result.metrics.actions;
+    expect(actions.ability).toBeGreaterThan(0);
+    expect(actions.damagingAbility).toBeGreaterThan(0);
+    expect(actions.damagingAbility).toBeLessThan(actions.ability);
+    expect(actions.damagingAttack).toBeLessThanOrEqual(actions.attack);
+  });
+
+  it("keeps total action damage equal to the sum of per-character damage dealt", () => {
+    for (const sample of [{ mode: "control", seed: 20261217 }, { mode: "cards", seed: 20261218 }] as const) {
+      const result = simulate({ mode: sample.mode, battles: 300, seed: sample.seed });
+      const perCharacter = Object.values(result.metrics.character).reduce((sum, row) => sum + row.damageDealt, 0);
+      expect(result.metrics.actions.damage).toBe(perCharacter);
+    }
+  });
+
+  it("reports per-battle action averages as totals divided by battles", () => {
+    const battles = 200;
+    const result = simulate({ mode: "control", battles, seed: 777 });
+    const actions = result.metrics.actions;
+    const averages = result.avgActionsPerBattle;
+    expect(averages.attack).toBeCloseTo(actions.attack / battles, 10);
+    expect(averages.ability).toBeCloseTo(actions.ability / battles, 10);
+    expect(averages.defend).toBeCloseTo(actions.defend / battles, 10);
+    expect(averages.switch).toBeCloseTo(actions.switch / battles, 10);
+    expect(averages.damagingAttack).toBeCloseTo(actions.damagingAttack / battles, 10);
+    expect(averages.damagingAbility).toBeCloseTo(actions.damagingAbility / battles, 10);
+    expect(averages.damagingAction).toBeCloseTo((actions.damagingAttack + actions.damagingAbility) / battles, 10);
+    expect(averages.damage).toBeCloseTo(actions.damage / battles, 10);
+  });
+
+  it("does not change the approved 10 000-battle results and stays deterministic", () => {
+    const control = simulate({ mode: "control", battles: 10000, seed: 20261217 });
+    expect(Math.round(control.avgRounds * 100) / 100).toBe(28.12);
+    expect(control.wins).toEqual([4965, 4949]);
+    expect(control.draws).toBe(86);
+    const cards = simulate({ mode: "cards", battles: 10000, seed: 20261218 });
+    expect(Math.round(cards.avgRounds * 100) / 100).toBe(28.99);
+    expect(cards.wins).toEqual([4956, 4957]);
+    expect(cards.draws).toBe(87);
+    const first = simulate({ mode: "control", battles: 50, seed: 4242 });
+    expect(first.metrics.actions).toEqual(simulate({ mode: "control", battles: 50, seed: 4242 }).metrics.actions);
+  });
+});
