@@ -1,0 +1,391 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
+import * as api from "@/lib/battle-client/api";
+import { parseBattleInvite } from "@/lib/battle-client/invite";
+import { nextPollDelay, shouldPoll } from "@/lib/battle-client/poll";
+import { toggleRosterCard } from "@/lib/battle-client/roster";
+import type {
+  BattleActionKind,
+  BattleMode,
+  BattleStats,
+  BattleView,
+  DeckCard,
+  DeckSnapshot,
+} from "@/lib/battle-client/types";
+
+/**
+ * Состояние боевых экранов.
+ *
+ * Вся работа с сервером — здесь: восстановление текущего боя, создание PvE/PvP,
+ * автоподбор, присоединение по ссылке, ход и отказ. Логика боя не дублируется:
+ * контроллер хранит ровно тот `BattleView`, который вернул сервер, и никогда не
+ * увеличивает `turnNo` сам.
+ */
+export type TeamIntent =
+  | { kind: "pve" }
+  | { kind: "pvpCreate" }
+  | { kind: "pvpFind" }
+  | { kind: "pvpJoin"; battleId: string };
+
+type TelegramWindow = Window & {
+  Telegram?: { WebApp?: { initDataUnsafe?: { start_param?: string } } };
+};
+
+function telegramStartParam(): string | null {
+  if (typeof window === "undefined") return null;
+  return (window as TelegramWindow).Telegram?.WebApp?.initDataUnsafe?.start_param ?? null;
+}
+
+function readInvite(): string | null {
+  if (typeof window === "undefined") return null;
+  return parseBattleInvite(window.location.search, telegramStartParam());
+}
+
+export type BattleController = ReturnType<typeof useBattleController>;
+
+export function useBattleController() {
+  const { status: authStatus, retry } = useTelegramAuth();
+
+  const [battle, setBattle] = useState<BattleView | null>(null);
+  const [stats, setStats] = useState<BattleStats | null>(null);
+  const [initialLoaded, setInitialLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [intent, setIntent] = useState<TeamIntent | null>(null);
+  const [deck, setDeck] = useState<DeckSnapshot | null>(null);
+  const [deckLoading, setDeckLoading] = useState(false);
+  const [deckError, setDeckError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<DeckCard[]>([]);
+  const [dismissed, setDismissed] = useState(false);
+  const [inviteId, setInviteId] = useState<string | null>(null);
+  const [lastTeam, setLastTeam] = useState<string[]>([]);
+
+  const busyRef = useRef(false);
+  const knownIds = useRef(new Set<string>());
+
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+
+  const applyBattle = useCallback((next: BattleView, options: { resetDismiss?: boolean } = {}) => {
+    // Новый бой (другой id) всегда показываем, даже если итог прошлого был закрыт.
+    const isNew = !knownIds.current.has(next.id);
+    knownIds.current.add(next.id);
+    setBattle(next);
+    if (options.resetDismiss || isNew) setDismissed(false);
+  }, []);
+
+  const refreshStats = useCallback(async () => {
+    const result = await api.fetchStats();
+    if (result.ok) setStats(result.data);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setBusy(true);
+    const result = await api.fetchCurrentBattle();
+    setBusy(false);
+    if (result.ok) {
+      if (result.data.battle) applyBattle(result.data.battle);
+      else setBattle(null);
+      setLoadError(null);
+    } else {
+      setLoadError(result.error.info.message);
+    }
+  }, [applyBattle]);
+
+  // Восстановление после перезагрузки: сервер пересобирает бой из журнала решений.
+  useEffect(() => {
+    if (authStatus !== "authenticated") return;
+    let active = true;
+    void api.fetchCurrentBattle().then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        if (result.data.battle) applyBattle(result.data.battle);
+        setLoadError(null);
+      } else {
+        setLoadError(result.error.info.message);
+      }
+      setInitialLoaded(true);
+    });
+    void Promise.resolve().then(refreshStats);
+    return () => {
+      active = false;
+    };
+  }, [authStatus, applyBattle, refreshStats]);
+
+  // Приглашение из ссылки: `?battle=<id>` или Telegram `startapp=battle_<id>`.
+  useEffect(() => {
+    const id = readInvite();
+    if (!id) return;
+    let active = true;
+    // Разбор адресной строки не должен менять состояние во время первого рендера.
+    void Promise.resolve().then(() => {
+      if (active) setInviteId(id);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const loadDeck = useCallback(async () => {
+    setDeckLoading(true);
+    try {
+      const response = await fetch("/api/game/deck", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("deck");
+      const data = (await response.json()) as DeckSnapshot & { cards?: DeckSnapshot["cards"] };
+      const cards = data.cards ?? [];
+      setDeck({ ...data, cards });
+      setDeckError(null);
+      // Предзаполняем состав прошлой командой, если её карты ещё в колоде.
+      if (lastTeam.length === 3) {
+        const fromLast = lastTeam
+          .map((cardId) => cards.find((card) => card.id === cardId))
+          .filter((card): card is DeckCard => Boolean(card));
+        if (fromLast.length === 3) {
+          setSelected((previous) => (previous.length > 0 ? previous : fromLast));
+        }
+      }
+    } catch {
+      setDeckError("Колода сейчас недоступна. Попробуй загрузить ещё раз.");
+    } finally {
+      setDeckLoading(false);
+    }
+  }, [lastTeam]);
+
+  const openTeam = useCallback(
+    (nextIntent: TeamIntent) => {
+      setIntent(nextIntent);
+      setActionError(null);
+      setHint(null);
+      if (!deck) void loadDeck();
+    },
+    [deck, loadDeck],
+  );
+
+  const finishTurn = useCallback(
+    async (next: BattleView) => {
+      applyBattle(next, { resetDismiss: true });
+      if (next.status === "finished") {
+        void refreshStats();
+        // Опыт в шапке/профиле обновляем через провайдер авторизации.
+        void retry();
+      }
+    },
+    [applyBattle, refreshStats, retry],
+  );
+
+  const startBattle = useCallback(
+    async (mode: BattleMode, cards: string[]) => {
+      setBusy(true);
+      setActionError(null);
+      const result = await api.createBattle(mode, cards);
+      setBusy(false);
+      if (result.ok) {
+        setLastTeam(cards);
+        setIntent(null);
+        await finishTurn(result.data.battle);
+        return;
+      }
+      setActionError(result.error.info.message);
+      if (result.error.info.hint) setHint(result.error.info.hint);
+      if (result.error.info.refresh) void refresh();
+    },
+    [finishTurn, refresh],
+  );
+
+  const confirmTeam = useCallback(async () => {
+    if (!intent) return;
+    const cards = selected.map((card) => card.id);
+    if (cards.length !== 3) return;
+
+    if (intent.kind === "pve" || intent.kind === "pvpCreate") {
+      await startBattle(intent.kind === "pve" ? "pve" : "pvp", cards);
+      return;
+    }
+
+    setBusy(true);
+    setActionError(null);
+    const result =
+      intent.kind === "pvpJoin"
+        ? await api.joinBattle(cards, intent.battleId)
+        : await api.findOpponent(cards);
+    setBusy(false);
+
+    if (result.ok) {
+      setLastTeam(cards);
+      setIntent(null);
+      setInviteId(null);
+      await finishTurn(result.data.battle);
+      return;
+    }
+    setActionError(result.error.info.message);
+    if (result.error.info.hint) setHint(result.error.info.hint);
+    if (result.error.info.refresh) void refresh();
+  }, [intent, selected, startBattle, finishTurn, refresh]);
+
+  const move = useCallback(
+    async (action: BattleActionKind, target?: string) => {
+      if (!battle || busyRef.current) return;
+      setBusy(true);
+      setActionError(null);
+      setHint(null);
+
+      const requestId = api.newRequestId();
+      const attempt = () => api.submitMove(battle.id, { turn: battle.turnNo, action, target, requestId });
+      let result = await attempt();
+      // Повтор с тем же requestId безопасен: сервер вернёт текущее состояние.
+      if (!result.ok && result.error.info.retryable) result = await attempt();
+
+      setBusy(false);
+      if (result.ok) {
+        await finishTurn(result.data.battle);
+        return;
+      }
+      setActionError(result.error.info.message);
+      if (result.error.info.hint) setHint(result.error.info.hint);
+      if (result.error.info.refresh) {
+        const fresh = await api.fetchCurrentBattle();
+        if (fresh.ok && fresh.data.battle) applyBattle(fresh.data.battle);
+      }
+    },
+    [battle, finishTurn, applyBattle],
+  );
+
+  const resign = useCallback(async () => {
+    if (!battle || busyRef.current) return;
+    setBusy(true);
+    setActionError(null);
+    const result = await api.resignBattle(battle.id);
+    setBusy(false);
+    if (result.ok) {
+      await finishTurn(result.data.battle);
+      return;
+    }
+    setActionError(result.error.info.message);
+  }, [battle, finishTurn]);
+
+  const again = useCallback(async () => {
+    if (!battle) return;
+    if (lastTeam.length !== 3) {
+      openTeam({ kind: battle.mode === "pve" ? "pve" : "pvpCreate" });
+      return;
+    }
+    await startBattle(battle.mode, lastTeam);
+  }, [battle, lastTeam, openTeam, startBattle]);
+
+  // Поллинг PvP: ожидание соперника и его ходы приходят сами.
+  const pollKey = battle && shouldPoll(battle.status) ? `${battle.id}:${battle.status}` : null;
+  const pollStatus = battle?.status ?? null;
+  useEffect(() => {
+    if (!pollKey || !pollStatus) return;
+    let cancelled = false;
+    let failures = 0;
+    let timer: number | undefined;
+
+    const schedule = (delay: number | null) => {
+      if (cancelled || delay === null) return;
+      timer = window.setTimeout(() => void tick(), delay);
+    };
+
+    const tick = async () => {
+      if (cancelled) return;
+      if (busyRef.current || document.hidden) {
+        schedule(nextPollDelay(pollStatus, failures, document.hidden));
+        return;
+      }
+      const result = await api.fetchCurrentBattle();
+      if (cancelled) return;
+      if (result.ok) {
+        failures = 0;
+        const next = result.data.battle;
+        if (next) applyBattle(next);
+        schedule(nextPollDelay(next?.status ?? null, 0, document.hidden));
+      } else {
+        failures += 1;
+        schedule(nextPollDelay(pollStatus, failures, document.hidden));
+      }
+    };
+
+    schedule(nextPollDelay(pollStatus, 0));
+    const onVisible = () => {
+      if (document.hidden) return;
+      window.clearTimeout(timer);
+      void tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [pollKey, pollStatus, applyBattle]);
+
+  const toggleCard = useCallback((card: DeckCard) => {
+    setSelected((previous) => toggleRosterCard(previous, card));
+    setActionError(null);
+  }, []);
+
+  // Пока идёт проверка входа или первый запрос, экран показывает загрузку.
+  const loading = authStatus === "checking" || (authStatus === "authenticated" && !initialLoaded);
+
+  const screen = useMemo(() => {
+    if (loading) return "loading" as const;
+    if (intent) return "team" as const;
+    if (battle && (battle.status === "waiting" || battle.status === "active")) return "battle" as const;
+    if (battle && !dismissed && battle.status !== "waiting" && battle.status !== "active") return "result" as const;
+    return "hub" as const;
+  }, [loading, intent, battle, dismissed]);
+
+  const clearBattle = useCallback(() => {
+    setDismissed(true);
+    setActionError(null);
+    setHint(null);
+  }, []);
+
+  return {
+    authStatus,
+    battle,
+    stats,
+    screen,
+    loading,
+    busy,
+    loadError,
+    actionError,
+    hint,
+    intent,
+    deck,
+    deckLoading,
+    deckError,
+    selected,
+    inviteId,
+    lastTeam,
+    refresh,
+    refreshStats,
+    loadDeck,
+    openTeam,
+    confirmTeam,
+    move,
+    resign,
+    again,
+    toggleCard,
+    setSelected,
+    clearBattle,
+    showResult: () => setDismissed(false),
+    clearInvite: () => setInviteId(null),
+    dismissError: () => setActionError(null),
+    cancelTeam: () => {
+      setIntent(null);
+      setActionError(null);
+      setHint(null);
+    },
+    reloadDeck: () => {
+      setDeck(null);
+      void loadDeck();
+    },
+  };
+}

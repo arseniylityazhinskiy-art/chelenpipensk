@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { initialCharacters, rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
+import { BattlePanel } from "@/app/components/battle/battle-panel";
+import { ProfileBattles } from "@/app/components/battle/profile-battles";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
 type Screen = "home" | "collection" | "packs" | "team" | "battle" | "friends" | "profile";
 type GameSnapshot = {
@@ -867,7 +869,9 @@ const handleOpenPack = async () => {
                 )}
               </section>
             )}
-            {screen === "battle" && <section className="panel"><div className="empty"><strong>Арена готовится</strong>Перед запуском боёв подключим серверную логику, чтобы расчёты и результаты нельзя было подделать на клиенте.</div></section>}
+            {screen === "battle" && (
+              <BattlePanel onExit={() => openScreen("home")} onOpenDeck={() => openScreen("team")} />
+            )}
             {screen === "friends" && <section className="panel"><div className="empty"><strong>Твои друзья</strong>Список друзей, поиск по игровому ID и приглашения появятся после подключения аккаунтов Telegram.</div></section>}
             {screen === "profile" && (
               <section className="panel">
@@ -881,6 +885,7 @@ const handleOpenPack = async () => {
                       <p>Жетоны в текущей схеме не заведены.</p>
                     </div>
                   )}
+                  <ProfileBattles onOpenBattle={() => openScreen("battle")} />
                 </div>
               </section>
             )}

@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     // Интеграционные тесты требуют отдельной временной базы и запускаются
     // собственным конфигом: npm run test:integration.
     exclude: [...configDefaults.exclude, "tests/integration/**"],
