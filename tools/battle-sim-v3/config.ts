@@ -12,9 +12,11 @@
  *   движком и тестами);
  * - лечение слабеет к концу боя, урон растёт — бесконечных циклов нет.
  *
- * Модуль не подключён к приложению, API или БД.
+ * Модуль изолирован от боевого кода приложения (lib/battle): названия карт он
+ * берёт напрямую из утверждённого каталога lib/catalog.json — того же источника,
+ * на котором построен lib/battle. Эксперимент v2 не используется.
  */
-import { CARDS as CARDS_V2 } from "../battle-sim-v2/config.ts";
+import catalog from "../../lib/catalog.json" with { type: "json" };
 
 export type Role = "striker" | "guardian" | "seer";
 export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
@@ -424,8 +426,9 @@ export function describeAbility(steps: Step[]): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
-function cardNameV2(characterId: string, rarity: Rarity): string {
-  const card = CARDS_V2.find((candidate) => candidate.characterId === characterId && candidate.rarity === rarity);
+/** Название карты из утверждённого каталога 1.5. */
+function catalogCardName(characterId: string, rarity: Rarity): string {
+  const card = catalog.cards.find((candidate) => candidate.characterId === characterId && candidate.rarity === rarity);
   return card?.name ?? `${characterId}-${rarity}`;
 }
 
@@ -439,11 +442,11 @@ export const CARDS: CardDef[] = CHARACTERS.flatMap((character) =>
     return {
       id: cardId(character.id, rarity),
       characterId: character.id,
-      name: cardNameV2(character.id, rarity),
+      name: catalogCardName(character.id, rarity),
       rarity,
       ability: {
         cardId: cardId(character.id, rarity),
-        name: cardNameV2(character.id, rarity),
+        name: catalogCardName(character.id, rarity),
         rarity,
         cooldown: RARITY_COOLDOWN[rarity],
         steps,
