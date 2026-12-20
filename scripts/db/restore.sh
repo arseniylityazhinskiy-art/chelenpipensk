@@ -95,6 +95,7 @@ log "восстановление $dump_path → база $target_database на 
 if ! pg_restore \
     --exit-on-error \
     --no-owner \
+    --no-acl \
     --no-password \
     --host "$PGHOST" \
     --port "$PGPORT" \
