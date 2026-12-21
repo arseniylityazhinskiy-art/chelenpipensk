@@ -137,7 +137,7 @@ export function TeamPicker({
           <div className="bt-guest">
             <b>В колоде пока нет карт</b>
             <small className="bt-muted">
-              Собери колоду — минимум {deck?.minimumSize ?? 15} карт, иначе бой не собрать.
+              Добавь карточки в колоду — для боя нужно выбрать трёх бойцов.
             </small>
             <button type="button" className="bt-btn primary" onClick={onOpenDeck} disabled={busy}>
               Собрать колоду
