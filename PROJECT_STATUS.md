@@ -18,9 +18,9 @@
 | Окружение | Путь / адрес | Ветка | HEAD | Рабочее дерево |
 |---|---|---|---|---|
 | **Arena** (старая рабочая копия) | `/home/user/chelenpipensk` | `arena/de68c4ef-chelenpipensk` | `bbfd13f` | грязное: ` A .gitattributes` (intent-to-add — в индексе пустой блоб), ` M` 6 файлов (`team-picker.tsx`, `telegram-auth-panel.tsx`, `page.tsx`, `docs/ci.md`, `restore.sh`, `backup-scripts.test.ts`), `M ` `start-windows.bat` (staged); untracked — `audit-full-2026-12-19.md`, `integration-safe-sync-2026-12-21.patch`, `p1-p2-p4-windows.patch`. Три документа уже закоммичены (`bbfd13f`) |
-| **Чистая копия (синхронизация)** | `/tmp/chelenpipensk-clean` | `arena/de68c4ef-chelenpipensk` | `380a8b8` | рабочее дерево и индекс **чистые**; `node_modules` установлены; база — GitHub-коммит `3e67126`, сверху один документационный коммит `380a8b8` (`bbfd13f` перенесён cherry-pick); вне воркспейса (в снапшоты не попадает) |
+| **Чистая копия (синхронизация)** | `/tmp/chelenpipensk-clean` | локально `arena/de68c4ef-chelenpipensk`, публикуется как `docs/sync-project-status-2026-12-21` | `2a53923` | рабочее дерево и индекс **чистые**; `node_modules` установлены; база — GitHub-коммит `3e67126`, сверху два документационных коммита `380a8b8` и `2a53923`; локальная ветка отслеживает `origin/docs/sync-project-status-2026-12-21`; вне воркспейса (в снапшоты не попадает) |
 | **ПК пользователя** | `C:\Projects\NashiLudi\chelenpipensk` | `arena/de68c4ef-chelenpipensk` | `3e67126` | **подтверждено:** дерево не полностью чистое — есть один untracked-файл `p1-p2-p4-windows.patch`; отслеживаемые файлы не изменены и не проиндексированы |
-| **GitHub** | `arseniylityazhinskiy-art/chelenpipensk` | `arena/de68c4ef-chelenpipensk` = `3e67126`; `main` = `da21db8`; `integration/safe-sync-2026-12-21` = `2b7da85` | — | — |
+| **GitHub** | `arseniylityazhinskiy-art/chelenpipensk` | `arena/de68c4ef-chelenpipensk` = `3e67126`; `docs/sync-project-status-2026-12-21` = `2a53923` (PR #2); `integration/safe-sync-2026-12-21` = `2b7da85`; `main` = `da21db8` | — | — |
 
 Дополнительно:
 
@@ -37,9 +37,11 @@
 - На ПК HEAD стоит на `3e67126`, отслеживаемые файлы не изменены и не проиндексированы;
   единственный untracked-файл — `p1-p2-p4-windows.patch`. То есть по коммитам ПК и
   GitHub согласованы, а рабочее дерево нельзя назвать полностью чистым из-за этого файла.
-- Три документа **закоммичены локально**: `bbfd13f` в старой копии и `380a8b8` в чистой
-  (cherry-pick того же изменения через `git fetch` из локального репозитория). На GitHub
-  их нет — push не выполнялся, PR не открывался.
+- Три документа **опубликованы на GitHub** в отдельной ветке
+  `docs/sync-project-status-2026-12-21`: `380a8b8` (cherry-pick `bbfd13f`) и `2a53923`
+  (обновление статуса). Открыт **PR #2** с head `docs/sync-project-status-2026-12-21`
+  на base `arena/de68c4ef-chelenpipensk`; PR не слит. В старой Arena-копии тот же набор
+  документов остаётся локальным коммитом `bbfd13f`.
 
 ## 2. Ветки, коммиты, Pull Request
 
@@ -48,11 +50,14 @@
 | Рабочая ветка сессии | `arena/de68c4ef-chelenpipensk` |
 | `origin/arena/de68c4ef-chelenpipensk` | `3e67126a9e65b0e02ef67b66daa4fec0cfbef30a` — *chore: polish game interface copy*, 2026-12-21 16:42 UTC |
 | Коммит перед ним | `086d777a2c84821bae534ec0f23bac7502a480b8` — *chore: harden database scripts and normalize line endings* |
-| Коммитов в ветке | 35 в `origin` (`2b7da85` + `086d777` + `3e67126`); 36 в чистой копии (`3e67126` + документационный `380a8b8`); 34 в старой Arena-копии (`2b7da85` + `bbfd13f`) |
+| Коммитов в ветке | 35 в `origin/arena/de68c4ef-chelenpipensk` (`2b7da85` + `086d777` + `3e67126`); 37 в `docs/sync-project-status-2026-12-21` (`3e67126` + `380a8b8` + `2a53923`); 37 в чистой копии; 34 в старой Arena-копии (`2b7da85` + `bbfd13f`) |
+| `origin/docs/sync-project-status-2026-12-21` | `2a5392355c810053b8c27c8961629ef6c7448d9d` — два документационных коммита поверх `3e67126`: `380a8b8` (три `.md`, +753) и `2a53923` (обновление статуса, +48/−16) |
 | `integration/safe-sync-2026-12-21` | `2b7da85` (точка, от которой собран технический патч) |
 | `main` | `da21db8ff6f03f5f81e6de2cc32ee6a3f470d157` — *Fix Neon backup restore by skipping ACL*, 2026-12-20 18:48 +0300 |
 | Коммитов в `main` | 1 (squashed-снимок, 130 файлов) |
-| Pull Request | `gh pr list --state all` → **PR #1 `MERGED`** (2026-12-19, база `main`); открытых PR нет. **⚠ требует уточнения:** платформа сообщает статус ветки `pr_open`, GitHub открытых PR не отдаёт — расхождение внешнего статуса, на содержимое ветки не влияет |
+| Pull Request #2 | **`OPEN`, не слит.** Head — `docs/sync-project-status-2026-12-21` (`2a5392355c810053b8c27c8961629ef6c7448d9d`), base — `arena/de68c4ef-chelenpipensk` (`3e67126a9e65b0e02ef67b66daa4fec0cfbef30a`), статус `MERGEABLE`. Заголовок «docs: synchronize project status and decisions», создан 2026-12-21 17:30 UTC |
+| CI по PR #2 | ✅ «Lint, types, unit tests, build», ✅ «Integration tests (PostgreSQL 16)», ✅ «CI guard», ✅ Vercel Preview (`Vercel` + `Vercel Preview Comments`) — все `SUCCESS` |
+| Pull Request #1 | **`MERGED`** (2026-12-19, база `main`) — исторический PR. **⚠ требует уточнения:** платформа сообщает статус ветки `pr_open`, что теперь соответствует открытому PR #2 |
 
 **`main` не содержит боевой подсистемы.** В `main` есть `lib/auth`, `lib/game`,
 `lib/config`, `lib/rate-limit`, но нет `lib/battle/`, `lib/battle-client/`,
@@ -179,7 +184,9 @@ merge с `--allow-unrelated-histories`, cherry-pick, новая ветка от 
 4. **`supabase/schema.sql`** — устаревшая схема (6 таблиц) рядом с миграциями (13); README
    запрещает её применять.
 5. **`main` без боевой подсистемы** и без общей истории — см. §2.
-6. **Статус PR:** GitHub — `MERGED`, открытых нет; платформа — `pr_open`.
+6. **Статус PR:** PR #1 — `MERGED`; PR #2 — `OPEN` (head `docs/sync-project-status-2026-12-21`
+   `2a53923` → base `arena/de68c4ef-chelenpipensk` `3e67126`), не слит; платформа сообщает
+   `pr_open`, что соответствует открытому PR #2.
 7. **Прототипный код рядом с боевым:** `lib/collection.ts`, `lib/packs.ts`,
    `lib/rewards.ts`, `lib/characters.backup.ts` — страницами не используются, но
    компилируются; на них завязан `tests/rewards.test.ts`.
@@ -187,9 +194,9 @@ merge с `--allow-unrelated-histories`, cherry-pick, новая ветка от 
 ## 7. Результаты последних проверок
 
 Прогон выполнен 2026-12-21 в чистом клоне `/tmp/chelenpipensk-clean` на состоянии
-`3e67126` (то же содержимое, что в `origin` и на ПК). Сейчас клон стоит на `380a8b8`,
-но этот коммит добавляет только три `.md`-файла, поэтому результаты прогона к нему
-относятся так же.
+`3e67126` (то же содержимое, что в `origin` и на ПК). Сейчас клон стоит на `2a53923`,
+но коммиты `380a8b8` и `2a53923` добавляют и правят только `.md`-файлы, поэтому
+результаты прогона относятся и к ним.
 
 | Проверка | Команда | Результат |
 |---|---|---|
@@ -212,9 +219,10 @@ merge с `--allow-unrelated-histories`, cherry-pick, новая ветка от 
 1. Подтвердить XP (30/25/20 против 30/15/10) и дневной потолок.
 2. Реализовать утверждённую тактическую систему: выбор бойца, действия «защита» и
    «поддержка», 60 с на ход, уклонение 2 %/ед. скорости (макс. 20 %), 30 раундов.
-3. Безопасно свести разошедшиеся линии истории: локальный документационный коммит
-   (`bbfd13f`, в чистой копии — `380a8b8`) и удалённые `086d777` + `3e67126` от общей
-   базы `2b7da85`; подготовительная копия для этого уже готова (`/tmp/chelenpipensk-clean`).
+3. Свести линии истории по **PR #2** (`docs/sync-project-status-2026-12-21` → `arena/de68c4ef-chelenpipensk`):
+   два документационных коммита `380a8b8` + `2a53923` поверх `3e67126`, CI зелёный.
+   Merge не выполнялся — решение за владельцем; старая Arena-копия (`bbfd13f`) и
+   `docs/ci.md` с цифрой 570 к этому PR отношения не имеют.
 4. Определить судьбу `main`: нет боевой подсистемы и общей истории.
 5. Реализовать крафт по утверждённому правилу; решить судьбу раздела «Друзья».
 6. Добавить лимиты частоты на `/api/battle/*` и заголовки безопасности.
