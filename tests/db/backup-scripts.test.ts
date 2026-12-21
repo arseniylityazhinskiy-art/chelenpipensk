@@ -12,7 +12,32 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  * заглушками из временного каталога, поэтому тесты не требуют сервера и не
  * могут подключиться ни к какой реальной базе: настоящему `psql`, `pg_dump`
  * и `pg_restore` в PATH просто нет места.
+ *
+ * Набор проверяет Unix-скрипты и опирается на POSIX-права файлов и GNU
+ * coreutils (см. `POSIX_ONLY` ниже): на Windows он пропускается целиком
+ * с явным предупреждением, в Linux CI выполняется полностью.
  */
+
+/**
+ * Почему набор не выполняется на Windows:
+ *  - `fs.stat().mode` на NTFS не содержит POSIX-битов (всегда 0666/0444),
+ *    поэтому проверка прав 0600/0700 не выполнима без подмены смысла;
+ *  - скрипты требуют GNU coreutils (`sha256sum`, `find -maxdepth`, `mapfile`),
+ *    а заглушки утилит — shebang `#!/usr/bin/env bash`;
+ *  - окружение запуска ниже задаёт Unix-PATH, которого у Git Bash нет.
+ *
+ * Пропуск объявлен только для win32: на Linux файл запускается всегда и любое
+ * падение означает реальную ошибку. Пропуск виден в сводке vitest
+ * (`skipped`) и в предупреждении, поэтому не маскирует отсутствие проверок.
+ */
+const POSIX_ONLY = process.platform === "win32";
+if (POSIX_ONLY) {
+  console.warn(
+    "[tests/db/backup-scripts] набор пропущен на Windows: проверяются POSIX-права файлов " +
+      "и GNU coreutils. Запускайте `npm test` в Linux CI или в WSL.",
+  );
+}
+const describePosix = POSIX_ONLY ? describe.skip : describe;
 
 const repositoryRoot = resolve(__dirname, "../..");
 const backupScript = join(repositoryRoot, "scripts/db/backup.sh");
@@ -171,6 +196,16 @@ function runScript(script: string, args: string[], env: Record<string, string | 
       ...env,
     } as unknown as NodeJS.ProcessEnv,
   });
+  // `spawnSync` не бросает исключение: сбой запуска (bash не найден, нет прав
+  // на исполнение, процесс убит сигналом) приходит в `result.error`/`result.signal`,
+  // а `result.status` при этом null. Без явной проверки такой сбой превратился бы
+  // в обычный код возврата -1 и выглядел как ошибка самого скрипта.
+  if (result.error) {
+    throw new Error(`не удалось запустить bash для ${script}: ${result.error.message}`);
+  }
+  if (result.signal) {
+    throw new Error(`bash завершился сигналом ${result.signal} при запуске ${script}`);
+  }
   const stdout = result.stdout ?? "";
   const stderr = result.stderr ?? "";
   return { status: result.status ?? -1, stdout, stderr, output: `${stdout}${stderr}` };
@@ -204,7 +239,7 @@ afterEach(() => {
   rmSync(sandbox.root, { recursive: true, force: true });
 });
 
-describe("scripts/db/backup.sh", () => {
+describePosix("scripts/db/backup.sh", () => {
   it("создаёт копию с правами 600 и именем с UTC-временем", () => {
     const result = runScript(backupScript, ["--dir", sandbox.backupDir], postgresEnv());
     expect(result.status, result.output).toBe(0);
@@ -376,7 +411,7 @@ describe("scripts/db/backup.sh", () => {
   });
 });
 
-describe("scripts/db/restore.sh", () => {
+describePosix("scripts/db/restore.sh", () => {
   it("восстанавливает копию в безопасную базу без --clean и --create", () => {
     const dump = makeDump();
     const result = runScript(
@@ -392,6 +427,20 @@ describe("scripts/db/restore.sh", () => {
     expect(argv).not.toContain("--create");
     expect(argv).not.toContain(PASSWORD);
     expect(result.output).not.toContain(PASSWORD);
+  });
+
+  it("пропускает ACL из дампа: pg_restore вызывается с --no-acl", () => {
+    // Управляемый PostgreSQL (Neon) не даёт роли применять ACL-команды из дампа,
+    // поэтому без --no-acl восстановление падало. Права выдаёт scripts/db/grants.sql.
+    const dump = makeDump();
+    const result = runScript(
+      restoreScript,
+      ["--file", dump, "--database", "chelenpipensk_restore"],
+      postgresEnv({ FAKE_PREEXISTING: "chelenpipensk_restore", FAKE_APP_TABLES: "0" }),
+    );
+    expect(result.status, result.output).toBe(0);
+
+    expect(readLog(sandbox.argvLog)).toContain("pg_restore --exit-on-error --no-owner --no-acl");
   });
 
   it("передаёт пароль только через PGPASSWORD", () => {
@@ -499,7 +548,7 @@ describe("scripts/db/restore.sh", () => {
   });
 });
 
-describe("scripts/db/verify-backup.sh", () => {
+describePosix("scripts/db/verify-backup.sh", () => {
   it("восстанавливает копию в собственную временную базу и проверяет каталог", () => {
     const dump = makeDump();
     const result = runScript(verifyScript, ["--file", dump], postgresEnv());
