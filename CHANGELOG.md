@@ -11,11 +11,12 @@
 
 | Ссылка | Коммит | Содержимое |
 |---|---|---|
-| `arena/de68c4ef-chelenpipensk` (GitHub, ПК пользователя) | `3e67126` | 35 коммитов: весь проект + боевая подсистема + коммиты `086d777` и `3e67126`; документационного коммита здесь нет |
+| `arena/de68c4ef-chelenpipensk` (GitHub) | `d90fec0` | 39 коммитов: весь проект + боевая подсистема + `086d777`, `3e67126` + merge-коммит PR #2 `d90fec0`, которым влиты три документа (`380a8b8`, `2a53923`, `59a4266`) |
+| ПК пользователя (`C:\Projects\NashiLudi\chelenpipensk`) | **не проверено в этой сессии** | последнее подтверждённое значение — `3e67126` (34→35 коммитов того времени), один untracked-файл `p1-p2-p4-windows.patch`; от GitHub (`d90fec0`) отстаёт |
 | `arena/de68c4ef-chelenpipensk` (старая копия Arena, `/home/user/chelenpipensk`) | `bbfd13f` | 34 коммита: `2b7da85` + локальный `docs`-коммит; содержимое `086d777`/`3e67126` лежит не коммитами, а правками — staged `start-windows.bat`, unstaged 6 файлов + ` A .gitattributes` (intent-to-add), untracked — аудит и два патча |
-| `arena/de68c4ef-chelenpipensk` (чистая копия синхронизации, `/tmp/chelenpipensk-clean`) | `2a53923` | 37 коммитов: база `3e67126` + два документационных коммита `380a8b8` (cherry-pick `bbfd13f`) и `2a53923`; рабочее дерево и индекс чистые; локальная ветка отслеживает `origin/docs/sync-project-status-2026-12-21`; на `3e67126` в ней выполнялся прогон пяти проверок |
-| `docs/sync-project-status-2026-12-21` (GitHub, PR #2) | `2a53923` | 37 коммитов: `3e67126` + `380a8b8` (три `.md`, +753) + `2a53923` (+48/−16); PR #2 открыт, не слит |
-| `main` (GitHub) | `da21db8` | один squashed-коммит «Fix Neon backup restore by skipping ACL» (2026-12-20), 130 файлов, **без** `lib/battle`, без боевых миграций и документации; общей истории с веткой нет |
+| `arena/de68c4ef-chelenpipensk` (чистая копия синхронизации, `/tmp/chelenpipensk-clean`) | `d90fec0` | 39 коммитов: синхронизирована с GitHub `git merge --ff-only origin/arena/de68c4ef-chelenpipensk`; рабочее дерево и индекс чистые; локальная ветка по-прежнему отслеживает `origin/docs/sync-project-status-2026-12-21`; прогон пяти проверок выполнялся на `3e67126` |
+| `docs/sync-project-status-2026-12-21` (GitHub, PR #2) | `59a4266` | 38 коммитов: `3e67126` + `380a8b8` (три `.md`, +753) + `2a53923` (+48/−16) + `59a4266` (публикация и PR #2); **PR #2 `MERGED`** merge-коммитом `d90fec0`, сама ветка не удалена |
+| `main` (GitHub) | `da21db8` | 26 коммитов; общий предок с веткой — `a349e4c`; верхний коммит «Fix Neon backup restore by skipping ACL» (2026-12-20) меняет один файл — `scripts/db/restore.sh` (флаг `--no-acl`, уже есть в ветке в `086d777`); 130 — размер дерева после merge PR #1 `b3e7ba3`, **без** `lib/battle`, без боевых миграций и документации |
 | `integration/safe-sync-2026-12-21` | `2b7da85` | точка, от которой собран технический патч |
 
 ---
@@ -51,7 +52,7 @@
 
 | Шаг | Что выполнено |
 |---|---|
-| Подготовка | `/tmp/chelenpipensk-clean`: ветка `arena/de68c4ef-chelenpipensk`, HEAD `3e67126`, дерево и индекс чистые |
+| Подготовка | `/tmp/chelenpipensk-clean`: ветка `arena/de68c4ef-chelenpipensk`, HEAD `3e67126` (на момент переноса), дерево и индекс чистые |
 | Источник | `git fetch /home/user/chelenpipensk bbfd13f…` — переносится только коммит документов, без рабочего дерева, патчей и прочих правок |
 | Перенос | `cherry-pick bbfd13f` → новый коммит **`380a8b8`** «docs: add project status and decision records» (автор и дата автора сохранены) |
 | Результат | 3 файла, +753: `CHANGELOG.md`, `DECISIONS.md`, `PROJECT_STATUS.md`; конфликтов не было |
@@ -71,18 +72,35 @@
 | Параметр | Значение |
 |---|---|
 | Новая ветка | `docs/sync-project-status-2026-12-21` |
-| Head-коммит | `2a5392355c810053b8c27c8961629ef6c7448d9d` («docs: update repository sync status») |
+| Head-коммит на момент публикации | `2a5392355c810053b8c27c8961629ef6c7448d9d` («docs: update repository sync status»); позже — `59a4266`, см. часть 1c |
 | Предыдущий коммит | `380a8b837f26da402ce0c1071e49457f3717a64f` («docs: add project status and decision records», cherry-pick `bbfd13f`) |
 | База ветки | `3e67126a9e65b0e02ef67b66daa4fec0cfbef30a` (`arena/de68c4ef-chelenpipensk` на GitHub) |
 | Пуш | `git push -u origin HEAD:refs/heads/docs/sync-project-status-2026-12-21` — `[new branch]`, без force |
-| Pull Request | **#2 «docs: synchronize project status and decisions»**, `OPEN`, не слит, `MERGEABLE` |
+| Pull Request | **#2 «docs: synchronize project status and decisions»** — на момент публикации `OPEN`, `MERGEABLE`; позже слит (см. часть 1c) |
 | Head → base PR | `docs/sync-project-status-2026-12-21` → `arena/de68c4ef-chelenpipensk` |
 | CI по PR #2 | ✅ «Lint, types, unit tests, build», ✅ «Integration tests (PostgreSQL 16)», ✅ «CI guard», ✅ Vercel Preview |
 
 Состав изменений относительно базы: только `CHANGELOG.md` (+195), `DECISIONS.md` (+343),
 `PROJECT_STATUS.md` (+247) — код, тесты, миграции и `docs/ci.md` не затронуты.
-Ветки `arena/de68c4ef-chelenpipensk` (осталась на `3e67126`) и `main` (`da21db8`)
-при публикации не менялись; merge, rebase и force push не выполнялись.
+На момент публикации ветки `arena/de68c4ef-chelenpipensk` (тогда `3e67126`) и `main`
+(`da21db8`) не менялись; merge, rebase и force push не выполнялись.
+
+---
+
+## Часть 1c. Слияние PR #2 (2026-12-21)
+
+Документационная ветка влита в рабочую ветку обычным merge, без rebase и без force push:
+
+| Параметр | Значение |
+|---|---|
+| Merge-коммит | **`d90fec0d3e5b14efbb119623ca68267844221a8a`** («Merge pull request #2 from arseniylityazhinskiy-art/docs/sync-project-status-2026-12-21») |
+| Родители | `3e67126` (база, `arena/de68c4ef-chelenpipensk`) + `59a4266` (head документационной ветки) |
+| Дата слияния | 2026-12-21 17:47 UTC |
+| Состояние PR #2 | `MERGED`, `mergedAt` = 2026-12-21T17:47:04Z |
+| Состав слияния | 3 файла, +819/−0: `CHANGELOG.md`, `DECISIONS.md`, `PROJECT_STATUS.md` |
+| Итог ветки | 39 коммитов в `arena/de68c4ef-chelenpipensk`; ветка `docs/sync-project-status-2026-12-21` (`59a4266`) остаётся на GitHub, не удалена |
+| `main` | не менялся, остался `da21db8` (26 коммитов) |
+| Чистая копия | `/tmp/chelenpipensk-clean` синхронизирована: `git merge --ff-only origin/arena/de68c4ef-chelenpipensk` → `d90fec0` |
 
 ---
 
@@ -195,9 +213,9 @@
 
 1. **P1:** подтвердить XP и дневной потолок; реализовать тактическую систему
    (выбор бойца, «защита», «поддержка», 60 с на ход, уклонение, 30 раундов);
-   **решить судьбу PR #2** — два документационных коммита `380a8b8` + `2a53923`
-   из `docs/sync-project-status-2026-12-21` в `arena/de68c4ef-chelenpipensk`
-   (CI зелёный, merge не выполнялся); определить судьбу `main`; реализовать крафт;
+   ~~решить судьбу PR #2~~ — **сделано:** PR #2 слит merge-коммитом `d90fec0`,
+   три документа в рабочей ветке; остаётся подтянуть ПК-копию и определиться
+   со старой Arena-копией (`bbfd13f`); определить судьбу `main`; реализовать крафт;
    добавить лимиты `/api/battle/*` и заголовки безопасности.
 2. **P2:** реализовать утверждённую прогрессию — 10 уровней с порогами
    0/100/250/450/700/1000/1350/1750/2200/2700 XP и достижения пяти категорий
@@ -209,11 +227,14 @@
 
 ## Примечания к истории
 
-- **`main` переписан:** один коммит-снимок от 2026-12-20 18:48 +0300 на 130 файлов; боевой
-  подсистемы в нём нет, общей истории с веткой нет. PR #1 (2026-12-19) помечен `MERGED`;
-  PR #2 (`docs/sync-project-status-2026-12-21` → `arena/de68c4ef-chelenpipensk`) открыт
-  и не слит; платформа сообщает статус ветки `pr_open`, что соответствует PR #2.
-  Как сводить ветку с `main` — открытый вопрос.
+- **`main`:** 26 коммитов, история общая с веткой (общий предок `a349e4c`), боевой
+  подсистемы в нём нет. Верхний коммит `da21db8` (2026-12-20 18:48 +0300) меняет один
+  файл; 130 файлов — размер дерева после merge PR #1 `b3e7ba3`, а не отдельный
+  squashed-снимок. PR #1 (2026-12-19) помечен `MERGED`;
+  PR #2 (`docs/sync-project-status-2026-12-21` → `arena/de68c4ef-chelenpipensk`) слит
+  merge-коммитом `d90fec0`, открытых PR в репозитории нет; платформа при этом сообщает
+  статус ветки `pr_open` — расхождение внешнего статуса. Как сводить ветку с `main` —
+  открытый вопрос.
 - **Число тестов** в `docs/ci.md` рабочей копии Arena — 570; фактически 571 unit +
   108 integration; исправлено в `086d777`.
 - **Даты коммитов** `086d777` и `3e67126` — 2026-12-21 по часам среды, в которой они созданы.
