@@ -63,7 +63,7 @@ app/components/battle/     представление
    очерёдности ходит ИИ, сервер уже доиграл его ходы.
 3. Ход — `POST /api/battle/{id}/move {turn, action, target?, requestId}`; ответ
    содержит новое состояние, включая ответ ИИ и журнал.
-4. Итог: `status:"finished"`, `outcome`, `summary`, `reward`; опыт 30/15/10 с
+4. Итог: `status:"finished"`, `outcome`, `summary`, `reward`; опыт 30/25/20 с
    дневным потолком 300 XP (UTC).
 
 Поллинга в PvE нет вообще.

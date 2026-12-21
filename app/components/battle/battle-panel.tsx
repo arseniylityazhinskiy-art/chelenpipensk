@@ -318,7 +318,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           <div className="bt-kicker">Как это работает</div>
           <ul className="bt-muted" style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 12, lineHeight: 1.7 }}>
             <li>Считает только сервер: урон, эффекты, очерёдность и награды.</li>
-            <li>Опыт за бой: победа 30, ничья 15, поражение 10, дневной потолок 300 XP (UTC).</li>
+            <li>Опыт за бой: победа 30, ничья 25, поражение 20, дневной потолок 300 XP (UTC).</li>
             <li>Ожидание соперника PvP — 10 минут, затем вызов истекает без награды.</li>
             <li>Наборы, коллекция и крафт боем не затрагиваются.</li>
           </ul>

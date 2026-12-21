@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { Pool } from "pg";
 import { getPool } from "@/lib/db";
 import type { CurrentPlayer } from "@/lib/auth/session";
 import { addCardToDeck } from "@/lib/game/decks";
@@ -108,6 +109,25 @@ function basicMove(payload: BattlePayload) {
     target: turn.targets[0],
     requestId: randomUUID(),
   };
+}
+
+/**
+ * Отдельный пул, у соединений которого своя `TimeZone` сессии.
+ *
+ * Настройка передаётся параметром соединения (`options: -c timezone=…`), поэтому
+ * живёт только в этих соединениях: общий пул и настройка базы остаются в UTC,
+ * соседние тесты ничего не замечают, а после `pool.end()` следов не остаётся.
+ */
+function poolWithTimeZone(timeZone: string): Pool {
+  return new Pool({
+    host: process.env.PGHOST ?? "",
+    port: Number(process.env.PGPORT ?? ""),
+    database: process.env.PGDATABASE ?? "",
+    user: process.env.PGUSER ?? "",
+    password: process.env.PGPASSWORD ?? "",
+    options: `-c timezone=${timeZone}`,
+    max: 1,
+  });
 }
 
 async function playToEnd(player: CurrentPlayer, sessionId: string, limit = 200): Promise<BattlePayload> {
@@ -684,11 +704,102 @@ describe("дневной потолок опыта и накрутка", () => {
     expect(restored.battle.reward).toBeNull();
   });
 
+  it("остаток 1 XP режется до 1 и закрывает сутки ровно по потолку", async () => {
+    const player = await playerWithDeck();
+    await seedBattleXp(player.id, BATTLE_XP.dailyCap - 1);
+
+    const created = await createBattle(player, { mode: "pve", cards: PLAYER_TEAM });
+    const finished = await playToEnd(player, created.battle.id);
+
+    const rewards = await rewardsOf(created.battle.id);
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]?.amount).toBe(1);
+    expect(finished.battle.reward).toEqual({ kind: "xp", amount: 1, xp: 1 });
+
+    const stats = await battleStats(player.id);
+    expect(stats.xpToday).toBe(BATTLE_XP.dailyCap);
+  });
+
+  it("если дневной опыт уже выше потолка, награда не начисляется и бой не ломается", async () => {
+    const player = await playerWithDeck();
+    // Такой запас может остаться, если потолок когда-нибудь снизят: отрицательный
+    // остаток не должен превращаться в отрицательную награду или в ошибку.
+    await seedBattleXp(player.id, BATTLE_XP.dailyCap + 50);
+
+    const created = await createBattle(player, { mode: "pve", cards: PLAYER_TEAM });
+    const finished = await playToEnd(player, created.battle.id);
+
+    expect(finished.battle.status).toBe("finished");
+    expect(finished.battle.reward).toBeNull();
+    expect(await rewardsOf(created.battle.id)).toHaveLength(0);
+    expect(await xpOf(player.id)).toBe(0);
+  });
+
+  it("опыт прошлых суток UTC не уменьшает сегодняшний потолок", async () => {
+    const player = await playerWithDeck();
+    await seedBattleXp(player.id, BATTLE_XP.dailyCap);
+    await getPool().query(
+      `UPDATE public.battle_rewards SET created_at = created_at - interval '1 day' WHERE player_id = $1`,
+      [player.id],
+    );
+
+    const created = await createBattle(player, { mode: "pve", cards: PLAYER_TEAM });
+    const finished = await playToEnd(player, created.battle.id);
+
+    const amount = finished.battle.reward?.amount ?? 0;
+    expect([BATTLE_XP.win, BATTLE_XP.loss]).toContain(amount);
+    expect(await xpOf(player.id)).toBe(amount);
+
+    const stats = await battleStats(player.id);
+    expect(stats.xpToday).toBe(amount);
+  });
+
+  it("границу суток считает по UTC, а не по timezone сессии", async () => {
+    const player = await playerWithDeck();
+    await seedBattleXp(player.id, BATTLE_XP.dailyCap);
+    // Награда «сегодняшняя по UTC» — 01:00 текущих суток UTC. При UTC+14
+    // локальные сутки начинаются позже (10:00 UTC), поэтому расчёт по timezone
+    // сессии счёл бы эту награду вчерашней и показал бы полный запас.
+    await getPool().query(
+      `UPDATE public.battle_rewards
+          SET created_at = date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' + interval '1 hour'
+        WHERE player_id = $1`,
+      [player.id],
+    );
+
+    expect((await battleStats(player.id)).xpToday).toBe(BATTLE_XP.dailyCap);
+
+    const pool = poolWithTimeZone("Pacific/Kiritimati");
+    try {
+      const zone = await pool.query<{ TimeZone: string }>("SHOW TimeZone");
+      expect(zone.rows[0]?.TimeZone).toBe("Pacific/Kiritimati");
+
+      // Тот же расчёт на соединении с UTC+14 обязан дать тот же ответ:
+      // граница суток берётся из UTC-времени, а не из TimeZone сессии.
+      const shifted = await battleStats(player.id, pool);
+      expect(shifted.xpToday).toBe(BATTLE_XP.dailyCap);
+      expect(shifted.dailyCap).toBe(BATTLE_XP.dailyCap);
+
+      // Контроль самой ловушки: при UTC+14 наивная граница суток уезжает вперёд,
+      // поэтому date_trunc('day', now()) отрезал бы награду и тест бы упал.
+      const naive = await pool.query<{ naive: Date; utc: Date }>(
+        `SELECT date_trunc('day', now()) AS naive,
+                date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS utc`,
+      );
+      expect(naive.rows[0]!.naive.getTime()).toBeGreaterThan(naive.rows[0]!.utc.getTime());
+    } finally {
+      await pool.end();
+    }
+  });
+
   it("договорные PvP-бои упираются в общий дневной потолок", async () => {
     const first = await playerWithDeck();
     const second = await playerWithDeck(OPPONENT_TEAM);
-    await seedBattleXp(first.id, BATTLE_XP.dailyCap - 20);
-    await seedBattleXp(second.id, BATTLE_XP.dailyCap - 20);
+    // Обоим аккаунтам оставлен один и тот же запас опыта: и победа, и поражение
+    // дороже него, поэтому награда в любом исходе урезается до остатка.
+    const remaining = 20;
+    await seedBattleXp(first.id, BATTLE_XP.dailyCap - remaining);
+    await seedBattleXp(second.id, BATTLE_XP.dailyCap - remaining);
 
     const created = await createBattle(first, { mode: "pvp", cards: PLAYER_TEAM });
     await joinBattle(second, { cards: OPPONENT_TEAM, sessionId: created.battle.id });
@@ -704,8 +815,8 @@ describe("дневной потолок опыта и накрутка", () => {
 
     const rewards = await rewardsOf(created.battle.id);
     expect(rewards).toHaveLength(2);
-    for (const reward of rewards) expect(reward.amount).toBeLessThanOrEqual(20);
-    expect(rewards.reduce((sum, reward) => sum + reward.amount, 0)).toBeLessThanOrEqual(40);
+    for (const reward of rewards) expect(reward.amount).toBe(remaining);
+    expect(rewards.reduce((sum, reward) => sum + reward.amount, 0)).toBe(remaining * 2);
   });
 });
 
