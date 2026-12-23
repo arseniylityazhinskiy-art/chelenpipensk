@@ -106,7 +106,7 @@ describe("роль приложения chelenpipensk_app", () => {
 
     const health = await appPool.query<{ found: boolean }>(
       `SELECT EXISTS (SELECT 1 FROM public.catalog_releases WHERE version = $1) AS found`,
-      ["1.5"],
+      ["1.6"],
     );
     expect(health.rows[0]?.found).toBe(true);
   });
