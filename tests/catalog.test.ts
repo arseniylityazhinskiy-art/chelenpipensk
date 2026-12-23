@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 import catalog from "../lib/catalog.json";
 
 const approvedCatalogSha256 =
-  "2f527f452061c19f603810bb43bece087780c1c4028237a20fcbec9be41c12d7";
+  "27b5d3e396d08d6767be7f58901d608fc9db8ff33b217930014c9d33148ed8c7";
 
 describe("approved card catalog", () => {
   it("has the approved version and exactly 80 cards", () => {
-    expect(catalog.version).toBe("1.5");
+    expect(catalog.version).toBe("1.6");
     expect(catalog.cards).toHaveLength(80);
   });
 
