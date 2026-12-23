@@ -267,7 +267,13 @@ describe("боевая служба v1.1", () => {
       pool,
     );
     expect(moved.battle.turnNo).toBeGreaterThanOrEqual(hostView.battle.turnNo);
-    expect(moved.battle.status === "active" ? moved.battle.turn?.side : null).not.toBe(turn.side);
+    // Ход не обязан переходить сопернику: в v1.1 у бойца два ОД, поэтому после
+    // первого действия тот же актор может ходить снова. Меняется либо актор,
+    // либо сторона, либо остаток ОД.
+    if (moved.battle.status === "active" && moved.battle.turn) {
+      const after = moved.battle.turn;
+      expect(after.actorUid !== turn.actorUid || after.side !== turn.side || after.od < turn.od).toBe(true);
+    }
   });
 
   it("PvP требует колоду минимум из шести карт", async () => {
