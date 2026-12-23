@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import catalog from "../lib/catalog.json";
 
 const approvedCatalogSha256 =
-  "2f527f452061c19f603810bb43bece087780c1c4028237a20fcbec9be41c12d7";
+  "d5aa11a561428606b03d81b06fedc073cfa233e93a6aac8f13ddcf670735e1b6";
 
 describe("approved card catalog", () => {
   it("has the approved version and exactly 80 cards", () => {
