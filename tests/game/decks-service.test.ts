@@ -11,7 +11,7 @@ function makeClient(ownedQuantity: number, deckCardIds: string[] = []) {
     query: vi.fn(async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
       if (sql.includes("INSERT INTO public.player_decks")) return { rows: [] };
-      if (sql.includes("SELECT id::text AS id") && sql.includes("WHERE player_id = $1")) return { rows: [{ id: "deck-1", catalogVersion: "1.5" }] };
+      if (sql.includes("SELECT id::text AS id") && sql.includes("WHERE player_id = $1")) return { rows: [{ id: "deck-1", catalogVersion: "1.6" }] };
       if (sql.includes("FROM public.player_collection")) return { rows: ownedQuantity > 0 ? [{ cardId: catalog.cards[0].id, quantity: ownedQuantity }] : [] };
       if (sql.includes("SELECT card_id AS \"cardId\" FROM public.player_deck_cards")) return { rows: deckCardIds.map((cardId) => ({ cardId })) };
       if (sql.includes("MAX(position)")) return { rows: [{ position: deckCardIds.length + 1 }] };
@@ -29,7 +29,7 @@ describe("deck database operations", () => {
     const storedCards = catalog.cards.slice(0, 6);
     const query = vi.fn(async (sql: string) => {
       if (sql.includes("INSERT INTO public.player_decks")) return { rows: [] };
-      if (sql.includes("SELECT id::text AS id")) return { rows: [{ id: "deck-1", catalogVersion: "1.5" }] };
+      if (sql.includes("SELECT id::text AS id")) return { rows: [{ id: "deck-1", catalogVersion: "1.6" }] };
       if (sql.includes("FROM public.player_deck_cards AS dc")) return { rows: storedCards.map((card, index) => ({ cardId: card.id, position: index + 1, quantity: 1 })) };
       return { rows: storedCards.map((card) => ({ cardId: card.id, quantity: 2 })) };
     });
@@ -47,7 +47,7 @@ describe("deck database operations", () => {
     const collectionLock = calls.find(({ sql }) => sql.includes("FROM public.player_collection") && sql.includes("FOR UPDATE"));
     const insertion = calls.find(({ sql }) => sql.includes("INSERT INTO public.player_deck_cards"));
     expect(deckLock?.values).toEqual(["session-player"]);
-    expect(collectionLock?.values).toEqual(["session-player", "1.5", catalog.cards[0].id]);
+    expect(collectionLock?.values).toEqual(["session-player", "1.6", catalog.cards[0].id]);
     expect(insertion?.values).toEqual(["deck-1", catalog.cards[0].id, 1]);
     expect(calls.at(-1)?.sql).toBe("COMMIT");
     expect(client.release).toHaveBeenCalledOnce();
@@ -79,8 +79,8 @@ describe("deck database operations", () => {
             }
             if (sql === "COMMIT" || sql === "ROLLBACK") { releaseTransaction(); return { rows: [] }; }
             if (sql.includes("INSERT INTO public.player_decks")) return { rows: [] };
-            if (sql.includes("FROM public.player_decks WHERE player_id = $1 FOR UPDATE")) { lockQueryCount += 1; return { rows: [{ id: "deck-1", catalogVersion: "1.5" }] }; }
-            if (sql.includes("FROM public.player_decks WHERE player_id = $1")) return { rows: [{ id: "deck-1", catalogVersion: "1.5" }] };
+            if (sql.includes("FROM public.player_decks WHERE player_id = $1 FOR UPDATE")) { lockQueryCount += 1; return { rows: [{ id: "deck-1", catalogVersion: "1.6" }] }; }
+            if (sql.includes("FROM public.player_decks WHERE player_id = $1")) return { rows: [{ id: "deck-1", catalogVersion: "1.6" }] };
             if (sql.includes("FROM public.player_collection")) return { rows: [{ cardId: catalog.cards[0].id, quantity: 3 }] };
             if (sql.includes("SELECT card_id AS \"cardId\" FROM public.player_deck_cards")) return { rows: [...stored].map((cardId) => ({ cardId })) };
             if (sql.includes("MAX(position)")) return { rows: [{ position: stored.size + 1 }] };
@@ -119,8 +119,8 @@ describe("deck database operations", () => {
             }
             if (sql === "COMMIT" || sql === "ROLLBACK") { releaseTransaction(); return { rows: [] }; }
             if (sql.includes("INSERT INTO public.player_decks")) return { rows: [] };
-            if (sql.includes("FROM public.player_decks WHERE player_id = $1 FOR UPDATE")) { lockQueryCount += 1; return { rows: [{ id: "deck-1", catalogVersion: "1.5" }] }; }
-            if (sql.includes("FROM public.player_decks WHERE player_id = $1")) return { rows: [{ id: "deck-1", catalogVersion: "1.5" }] };
+            if (sql.includes("FROM public.player_decks WHERE player_id = $1 FOR UPDATE")) { lockQueryCount += 1; return { rows: [{ id: "deck-1", catalogVersion: "1.6" }] }; }
+            if (sql.includes("FROM public.player_decks WHERE player_id = $1")) return { rows: [{ id: "deck-1", catalogVersion: "1.6" }] };
             if (sql.includes("FROM public.player_collection")) return { rows: [{ cardId: catalog.cards[0].id, quantity: 3 }] };
             if (sql.includes("SELECT card_id AS \"cardId\" FROM public.player_deck_cards")) return { rows: [...stored].map((cardId) => ({ cardId })) };
             if (sql.includes("MAX(position)")) return { rows: [{ position: stored.size + 1 }] };
