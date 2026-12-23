@@ -112,7 +112,7 @@
       "id": "C001",
       "characterId": "sergey_feoktistov",
       "characterName": "Сергей Феоктистов",
-      "name": "А я тебе говорю!",
+      "name": "Правобережное возражение",
       "rarity": "common",
       "rarityName": "Обычная",
       "stats": {
@@ -134,7 +134,7 @@
       "id": "C002",
       "characterId": "sergey_feoktistov",
       "characterName": "Сергей Феоктистов",
-      "name": "Мем вне контекста",
+      "name": "А я сейчас докажу",
       "rarity": "uncommon",
       "rarityName": "Необычная",
       "stats": {
@@ -156,7 +156,7 @@
       "id": "C003",
       "characterId": "sergey_feoktistov",
       "characterName": "Сергей Феоктистов",
-      "name": "Нейросеть, сделай красиво",
+      "name": "Спор ради спора",
       "rarity": "rare",
       "rarityName": "Редкая",
       "stats": {
@@ -178,7 +178,7 @@
       "id": "C004",
       "characterId": "sergey_feoktistov",
       "characterName": "Сергей Феоктистов",
-      "name": "Я это уже видел",
+      "name": "Последнее слово за мной",
       "rarity": "epic",
       "rarityName": "Эпическая",
       "stats": {
@@ -200,7 +200,7 @@
       "id": "C005",
       "characterId": "sergey_feoktistov",
       "characterName": "Сергей Феоктистов",
-      "name": "Работа на два фронта",
+      "name": "Я это уже видел",
       "rarity": "legendary",
       "rarityName": "Легендарная",
       "stats": {
@@ -288,7 +288,7 @@
       "id": "C009",
       "characterId": "nikita_yudaev",
       "characterName": "Никита Юдаев",
-      "name": "Пыльца",
+      "name": "Пыльца пошла",
       "rarity": "epic",
       "rarityName": "Эпическая",
       "stats": {
@@ -398,7 +398,7 @@
       "id": "C014",
       "characterId": "gleb_kozlenko",
       "characterName": "Глеб Козленко",
-      "name": "Арбитраж",
+      "name": "Сделка на массу",
       "rarity": "epic",
       "rarityName": "Эпическая",
       "stats": {
@@ -420,7 +420,7 @@
       "id": "C015",
       "characterId": "gleb_kozlenko",
       "characterName": "Глеб Козленко",
-      "name": "Сделка века",
+      "name": "Сделка, от которой не отказаться",
       "rarity": "legendary",
       "rarityName": "Легендарная",
       "stats": {
@@ -442,7 +442,7 @@
       "id": "C016",
       "characterId": "danila_polushin",
       "characterName": "Данила Полушин",
-      "name": "Крепкий орешек",
+      "name": "Добрый гигант",
       "rarity": "common",
       "rarityName": "Обычная",
       "stats": {
@@ -530,7 +530,7 @@
       "id": "C020",
       "characterId": "danila_polushin",
       "characterName": "Данила Полушин",
-      "name": "Добрый гигант",
+      "name": "Последний аргумент Полушина",
       "rarity": "legendary",
       "rarityName": "Легендарная",
       "stats": {
@@ -838,7 +838,7 @@
       "id": "C034",
       "characterId": "anton_mosalev",
       "characterName": "Антон Мосалев",
-      "name": "Четвероногий менеджер",
+      "name": "Кусачий аргумент",
       "rarity": "epic",
       "rarityName": "Эпическая",
       "stats": {
@@ -992,7 +992,7 @@
       "id": "C041",
       "characterId": "nikita_bogadov",
       "characterName": "Никита Богадов (Бага)",
-      "name": "Повторить заказ",
+      "name": "Грязнульки на районе",
       "rarity": "common",
       "rarityName": "Обычная",
       "stats": {
@@ -1014,7 +1014,7 @@
       "id": "C042",
       "characterId": "nikita_bogadov",
       "characterName": "Никита Богадов (Бага)",
-      "name": "Бармен на смене",
+      "name": "Барная дипломатия",
       "rarity": "uncommon",
       "rarityName": "Необычная",
       "stats": {
@@ -1080,7 +1080,7 @@
       "id": "C045",
       "characterId": "nikita_bogadov",
       "characterName": "Никита Богадов (Бага)",
-      "name": "Последний раунд в баре",
+      "name": "Эко-раунд",
       "rarity": "legendary",
       "rarityName": "Легендарная",
       "stats": {
@@ -1212,7 +1212,7 @@
       "id": "C051",
       "characterId": "anatoly_bragin",
       "characterName": "Анатолий Брагин",
-      "name": "Ну что, по одной?",
+      "name": "Ну что, кто тут смешной?",
       "rarity": "common",
       "rarityName": "Обычная",
       "stats": {
@@ -1234,7 +1234,7 @@
       "id": "C052",
       "characterId": "anatoly_bragin",
       "characterName": "Анатолий Брагин",
-      "name": "Душа компании",
+      "name": "Перешутил за минуту",
       "rarity": "uncommon",
       "rarityName": "Необычная",
       "stats": {
@@ -1256,7 +1256,7 @@
       "id": "C053",
       "characterId": "anatoly_bragin",
       "characterName": "Анатолий Брагин",
-      "name": "На посошок",
+      "name": "Соседи, я вас слышу",
       "rarity": "rare",
       "rarityName": "Редкая",
       "stats": {
@@ -1278,7 +1278,7 @@
       "id": "C054",
       "characterId": "anatoly_bragin",
       "characterName": "Анатолий Брагин",
-      "name": "Последний на танцполе",
+      "name": "Я же говорил, что всё плохо",
       "rarity": "epic",
       "rarityName": "Эпическая",
       "stats": {
@@ -1300,7 +1300,7 @@
       "id": "C055",
       "characterId": "anatoly_bragin",
       "characterName": "Анатолий Брагин",
-      "name": "Самарский размах",
+      "name": "Стены тонкие, шутки громкие",
       "rarity": "legendary",
       "rarityName": "Легендарная",
       "stats": {
@@ -1652,7 +1652,7 @@
       "id": "C071",
       "characterId": "arseniy_lityazhinsky",
       "characterName": "Арсений Литяжинский",
-      "name": "А давайте я вам расскажу",
+      "name": "Подозрительно строгий порядок",
       "rarity": "common",
       "rarityName": "Обычная",
       "stats": {
@@ -1674,7 +1674,7 @@
       "id": "C072",
       "characterId": "arseniy_lityazhinsky",
       "characterName": "Арсений Литяжинский",
-      "name": "Коммерческое предложение",
+      "name": "Фирменный шаг",
       "rarity": "uncommon",
       "rarityName": "Необычная",
       "stats": {
@@ -1696,7 +1696,7 @@
       "id": "C073",
       "characterId": "arseniy_lityazhinsky",
       "characterName": "Арсений Литяжинский",
-      "name": "Согласовано с руководством",
+      "name": "Идеологически выверенное КП",
       "rarity": "rare",
       "rarityName": "Редкая",
       "stats": {
@@ -1718,7 +1718,7 @@
       "id": "C074",
       "characterId": "arseniy_lityazhinsky",
       "characterName": "Арсений Литяжинский",
-      "name": "На кууухниии!",
+      "name": "1С головного мозга",
       "rarity": "epic",
       "rarityName": "Эпическая",
       "stats": {
@@ -1740,7 +1740,7 @@
       "id": "C075",
       "characterId": "arseniy_lityazhinsky",
       "characterName": "Арсений Литяжинский",
-      "name": "План продаж перевыполнен",
+      "name": "На кууухниии!",
       "rarity": "legendary",
       "rarityName": "Легендарная",
       "stats": {
