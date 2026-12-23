@@ -471,8 +471,6 @@ function turnView(state: BattleState): BattleTurn | null {
   if (state.status !== "active" || !state.activeUid) return null;
   const actor = state.fighters[state.activeUid];
   if (!actor) return null;
-  const card = cardOf(actor.cardId);
-  const kind = abilityTargetKind(card.ability);
   const enemies = Object.values(state.fighters)
     .filter((fighter) => fighter.alive && fighter.side !== actor.side)
     .map((fighter) => fighter.uid);
@@ -487,8 +485,11 @@ function turnView(state: BattleState): BattleTurn | null {
     canAttack: state.od >= 1 && enemies.length > 0,
     ability: abilityView(state, actor, true),
     targets: {
-      enemy: kind === "enemy" ? enemies : [],
-      ally: kind === "ally" ? allies : [],
+      // Списки всегда содержат всех живых противников и союзников: базовой
+      // атаке нужны противники независимо от цели способности, а способность
+      // сама проверяет допустимый вид цели на сервере.
+      enemy: enemies,
+      ally: allies,
     },
   };
 }

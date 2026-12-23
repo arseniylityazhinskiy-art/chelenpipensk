@@ -349,13 +349,14 @@ describe("боевая служба v1.1", () => {
       const shifted = await battleStats(player.id, shiftedPool);
       expect(shifted.xpToday).toBe(BATTLE_XP.dailyCap);
 
-      // Контроль самой ловушки: при UTC+14 наивная граница суток уезжает вперёд,
-      // поэтому date_trunc('day', now()) отрезал бы награду и тест бы упал.
+      // Контроль самой ловушки: при UTC+14 наивная граница суток не совпадает
+      // с UTC-полночью, поэтому date_trunc('day', now()) отрезал бы награду
+      // и тест бы упал.
       const naive = await shiftedPool.query<{ naive: Date; utc: Date }>(
         `SELECT date_trunc('day', now()) AS naive,
                 date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS utc`,
       );
-      expect(naive.rows[0]!.naive.getTime()).toBeGreaterThan(naive.rows[0]!.utc.getTime());
+      expect(naive.rows[0]!.naive.getTime()).not.toBe(naive.rows[0]!.utc.getTime());
     } finally {
       await shiftedPool.end();
     }
