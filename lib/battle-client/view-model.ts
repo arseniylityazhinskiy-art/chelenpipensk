@@ -5,6 +5,8 @@
  * Модуль только раскладывает `BattleView` на подписи и флаги кнопок, чтобы
  * компоненты не повторяли одну и ту же разметку.
  */
+import { CARD_V11_BY_ID } from "@/lib/battle/v11/cards";
+import { abilityTargetKind } from "@/lib/battle/v11/engine";
 import type {
   BattleFighter,
   BattleHistoryEntry,
@@ -92,6 +94,26 @@ export function fighterNames(view: BattleView): Record<string, string> {
 
 export type ActionAvailability = { enabled: boolean; reason: string | null };
 
+type AbilityTargetSide = "enemy" | "ally" | "self";
+
+/**
+ * Сторона цели конкретной способности по данным движка v1.1.
+ *
+ * `abilityTargetKind` возвращает `enemy`/`ally` для способностей с выбором
+ * одной цели и `null` для массовых и self-способностей. Массовые шаги
+ * (`enemies`/`allies`) не требуют выбора, а способность, все шаги которой
+ * направлены на `self`, должна показать только активного бойца.
+ */
+function abilityTargetSide(cardId: string | undefined): AbilityTargetSide | null {
+  const card = cardId ? CARD_V11_BY_ID[cardId] : undefined;
+  if (!card || card.ability.steps.length === 0) return null;
+
+  const kind = abilityTargetKind(card.ability);
+  if (kind) return kind;
+
+  return card.ability.steps.every((step) => step.target === "self") ? "self" : null;
+}
+
 export type ArenaModel = {
   modeLabel: string;
   round: number;
@@ -145,7 +167,15 @@ export function arenaModel(view: BattleView): ArenaModel {
 
   const notMyTurn = "Сейчас ходит другой боец";
   const attackTargets = turn ? turn.targets.enemy : [];
-  const abilityTargets = turn ? (ability.requiresTarget ? [...turn.targets.enemy, ...turn.targets.ally] : []) : [];
+  const targetSide = active ? abilityTargetSide(active.cardId) : null;
+  const requiresTarget = targetSide !== null;
+  const abilityTargets = !turn || !targetSide
+    ? []
+    : targetSide === "enemy"
+      ? turn.targets.enemy
+      : targetSide === "ally"
+        ? turn.targets.ally
+        : [turn.actorUid];
 
   return {
     modeLabel: modeLabel(view.mode),
@@ -162,7 +192,7 @@ export function arenaModel(view: BattleView): ArenaModel {
       cost: ability.cost,
       cooldown: ability.cooldown,
       remaining: ability.remaining,
-      requiresTarget: ability.requiresTarget,
+      requiresTarget: requiresTarget,
       enabled: myTurn && ability.usable,
       reason: myTurn ? ability.reason : notMyTurn,
     },

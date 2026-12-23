@@ -8,12 +8,25 @@ import {
   remainingLabel,
   resultModel,
 } from "@/lib/battle-client/view-model";
+import type { BattleView } from "@/lib/battle-client/types";
 import { ability, finishedView, makeView } from "./fixtures";
 
 /**
  * Производные данные интерфейса v1.1: только раскладка серверного состояния,
  * никаких расчётов урона, ОД и очерёдности на клиенте.
  */
+
+function viewWithCard(cardId: string): BattleView {
+  const base = makeView();
+  return {
+    ...base,
+    teams: {
+      ...base.teams,
+      a: base.teams.a.map((fighter, index) => (index === 0 ? { ...fighter, cardId } : fighter)),
+    },
+    turn: base.turn ? { ...base.turn, ability: ability() } : null,
+  };
+}
 
 describe("arenaModel", () => {
   it("показывает ОД, очередь и допустимые цели с сервера", () => {
@@ -28,6 +41,24 @@ describe("arenaModel", () => {
     expect(model.mine).toHaveLength(3);
     expect(model.foe).toHaveLength(3);
     expect(model.activeUid).toBe("0-0");
+  });
+
+  it("фильтрует цели способности по фактическому targeting", () => {
+    const enemy = arenaModel(viewWithCard("C011"));
+    expect(enemy.targets.ability).toEqual(["1-0", "1-1", "1-2"]);
+    expect(enemy.ability.requiresTarget).toBe(true);
+
+    const ally = arenaModel(viewWithCard("C001"));
+    expect(ally.targets.ability).toEqual(["0-0", "0-1", "0-2"]);
+    expect(ally.ability.requiresTarget).toBe(true);
+
+    const self = arenaModel(viewWithCard("C056"));
+    expect(self.targets.ability).toEqual(["0-0"]);
+    expect(self.ability.requiresTarget).toBe(true);
+
+    const mass = arenaModel(viewWithCard("C005"));
+    expect(mass.targets.ability).toEqual([]);
+    expect(mass.ability.requiresTarget).toBe(false);
   });
 
   it("блокирует действия, когда ходит соперник", () => {
