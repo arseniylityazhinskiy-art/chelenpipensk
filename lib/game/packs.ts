@@ -6,7 +6,7 @@ import type { CurrentPlayer } from "@/lib/auth/session";
 import { choosePackCard, type PackCard } from "@/lib/game/pack-reward";
 import { STARTER_GRANT_REQUEST_ID, ensureStarterPacks } from "@/lib/game/starter-packs";
 
-export const CATALOG_VERSION = "1.5";
+export const CATALOG_VERSION = "1.6";
 export const STARTER_PACKS = 20;
 
 export type OwnedCard = PackCard & { quantity: number };
