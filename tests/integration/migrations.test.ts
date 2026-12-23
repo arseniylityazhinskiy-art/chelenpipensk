@@ -125,6 +125,7 @@ describe("развёртывание схемы на чистой базе", () 
       "202612150001_initial_game_core.sql",
       "202612160001_auth_rate_limits.sql",
       "202612170001_battle_sessions.sql",
+      "202612230001_catalog_1_6.sql",
     ]);
   });
 
@@ -209,18 +210,23 @@ describe("развёртывание схемы на чистой базе", () 
     expect(names).toHaveLength(39);
   });
 
-  it("регистрирует каталог 1.5 с хешем утверждённого файла", async () => {
+  it("сохраняет каталог 1.5 и регистрирует 1.6 с хешем актуального файла", async () => {
     const catalogBytes = readFileSync(join(process.cwd(), "lib", "catalog.json"));
     const expectedHash = createHash("sha256").update(catalogBytes).digest("hex");
     const result = await getPool().query<{
       version: string;
       source: string;
       contentHash: string | null;
-    }>(`SELECT version, source, content_hash AS "contentHash" FROM public.catalog_releases`);
+    }>(`SELECT version, source, content_hash AS "contentHash" FROM public.catalog_releases ORDER BY version`);
 
-    expect(result.rows).toHaveLength(1);
+    expect(result.rows).toHaveLength(2);
     expect(result.rows[0]).toEqual({
       version: "1.5",
+      source: "lib/catalog.json",
+      contentHash: "2f527f452061c19f603810bb43bece087780c1c4028237a20fcbec9be41c12d7",
+    });
+    expect(result.rows[1]).toEqual({
+      version: "1.6",
       source: "lib/catalog.json",
       contentHash: expectedHash,
     });
@@ -245,7 +251,7 @@ describe("развёртывание схемы на чистой базе", () 
       const main = await getPool().query<{ count: string }>(
         `SELECT count(*)::text AS count FROM public.catalog_releases`,
       );
-      expect(Number(main.rows[0]?.count)).toBe(1);
+      expect(Number(main.rows[0]?.count)).toBe(2);
     });
   });
 });
