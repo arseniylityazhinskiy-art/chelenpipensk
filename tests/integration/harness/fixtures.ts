@@ -1,8 +1,9 @@
 import { randomInt } from "node:crypto";
 import type { Pool } from "pg";
+import catalog from "@/lib/catalog.json";
 import type { CurrentPlayer } from "@/lib/auth/session";
 
-export const CATALOG_VERSION = "1.5";
+export const CATALOG_VERSION = catalog.version;
 
 type Queryable = Pick<Pool, "query">;
 
