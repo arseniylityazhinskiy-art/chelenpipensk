@@ -170,7 +170,8 @@ async function verifyCatalogRegistration(client: Client): Promise<{ version: str
   const expectedHash = catalogSha256();
   const expectedVersion = catalogVersion();
   const result = await client.query<{ version: string; contentHash: string | null }>(
-    `SELECT version, content_hash AS "contentHash" FROM public.catalog_releases`,
+    `SELECT version, content_hash AS "contentHash" FROM public.catalog_releases WHERE version = $1`,
+    [expectedVersion],
   );
 
   if (result.rows.length !== 1) {
