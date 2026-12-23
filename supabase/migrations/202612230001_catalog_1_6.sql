@@ -10,7 +10,7 @@ BEGIN
         WHERE version = '1.6'
           AND (
               source IS DISTINCT FROM 'lib/catalog.json'
-              OR content_hash IS DISTINCT FROM 'd5aa11a561428606b03d81b06fedc073cfa233e93a6aac8f13ddcf670735e1b6'
+              OR content_hash IS DISTINCT FROM '27b5d3e396d08d6767be7f58901d608fc9db8ff33b217930014c9d33148ed8c7'
           )
     ) THEN
         RAISE EXCEPTION 'Catalog version 1.6 is already registered with different metadata';
@@ -20,7 +20,7 @@ BEGIN
     VALUES (
         '1.6',
         'lib/catalog.json',
-        'd5aa11a561428606b03d81b06fedc073cfa233e93a6aac8f13ddcf670735e1b6'
+        '27b5d3e396d08d6767be7f58901d608fc9db8ff33b217930014c9d33148ed8c7'
     )
     ON CONFLICT (version) DO NOTHING;
 END;
