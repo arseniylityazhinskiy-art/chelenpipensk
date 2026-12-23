@@ -396,7 +396,9 @@ const handleOpenPack = async () => {
       if (!response.ok) {
         const messages: Record<string, string> = {
           "not-owned": "Этой карточки нет в твоей коллекции.",
-          "same-character-rarity": "Персонаж этой редкости уже есть в колоде.",
+          "character-limit": "В колоде уже две версии этого персонажа.",
+          "rarity-limit": "В колоде уже максимум карт этой редкости.",
+          "deck-full": "В колоде не может быть больше десяти карт.",
           "invalid-card": "Карточка не входит в утверждённый каталог.",
           "not-in-deck": "Карточка уже отсутствует в колоде.",
         };

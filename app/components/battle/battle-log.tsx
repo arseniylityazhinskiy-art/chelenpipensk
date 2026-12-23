@@ -24,9 +24,9 @@ export function BattleLog({ entries, names }: BattleLogProps) {
         </p>
       ) : (
         <div className="bt-log" aria-live="polite" aria-relevant="additions">
-          {recent.map((entry) => (
-            <div className="bt-log-row" key={entry.turnNo}>
-              <span className="n">{entry.turnNo}</span>
+          {recent.map((entry, index) => (
+            <div className="bt-log-row" key={`${entry.round}-${entry.turn}-${index}`}>
+              <span className="n">{entry.turn}</span>
               <span>{logText(entry, names)}</span>
             </div>
           ))}

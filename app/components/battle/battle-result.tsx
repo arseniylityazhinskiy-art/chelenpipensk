@@ -18,7 +18,7 @@ type BattleResultProps = {
  * Если опыт не начислен (дневной лимит, отмена, истечение) — это сказано прямо.
  */
 export function BattleResult({ view, stats, busy, onAgain, onHub, onHome }: BattleResultProps) {
-  const result = useMemo(() => resultModel(view, stats?.dailyCap), [view, stats?.dailyCap]);
+  const result = useMemo(() => resultModel(view), [view]);
   const xpLeft = stats ? Math.max(0, stats.dailyCap - stats.xpToday) : null;
 
   return (

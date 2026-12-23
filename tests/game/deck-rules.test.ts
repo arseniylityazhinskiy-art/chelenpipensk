@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import catalog from "@/lib/catalog.json";
-import { getDeckAddFailure, isDeckReady, type DeckCardIdentity } from "@/lib/game/deck-rules";
+import {
+  deckProblems,
+  DECK_MAXIMUM_SIZE,
+  DECK_MINIMUM_SIZE,
+  getDeckAddFailure,
+  isDeckReady,
+  type DeckCardIdentity,
+} from "@/lib/game/deck-rules";
 
 const identity = (card: (typeof catalog.cards)[number]): DeckCardIdentity => ({
   cardId: card.id,
@@ -8,28 +15,50 @@ const identity = (card: (typeof catalog.cards)[number]): DeckCardIdentity => ({
   rarity: card.rarity,
 });
 
-describe("deck constraints", () => {
-  it("rejects cards the player does not own and accepts a collection copy", () => {
-    const candidate = identity(catalog.cards[0]);
-    expect(getDeckAddFailure(candidate, 0, [])).toBe("not-owned");
-    expect(getDeckAddFailure(candidate, 1, [])).toBeNull();
+const card = (cardId: string, characterId: string, rarity = "common"): DeckCardIdentity => ({
+  cardId,
+  characterId,
+  rarity,
+});
+
+describe("правила колоды v1.1", () => {
+  it("не даёт добавить карту, которой нет в коллекции", () => {
+    expect(getDeckAddFailure(identity(catalog.cards[0]), 0, [])).toBe("not-owned");
+    expect(getDeckAddFailure(identity(catalog.cards[0]), 1, [])).toBeNull();
   });
 
-  it("does not allow extra copies of the same character at the same rarity, regardless of card ID", () => {
-    const current: DeckCardIdentity = { cardId: "catalog-copy-a", characterId: "character-1", rarity: "rare" };
-    const candidate: DeckCardIdentity = { cardId: "catalog-copy-b", characterId: "character-1", rarity: "rare" };
-    expect(getDeckAddFailure(candidate, 8, [current])).toBe("same-character-rarity");
+  it("разрешает две версии персонажа, но не третью", () => {
+    const first = card("C001", "anton");
+    const second = card("C002", "anton");
+    expect(getDeckAddFailure(second, 1, [first])).toBeNull();
+    expect(getDeckAddFailure(card("C003", "anton"), 1, [first, second])).toBe("character-limit");
   });
 
-  it("allows the same character at a different rarity", () => {
-    const common = catalog.cards.find((card) => card.characterId === catalog.cards[0].characterId)!;
-    const differentRarity = catalog.cards.find((card) => card.characterId === common.characterId && card.rarity !== common.rarity)!;
-    expect(getDeckAddFailure(identity(differentRarity), 1, [identity(common)])).toBeNull();
+  it("ограничивает редкости: одна легендарная и две эпические", () => {
+    const epic = card("C010", "boris", "epic");
+    const epic2 = card("C011", "vera", "epic");
+    expect(getDeckAddFailure(epic, 1, [])).toBeNull();
+    expect(getDeckAddFailure(epic2, 1, [epic])).toBeNull();
+    expect(getDeckAddFailure(card("C012", "gleb", "epic"), 1, [epic, epic2])).toBe("rarity-limit");
+
+    const legendary = card("C020", "dina", "legendary");
+    expect(getDeckAddFailure(legendary, 1, [])).toBeNull();
+    expect(getDeckAddFailure(card("C021", "egor", "legendary"), 1, [legendary])).toBe("rarity-limit");
   });
 
-  it("counts exactly 15 cards as ready, keeps smaller decks as drafts, and allows larger decks", () => {
-    expect(isDeckReady(14)).toBe(false);
-    expect(isDeckReady(15)).toBe(true);
-    expect(isDeckReady(16)).toBe(true);
+  it("держит размер колоды 6–10 карт", () => {
+    expect(DECK_MINIMUM_SIZE).toBe(6);
+    expect(DECK_MAXIMUM_SIZE).toBe(10);
+    expect(isDeckReady(5)).toBe(false);
+    expect(isDeckReady(6)).toBe(true);
+    expect(isDeckReady(10)).toBe(true);
+    expect(isDeckReady(11)).toBe(false);
+  });
+
+  it("не даёт превысить размер колоды и перечисляет претензии", () => {
+    const ten = Array.from({ length: 10 }, (_, index) => card(`C1${index}`, `char-${index}`));
+    expect(getDeckAddFailure(card("C200", "new"), 1, ten)).toBe("deck-full");
+    expect(deckProblems(ten.slice(0, 5))).toContain("Нужно минимум 6 карт");
+    expect(deckProblems([...ten, card("C300", "extra")])).toContain("Допустимо не больше 10 карт");
   });
 });

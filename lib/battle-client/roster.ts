@@ -1,59 +1,52 @@
 /**
- * Подсказки по составу на бой.
+ * Подсказки по составу на бой (v1.1).
  *
- * Клиент проверяет только композицию (сколько карт, персонажи, роли), чтобы
- * игрок сразу видел, почему кнопка «Дальше» неактивна. Это не дублирование
- * боевых правил: сервер всё равно проверяет состав сам и отвечает
- * `invalid-team`, а здесь используются те же утверждённые константы
- * (`RULES.teamSize`, `RULES.maxPerRole`) — никаких новых чисел.
+ * Клиент проверяет только композицию, чтобы игрок сразу видел, почему кнопка
+ * неактивна: ровно три карты, не больше двух версий одного персонажа. Сами
+ * боевые правила и принадлежность карт проверяет сервер (`invalid-team`).
  */
-import { CHARACTER_BY_ID, RULES, type Role } from "@/lib/battle/config";
+export const TEAM_SIZE = 3;
+export const MAX_VERSIONS_PER_CHARACTER = 2;
 
 export type RosterCard = {
   id: string;
   characterId: string;
 };
 
-export function roleOf(characterId: string): Role | null {
-  return CHARACTER_BY_ID[characterId]?.role ?? null;
+/** Сколько версий персонажа уже в составе. */
+export function characterVersions(cards: RosterCard[], characterId: string): number {
+  return cards.filter((card) => card.characterId === characterId).length;
 }
 
 /** Почему карту нельзя добавить в состав (null — можно). */
 export function addToRosterProblem(cards: RosterCard[], candidate: RosterCard): string | null {
-  if (cards.length >= RULES.teamSize) return `В составе уже ${RULES.teamSize} карты`;
+  if (cards.length >= TEAM_SIZE) return `В составе уже ${TEAM_SIZE} карты`;
   if (cards.some((card) => card.id === candidate.id)) return "Эта карта уже в составе";
-  if (cards.some((card) => card.characterId === candidate.characterId)) {
-    return "Персонаж уже в составе — нужны три разных";
-  }
-  const role = roleOf(candidate.characterId);
-  if (role && cards.filter((card) => roleOf(card.characterId) === role).length >= RULES.maxPerRole) {
-    return "Не больше двух карт одной роли";
+  if (characterVersions(cards, candidate.characterId) >= MAX_VERSIONS_PER_CHARACTER) {
+    return `Не больше ${MAX_VERSIONS_PER_CHARACTER} версий одного персонажа`;
   }
   return null;
 }
 
 /** Почему состав не готов к бою (null — готов). */
 export function rosterProblem(cards: RosterCard[]): string | null {
-  if (cards.length !== RULES.teamSize) return `Нужно ровно ${RULES.teamSize} карты`;
+  if (cards.length !== TEAM_SIZE) return `Нужно ровно ${TEAM_SIZE} карты`;
   if (new Set(cards.map((card) => card.id)).size !== cards.length) return "Карты в составе повторяются";
-  if (new Set(cards.map((card) => card.characterId)).size !== cards.length) {
-    return "Нужны три разных персонажа";
-  }
-  for (const role of ["striker", "guardian", "seer"] as Role[]) {
-    if (cards.filter((card) => roleOf(card.characterId) === role).length > RULES.maxPerRole) {
-      return "Не больше двух карт одной роли";
-    }
+  const counts = new Map<string, number>();
+  for (const card of cards) counts.set(card.characterId, (counts.get(card.characterId) ?? 0) + 1);
+  for (const count of counts.values()) {
+    if (count > MAX_VERSIONS_PER_CHARACTER) return `Не больше ${MAX_VERSIONS_PER_CHARACTER} версий одного персонажа`;
   }
   return null;
 }
 
 export function isRosterReady(cards: RosterCard[]): boolean {
-  return cards.length === RULES.teamSize && rosterProblem(cards) === null;
+  return rosterProblem(cards) === null;
 }
 
 /** Оставшиеся слоты состава. */
 export function emptySlots(cards: RosterCard[]): number {
-  return Math.max(0, RULES.teamSize - cards.length);
+  return Math.max(0, TEAM_SIZE - cards.length);
 }
 
 /** Переключает карту в составе: выбранную убирает, новую добавляет. */

@@ -25,11 +25,12 @@ describe("тексты ошибок боя", () => {
     expect(info.refresh).toBe(true);
   });
 
-  it("объясняет недоступную способность и недопустимую цель", () => {
-    expect(battleErrorInfo("invalid-move", 400, { reason: "способность недоступна" }).message).toContain(
-      "перезаряжается",
-    );
-    expect(battleErrorInfo("invalid-move", 400, { reason: "недопустимая цель" }).message).toContain("цель");
+  it("показывает причину сервера для недоступного действия", () => {
+    const cooldown = battleErrorInfo("invalid-move", 400, { reason: "Способность на перезарядке" });
+    expect(cooldown.hint).toBe("Способность на перезарядке");
+    expect(cooldown.refresh).toBe(true);
+    const target = battleErrorInfo("invalid-move", 400, { reason: "Цель должна быть живым противником" });
+    expect(target.hint).toBe("Цель должна быть живым противником");
   });
 
   it("показывает причину сервера для invalid-team", () => {

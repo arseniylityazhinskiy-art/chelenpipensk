@@ -143,6 +143,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           busy={busy}
           actionError={actionError}
           confirmLabel={copy.confirm}
+          deckMinimum={intent.kind === "pve" ? 3 : 6}
           onToggle={toggleCard}
           onConfirm={() => void confirmTeam()}
           onCancel={cancelTeam}

@@ -1,393 +1,345 @@
 /**
- * Модель экрана боя: превращает ответ сервера в то, что рисует интерфейс.
+ * Производные данные для интерфейса боя v1.1.
  *
- * Здесь нет ни урона, ни бросков, ни очерёдности «по своим правилам»: очередь,
- * допустимые цели и доступность способности приходят с сервера, а модуль только
- * раскладывает их по карточкам и подписывает. Это позволяет проверять экран
- * unit-тестами без DOM и не дублировать боевую логику на клиенте.
+ * Здесь нет игровых расчётов: урон, ОД, КД и очередь приходят с сервера.
+ * Модуль только раскладывает `BattleView` на подписи и флаги кнопок, чтобы
+ * компоненты не повторяли одну и ту же разметку.
  */
-import { EFFECTS, ROLES, type EffectId, type Role } from "@/lib/battle/config";
 import type {
   BattleFighter,
   BattleHistoryEntry,
   BattleLogEntry,
-  BattleMode,
-  BattleStatus,
   BattleView,
+  EffectId,
+  FighterEffect,
 } from "./types";
 
-export type EffectViewModel = {
-  id: EffectId;
-  name: string;
-  description: string;
-  kind: "buff" | "debuff";
-  turns: number;
+export const EFFECT_LABEL: Record<EffectId, { name: string; tone: "buff" | "debuff"; description: string }> = {
+  burn: { name: "Горение", tone: "debuff", description: "2 урона в начале хода, игнорирует защиту и щит" },
+  poison: { name: "Яд", tone: "debuff", description: "1 урон за стак (до 3) в начале хода" },
+  regen: { name: "Регенерация", tone: "buff", description: "+3 HP в начале хода" },
+  atkup: { name: "Усиление", tone: "buff", description: "+2 к ATK" },
+  spdup: { name: "Ускорение", tone: "buff", description: "+2 к SPD" },
+  weaken: { name: "Ослабление", tone: "debuff", description: "−2 к ATK" },
+  slow: { name: "Замедление", tone: "debuff", description: "−2 к SPD" },
 };
 
-export type FighterViewModel = {
-  uid: string;
-  name: string;
-  cardId: string;
-  role: Role;
-  roleName: string;
-  hp: number;
-  maxHp: number;
-  hpPct: number;
-  shield: number;
-  alive: boolean;
-  cooldown: number;
-  effects: EffectViewModel[];
-  /** Ходит прямо сейчас. */
-  isActing: boolean;
-  /** Доступен как цель базовой атаки (с учётом «Провокации»). */
-  basicTarget: boolean;
-  /** Доступен как цель способности. */
-  specialTarget: boolean;
-  /** Свой боец или соперника. */
-  mine: boolean;
-};
+const ACTION_LABEL = {
+  attack: "Атака",
+  ability: "Способность",
+  defend: "Защита",
+  pass: "Пропуск",
+} as const;
 
-export type ActionAvailability = { enabled: boolean; reason: string | null };
-
-export type BattleArenaModel = {
-  mode: BattleMode;
-  modeLabel: string;
-  status: BattleStatus;
-  statusLabel: string;
-  round: number;
-  turnNo: number;
-  mine: FighterViewModel[];
-  foe: FighterViewModel[];
-  actingUid: string | null;
-  myTurn: boolean;
-  actions: { basic: ActionAvailability; special: ActionAvailability };
-  targets: { basic: string[]; special: string[] };
-  log: BattleLogEntry[];
-};
-
-const MODE_LABEL: Record<BattleMode, string> = { pve: "PvE · против ИИ", pvp: "PvP · два игрока" };
-
-const STATUS_LABEL: Record<BattleStatus, string> = {
-  waiting: "Ждём соперника",
-  active: "Бой идёт",
-  finished: "Бой завершён",
-  abandoned: "Бой отменён",
-  expired: "Время истекло",
-};
-
-export function modeLabel(mode: BattleMode): string {
-  return MODE_LABEL[mode];
+export function modeLabel(mode: BattleView["mode"] | null | undefined): string {
+  if (mode === "pve") return "PvE · против ИИ";
+  if (mode === "pvp") return "PvP · с игроком";
+  return "Бой";
 }
 
-export function statusLabel(status: BattleStatus): string {
-  return STATUS_LABEL[status];
-}
-
-export function hpPercent(hp: number, maxHp: number): number {
-  if (maxHp <= 0) return 0;
-  return Math.max(0, Math.min(100, Math.round((hp / maxHp) * 100)));
-}
-
-/** Своя и чужая команды в порядке «мой состав сверху» независимо от стороны. */
-export function teamSides(view: BattleView): { mine: BattleFighter[]; foe: BattleFighter[] } {
-  return view.you.side === 0
-    ? { mine: view.teams.a, foe: view.teams.b }
-    : { mine: view.teams.b, foe: view.teams.a };
-}
-
-export function isMyTurn(view: BattleView): boolean {
-  return view.status === "active" && view.turn !== null && view.turn.side === view.you.side;
-}
-
-function effectView(effect: { id: EffectId; turns: number }): EffectViewModel {
-  const known = EFFECTS[effect.id];
-  return {
-    id: effect.id,
-    name: known?.name ?? effect.id,
-    description: known?.description ?? "",
-    kind: known?.kind ?? "buff",
-    turns: effect.turns,
-  };
-}
-
-function fighterView(
-  fighter: BattleFighter,
-  view: BattleView,
-  mine: boolean,
-): FighterViewModel {
-  const turn = view.turn;
-  return {
-    uid: fighter.uid,
-    name: fighter.name,
-    cardId: fighter.cardId,
-    role: fighter.role,
-    roleName: ROLES[fighter.role]?.name ?? fighter.role,
-    hp: fighter.hp,
-    maxHp: fighter.maxHp,
-    hpPct: hpPercent(fighter.hp, fighter.maxHp),
-    shield: fighter.shield,
-    alive: fighter.alive,
-    cooldown: fighter.cooldown,
-    effects: fighter.effects.map(effectView),
-    isActing: turn?.actorUid === fighter.uid,
-    basicTarget: turn?.targets.includes(fighter.uid) ?? false,
-    specialTarget: turn?.specialTargets.includes(fighter.uid) ?? false,
-    mine,
-  };
-}
-
-/**
- * Доступность действий. «Выключено» всегда с причиной, чтобы игрок понимал,
- * почему кнопка не работает, и не искал баг в интерфейсе.
- */
-export function actionAvailability(view: BattleView): {
-  basic: ActionAvailability;
-  special: ActionAvailability;
-} {
-  if (view.status !== "active") {
-    return {
-      basic: { enabled: false, reason: STATUS_LABEL[view.status] },
-      special: { enabled: false, reason: STATUS_LABEL[view.status] },
-    };
+export function statusLabel(status: BattleView["status"] | BattleHistoryEntry["status"]): string {
+  switch (status) {
+    case "waiting":
+      return "Ждём соперника";
+    case "active":
+      return "Бой идёт";
+    case "finished":
+      return "Бой завершён";
+    case "abandoned":
+      return "Бой отменён";
+    case "expired":
+      return "Время истекло";
+    default:
+      return "Бой";
   }
-  if (!isMyTurn(view) || !view.turn) {
-    return {
-      basic: { enabled: false, reason: "Ход соперника" },
-      special: { enabled: false, reason: "Ход соперника" },
-    };
-  }
-  const actor = [...view.teams.a, ...view.teams.b].find((fighter) => fighter.uid === view.turn?.actorUid);
-  const cooldownReason = actor && actor.cooldown > 0 ? `Перезарядка: ${actor.cooldown}` : null;
-  return {
-    basic: {
-      enabled: view.turn.targets.length > 0,
-      reason: view.turn.targets.length > 0 ? null : "Нет доступных целей",
-    },
-    special: {
-      enabled: view.turn.canSpecial,
-      reason: view.turn.canSpecial ? null : (cooldownReason ?? "Способность недоступна"),
-    },
-  };
 }
 
-export function arenaModel(view: BattleView): BattleArenaModel {
-  const { mine, foe } = teamSides(view);
-  return {
-    mode: view.mode,
-    modeLabel: MODE_LABEL[view.mode],
-    status: view.status,
-    statusLabel: STATUS_LABEL[view.status],
-    round: view.round,
-    turnNo: view.turnNo,
-    mine: mine.map((fighter) => fighterView(fighter, view, true)),
-    foe: foe.map((fighter) => fighterView(fighter, view, false)),
-    actingUid: view.turn?.actorUid ?? null,
-    myTurn: isMyTurn(view),
-    actions: actionAvailability(view),
-    targets: {
-      basic: view.turn?.targets ?? [],
-      special: view.turn?.specialTargets ?? [],
-    },
-    log: view.log,
-  };
+export function outcomeLabel(outcome: BattleView["outcome"]): string {
+  if (outcome === "draw") return "Ничья";
+  if (outcome === "win_a") return "Победа стороны A";
+  if (outcome === "win_b") return "Победа стороны B";
+  return "Без исхода";
 }
 
-export type BattleResultTone = "win" | "loss" | "draw" | "neutral";
-
-export type BattleResultModel = {
-  tone: BattleResultTone;
-  title: string;
-  subtitle: string;
-  reward: { amount: number; totalXp: number } | null;
-  /** Пояснение, если награды нет вообще или она урезана дневным лимитом. */
-  note: string | null;
-  details: string[];
-};
-
-function resultTone(view: BattleView): BattleResultTone {
-  if (view.status === "abandoned" || view.status === "expired" || view.status === "waiting") return "neutral";
-  if (!view.outcome) return "neutral";
+/** Победа/поражение с точки зрения игрока. */
+export function myOutcome(view: Pick<BattleView, "outcome" | "you">): "win" | "loss" | "draw" | null {
+  if (!view.outcome) return null;
   if (view.outcome === "draw") return "draw";
-  const winnerSide = view.outcome === "win_a" ? 0 : 1;
-  return winnerSide === view.you.side ? "win" : "loss";
+  const winner = view.outcome === "win_a" ? 0 : 1;
+  return winner === view.you.side ? "win" : "loss";
 }
 
-const TITLES: Record<BattleResultTone, string> = {
-  win: "ПОБЕДА",
-  loss: "ПОРАЖЕНИЕ",
-  draw: "НИЧЬЯ",
-  neutral: "БОЙ ЗАВЕРШЁН",
-};
-
-export function resultModel(view: BattleView, dailyCap?: number): BattleResultModel {
-  const tone = resultTone(view);
-  const details: string[] = [];
-  if (view.summary) {
-    details.push(`Раундов: ${view.summary.rounds}`);
-    details.push(`Ходов: ${view.summary.actions}`);
-    details.push(`Выбыло бойцов: ${view.summary.deaths}`);
-    details.push(`HP к концу: ${Math.round(view.summary.hpLeftPct[0])}% / ${Math.round(view.summary.hpLeftPct[1])}%`);
-  }
-
-  let note: string | null = null;
-  if (view.status === "abandoned") note = "Бой отменён — опыт не начисляется.";
-  if (view.status === "expired") note = "Время боя истекло — опыт не начисляется.";
-  if (view.status === "finished" && !view.reward) {
-    note = dailyCap
-      ? `Дневной лимит ${dailyCap} XP уже исчерпан — за этот бой опыт не начислен.`
-      : "За этот бой опыт не начислен.";
-  }
-
-  const subtitle =
-    view.status === "abandoned"
-      ? "Партия закрыта без награды"
-      : view.status === "expired"
-        ? "Партия истекла по времени"
-        : view.mode === "pve"
-          ? "Против серверного ИИ"
-          : "PvP-бой";
-
-  return {
-    tone,
-    title: TITLES[tone],
-    subtitle,
-    reward: view.reward ? { amount: view.reward.amount, totalXp: view.reward.xp } : null,
-    note,
-    details,
-  };
+export function hpPct(fighter: Pick<BattleFighter, "hp" | "maxHp">): number {
+  if (fighter.maxHp <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((fighter.hp / fighter.maxHp) * 100)));
 }
 
-/** Баннер текущей партии в хабе: что происходит и куда идти. */
-export type BattleBanner = {
-  tone: "info" | "success" | "warning";
-  title: string;
-  text: string;
-  action: "open" | "wait" | "result" | null;
-};
-
-export function currentBattleBanner(view: BattleView, now = Date.now()): BattleBanner | null {
-  if (view.status === "waiting") {
-    const remaining = remainingLabel(view.expiresAt, now);
-    return {
-      tone: "info",
-      title: "Ждём соперника",
-      text: remaining ? `Твой вызов активен. Осталось ${remaining}.` : "Твой вызов активен.",
-      action: "wait",
-    };
-  }
-  if (view.status === "active") {
-    return {
-      tone: isMyTurn(view) ? "success" : "info",
-      title: isMyTurn(view) ? "Твой ход" : "Идёт бой",
-      text: isMyTurn(view) ? "Бой ждёт твоего решения." : "Соперник обдумывает ход.",
-      action: "open",
-    };
-  }
-  if (view.status === "finished") {
-    return {
-      tone: "success",
-      title: "Последний бой завершён",
-      text: "Посмотри итог и награду.",
-      action: "result",
-    };
-  }
-  return null;
+export function effectText(effect: FighterEffect): string {
+  const label = EFFECT_LABEL[effect.id]?.name ?? effect.id;
+  const value = effect.id === "poison" ? `×${effect.value}` : "";
+  return `${label}${value} · ${effect.turns}`;
 }
 
-/** Остаток времени до `expiresAt` в формате «4:07»; null — если уже истекло. */
-export function remainingLabel(expiresAt: string, now = Date.now()): string | null {
-  const target = Date.parse(expiresAt);
-  if (Number.isNaN(target)) return null;
-  const seconds = Math.max(0, Math.ceil((target - now) / 1000));
-  if (seconds === 0) return null;
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  return `${minutes}:${String(rest).padStart(2, "0")}`;
+export function effectTone(effect: FighterEffect): "buff" | "debuff" {
+  return EFFECT_LABEL[effect.id]?.tone ?? "buff";
 }
 
-export type HistoryRow = {
-  id: string;
-  title: string;
-  tone: BattleResultTone;
-  modeLabel: string;
-  opponent: string;
-  dateLabel: string;
-  statusLabel: string;
-};
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const hours = String(date.getUTCHours()).padStart(2, "0");
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${day}.${month} ${hours}:${minutes} UTC`;
-}
-
-export function historyRow(entry: BattleHistoryEntry): HistoryRow {
-  const tone: BattleResultTone =
-    entry.status !== "finished" || !entry.outcome
-      ? "neutral"
-      : entry.outcome === "draw"
-        ? "draw"
-        : (entry.outcome === "win_a" ? 0 : 1) === entry.side
-          ? "win"
-          : "loss";
-  return {
-    id: entry.id,
-    title: TITLES[tone],
-    tone,
-    modeLabel: entry.mode === "pve" ? "PvE" : "PvP",
-    opponent: entry.mode === "pve" ? "ИИ" : (entry.opponent ?? "Соперник"),
-    dateLabel: formatDate(entry.finishedAt ?? entry.createdAt),
-    statusLabel: STATUS_LABEL[entry.status],
-  };
-}
-
-export function historyRows(entries: BattleHistoryEntry[]): HistoryRow[] {
-  return entries.map(historyRow);
-}
-
-/** Имена бойцов по uid: нужны журналу, чтобы не показывать uid игроку. */
 export function fighterNames(view: BattleView): Record<string, string> {
   const names: Record<string, string> = {};
   for (const fighter of [...view.teams.a, ...view.teams.b]) names[fighter.uid] = fighter.name;
   return names;
 }
 
-/**
- * Строка журнала боя. Формулировка строится только по данным события:
- * никаких собственных расчётов урона — числа берутся из `damage` сервера.
- */
-export function logText(entry: BattleLogEntry, names: Record<string, string>): string {
-  const nameOf = (uid: string) => names[uid] ?? uid;
-  const parts: string[] = [];
-  const action = entry.action === "special" ? "способность" : "базовая атака";
-  const target = entry.targetUid ? ` → ${nameOf(entry.targetUid)}` : "";
-  parts.push(`${entry.actorName}: ${action}${target}`);
+export type ActionAvailability = { enabled: boolean; reason: string | null };
 
-  for (const change of entry.damage) {
-    if (change.hpTo < change.hpFrom) {
-      parts.push(`${nameOf(change.uid)}: −${change.hpFrom - change.hpTo} HP`);
-    } else if (change.hpTo > change.hpFrom) {
-      parts.push(`${nameOf(change.uid)}: +${change.hpTo - change.hpFrom} HP`);
+export type ArenaModel = {
+  modeLabel: string;
+  round: number;
+  turnNo: number;
+  actions: number;
+  od: number;
+  myTurn: boolean;
+  activeUid: string | null;
+  mine: BattleFighter[];
+  foe: BattleFighter[];
+  ability: {
+    label: string;
+    cost: number;
+    cooldown: number;
+    remaining: number;
+    requiresTarget: boolean;
+    enabled: boolean;
+    reason: string | null;
+  };
+  actionsEnabled: {
+    attack: ActionAvailability;
+    ability: ActionAvailability;
+    defend: ActionAvailability;
+    pass: ActionAvailability;
+  };
+  /** Допустимые цели для атаки и способности (uid). */
+  targets: { attack: string[]; ability: string[] };
+  log: BattleLogEntry[];
+};
+
+export function arenaModel(view: BattleView): ArenaModel {
+  const mySide = view.you.side;
+  const mine = [...view.teams.a, ...view.teams.b].filter((fighter) => fighter.side === mySide);
+  const foe = [...view.teams.a, ...view.teams.b].filter((fighter) => fighter.side !== mySide);
+  const turn = view.turn;
+  const myTurn = Boolean(turn && turn.side === mySide && view.status === "active");
+  const active = turn ? ([...view.teams.a, ...view.teams.b].find((fighter) => fighter.uid === turn.actorUid) ?? null) : null;
+  const ability = turn
+    ? turn.ability
+    : {
+        name: active?.ability.name ?? "",
+        category: active?.ability.category ?? "",
+        cost: active?.ability.cost ?? 0,
+        cooldown: active?.ability.cooldown ?? 0,
+        remaining: active?.ability.remaining ?? 0,
+        ready: active?.ability.ready ?? false,
+        usable: false,
+        reason: null,
+        requiresTarget: active?.ability.requiresTarget ?? false,
+      };
+
+  const notMyTurn = "Сейчас ходит другой боец";
+  const attackTargets = turn ? turn.targets.enemy : [];
+  const abilityTargets = turn ? (ability.requiresTarget ? [...turn.targets.enemy, ...turn.targets.ally] : []) : [];
+
+  return {
+    modeLabel: modeLabel(view.mode),
+    round: view.round,
+    turnNo: view.turnNo,
+    actions: view.actions,
+    od: turn?.od ?? 0,
+    myTurn,
+    activeUid: turn?.actorUid ?? null,
+    mine,
+    foe,
+    ability: {
+      label: ability.name,
+      cost: ability.cost,
+      cooldown: ability.cooldown,
+      remaining: ability.remaining,
+      requiresTarget: ability.requiresTarget,
+      enabled: myTurn && ability.usable,
+      reason: myTurn ? ability.reason : notMyTurn,
+    },
+    actionsEnabled: {
+      attack: {
+        enabled: myTurn && (turn?.canAttack ?? false),
+        reason: myTurn ? (turn?.canAttack ? null : "Нет цели или не хватает ОД") : notMyTurn,
+      },
+      ability: {
+        enabled: myTurn && ability.usable,
+        reason: myTurn ? ability.reason : notMyTurn,
+      },
+      defend: { enabled: myTurn, reason: myTurn ? null : notMyTurn },
+      pass: { enabled: myTurn, reason: myTurn ? null : notMyTurn },
+    },
+    targets: { attack: attackTargets, ability: abilityTargets },
+    log: view.log,
+  };
+}
+
+export function actionLabel(kind: keyof typeof ACTION_LABEL): string {
+  return ACTION_LABEL[kind];
+}
+
+export function logText(entry: BattleLogEntry, names: Record<string, string>, cardNames: Record<string, string> = {}): string {
+  const actor = entry.actor ? (names[entry.actor] ?? entry.actor) : null;
+  const target = entry.target ? (names[entry.target] ?? entry.target) : null;
+
+  switch (entry.type) {
+    case "round-start":
+      return `Раунд ${entry.round}: очередь хода определена`;
+    case "turn-start":
+      return `${actor ?? "Боец"} начинает ход`;
+    case "action":
+      if (entry.note?.startsWith("attack:")) return `${actor} атакует: базовый удар`;
+      if (entry.note?.startsWith("ability:")) {
+        const cardId = entry.note.split(":")[1] ?? "";
+        return `${actor} использует способность${cardNames[cardId] ? ` «${cardNames[cardId]}»` : ""}`;
+      }
+      return `${actor}: действие`;
+    case "damage": {
+      const effect = entry.effect ? ` (${EFFECT_LABEL[entry.effect]?.name ?? entry.effect})` : "";
+      return `${target ?? "Цель"} теряет ${entry.amount ?? 0} HP${effect}`;
     }
-    if (change.shieldTo > change.shieldFrom) {
-      parts.push(`${nameOf(change.uid)}: щит +${change.shieldTo - change.shieldFrom}`);
-    } else if (change.shieldTo < change.shieldFrom) {
-      parts.push(`${nameOf(change.uid)}: щит −${change.shieldFrom - change.shieldTo}`);
-    }
+    case "heal":
+      return `${target ?? "Цель"} восстанавливает ${entry.amount ?? 0} HP`;
+    case "shield":
+      return entry.amount === 0
+        ? `Щит ${target ?? "цели"} не заменён: новый слабее`
+        : `${target ?? "Цель"} получает щит ${entry.amount ?? 0}`;
+    case "effect":
+      return `${target ?? "Цель"}: ${EFFECT_LABEL[entry.effect ?? "burn"]?.name ?? entry.effect}${entry.amount ? ` (${entry.amount})` : ""}`;
+    case "death":
+      return `${target ?? "Боец"} выбывает из боя`;
+    case "turn-end":
+      return "Ход завершён";
+    case "battle-end":
+      if (entry.note === "draw") return "Бой окончен: ничья";
+      if (entry.note === "0") return "Бой окончен: победа стороны A";
+      if (entry.note === "1") return "Бой окончен: победа стороны B";
+      return "Бой окончен";
+    default:
+      return entry.note ?? "";
+  }
+}
+
+export type ResultModel = {
+  title: string;
+  subtitle: string;
+  tone: "win" | "loss" | "draw" | "neutral";
+  reward: { amount: number; totalXp: number } | null;
+  note: string | null;
+  details: string[];
+};
+
+export function resultModel(view: BattleView): ResultModel {
+  const outcome = myOutcome(view);
+  const summary = view.summary;
+  const details: string[] = [];
+  if (summary) {
+    details.push(`Раундов: ${summary.rounds}`, `Действий: ${summary.actions}`);
+    details.push(`HP: ты ${summary.hpLeft[view.you.side]} · соперник ${summary.hpLeft[view.you.side === 0 ? 1 : 0]}`);
+    if (summary.endedBy === "rounds") details.push("Итог по суммарному HP после 20 раундов");
   }
 
-  for (const effect of entry.effects) {
-    const known = EFFECTS[effect.id];
-    const label = known?.name ?? effect.id;
-    parts.push(`${nameOf(effect.uid)}: ${effect.added ? "+" : "−"}${label}`);
+  if (view.status === "abandoned") {
+    return {
+      title: "Бой отменён",
+      subtitle: statusLabel(view.status),
+      tone: "neutral",
+      reward: null,
+      note: "Партия закрыта без результата и без опыта.",
+      details,
+    };
   }
+  if (view.status === "expired") {
+    return {
+      title: "Время истекло",
+      subtitle: statusLabel(view.status),
+      tone: "neutral",
+      reward: null,
+      note: "Партия закрыта по сроку. Опыт не начислен.",
+      details,
+    };
+  }
+  if (outcome === "win") {
+    return {
+      title: "Победа",
+      subtitle: modeLabel(view.mode),
+      tone: "win",
+      reward: view.reward ? { amount: view.reward.amount, totalXp: view.reward.xp } : null,
+      note: view.reward && view.reward.amount === 0 ? "Дневной лимит опыта уже израсходован." : null,
+      details,
+    };
+  }
+  if (outcome === "loss") {
+    return {
+      title: "Поражение",
+      subtitle: modeLabel(view.mode),
+      tone: "loss",
+      reward: view.reward ? { amount: view.reward.amount, totalXp: view.reward.xp } : null,
+      note: null,
+      details,
+    };
+  }
+  if (outcome === "draw") {
+    return {
+      title: "Ничья",
+      subtitle: modeLabel(view.mode),
+      tone: "draw",
+      reward: view.reward ? { amount: view.reward.amount, totalXp: view.reward.xp } : null,
+      note: "Обе стороны закончили с равным суммарным HP.",
+      details,
+    };
+  }
+  return {
+    title: "Бой завершён",
+    subtitle: modeLabel(view.mode),
+    tone: "neutral",
+    reward: null,
+    note: null,
+    details,
+  };
+}
 
-  for (const uid of entry.deaths) parts.push(`${nameOf(uid)} выбывает`);
+export function remainingLabel(expiresAt: string, now: number): string {
+  const left = new Date(expiresAt).getTime() - now;
+  if (!Number.isFinite(left) || left <= 0) return "истекло";
+  const totalSeconds = Math.floor(left / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
 
-  return parts.join(" · ");
+export type HistoryRow = {
+  id: string;
+  title: string;
+  tone: "win" | "loss" | "draw" | "neutral";
+  modeLabel: string;
+  opponent: string;
+  statusLabel: string;
+  dateLabel: string;
+};
+
+export function historyRows(entries: BattleHistoryEntry[]): HistoryRow[] {
+  return entries.map((entry) => {
+    const won = entry.outcome === (entry.side === 0 ? "win_a" : "win_b");
+    const lost = entry.outcome === (entry.side === 0 ? "win_b" : "win_a");
+    const outcome = entry.status !== "finished" ? "neutral" : entry.outcome === "draw" ? "draw" : won ? "win" : lost ? "loss" : "neutral";
+    return {
+      id: entry.id,
+      title: outcome === "win" ? "Победа" : outcome === "loss" ? "Поражение" : outcome === "draw" ? "Ничья" : "Не завершён",
+      tone: outcome,
+      modeLabel: modeLabel(entry.mode),
+      opponent: entry.opponent ?? (entry.mode === "pve" ? "ИИ" : "соперник"),
+      statusLabel: statusLabel(entry.status),
+      dateLabel: new Date(entry.finishedAt ?? entry.createdAt).toLocaleDateString("ru-RU"),
+    };
+  });
 }

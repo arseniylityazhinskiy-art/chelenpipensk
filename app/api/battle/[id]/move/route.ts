@@ -31,7 +31,6 @@ export async function POST(request: Request, context: RouteContext) {
     const payload = await submitMove(player, id, {
       turn: parsed.body.turn,
       action: parsed.body.action,
-      target: parsed.body.target,
       requestId: parsed.body.requestId,
     });
     return battleJson(payload);

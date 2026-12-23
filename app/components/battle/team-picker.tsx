@@ -2,8 +2,7 @@
 
 import { useMemo } from "react";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
-import { RULES } from "@/lib/battle/config";
-import { addToRosterProblem, emptySlots, rosterProblem, roleOf } from "@/lib/battle-client/roster";
+import { addToRosterProblem, emptySlots, rosterProblem, TEAM_SIZE } from "@/lib/battle-client/roster";
 import type { DeckCard, DeckSnapshot } from "@/lib/battle-client/types";
 
 type TeamPickerProps = {
@@ -16,6 +15,8 @@ type TeamPickerProps = {
   busy: boolean;
   actionError: string | null;
   confirmLabel: string;
+  /** Минимум карт в колоде для выбранного режима (PvP — 6). */
+  deckMinimum: number;
   onToggle: (card: DeckCard) => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -23,18 +24,13 @@ type TeamPickerProps = {
   onOpenDeck: () => void;
 };
 
-const ROLE_LABEL: Record<string, string> = {
-  striker: "Штурмовик",
-  guardian: "Хранитель",
-  seer: "Провидец",
-};
-
 /**
- * Выбор трёх карт из колоды на бой.
+ * Выбор трёх карт из колоды на бой v1.1.
  *
- * Источник — реальная колода игрока (`GET /api/game/deck`), состав ограничен
- * утверждёнными правилами (`RULES.teamSize`, `RULES.maxPerRole`). Подсказки
- * локальные, но окончательную проверку делает сервер при создании боя.
+ * Источник — реальная колода игрока (`GET /api/game/deck`). Правила колоды
+ * (6–10 карт, ≤2 версии персонажа, ≤1 легендарная, ≤2 эпические) проверяет
+ * сервер при добавлении карт; здесь показывается готовность колоды и
+ * композиция состава. Окончательную проверку боя всё равно делает сервер.
  */
 export function TeamPicker({
   title,
@@ -46,6 +42,7 @@ export function TeamPicker({
   busy,
   actionError,
   confirmLabel,
+  deckMinimum,
   onToggle,
   onConfirm,
   onCancel,
@@ -55,6 +52,8 @@ export function TeamPicker({
   const problem = useMemo(() => rosterProblem(selected), [selected]);
   const selectedIds = useMemo(() => new Set(selected.map((card) => card.id)), [selected]);
   const slots = emptySlots(selected);
+  const deckShort = deck !== null && deck.count < deckMinimum;
+  const deckLong = deck !== null && deck.count > (deck.maximumSize ?? 10);
 
   return (
     <div className="bt">
@@ -65,7 +64,7 @@ export function TeamPicker({
             <h2>Состав на бой</h2>
           </div>
           <span className="bt-effect">
-            {selected.length}/{RULES.teamSize}
+            {selected.length}/{TEAM_SIZE}
           </span>
         </div>
         <p className="bt-muted" style={{ margin: "6px 0 0", fontSize: 12 }}>
@@ -78,7 +77,6 @@ export function TeamPicker({
               <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
               <b>{card.name}</b>
               <small>{card.characterName}</small>
-              <small>{ROLE_LABEL[roleOf(card.characterId) ?? ""] ?? ""}</small>
               <button type="button" className="bt-slot-exit" onClick={() => onToggle(card)} disabled={busy}>
                 Убрать
               </button>
@@ -93,10 +91,38 @@ export function TeamPicker({
 
         <div className="bt-hints" style={{ marginTop: 10 }}>
           <span className={`bt-hint ${problem ? "bad" : "good"}`}>
-            {problem ?? "Состав готов: три разных персонажа, роли в пределах правил."}
+            {problem ?? "Состав готов: три карты, не больше двух версий персонажа."}
           </span>
-          <span className="bt-hint">Только карты из колоды · не больше двух карт одной роли · три разных персонажа.</span>
+          <span className="bt-hint">
+            Колода: 6–10 карт · не больше 2 версий персонажа · не больше 1 легендарной и 2 эпических карт.
+          </span>
         </div>
+
+        {deckShort && (
+          <div className="bt-banner warning" style={{ marginTop: 10 }}>
+            <div>
+              <b>Для этого режима нужно минимум {deckMinimum} карт в колоде</b>
+              <small>
+                Сейчас {deck?.count ?? 0}. Добавь карты в «Моей колоде» — бой начнётся, когда колода будет готова.
+              </small>
+            </div>
+            <button type="button" className="bt-btn" onClick={onOpenDeck} disabled={busy}>
+              Собрать колоду
+            </button>
+          </div>
+        )}
+
+        {deckLong && (
+          <div className="bt-banner warning" style={{ marginTop: 10 }}>
+            <div>
+              <b>В колоде больше {deck?.maximumSize ?? 10} карт</b>
+              <small>Убери лишние карты в «Моей колоде», чтобы играть по правилам v1.1.</small>
+            </div>
+            <button type="button" className="bt-btn" onClick={onOpenDeck} disabled={busy}>
+              Открыть колоду
+            </button>
+          </div>
+        )}
 
         {actionError && (
           <div className="bt-error" role="alert" style={{ marginTop: 10 }}>
@@ -109,7 +135,7 @@ export function TeamPicker({
             type="button"
             className="bt-btn primary"
             onClick={onConfirm}
-            disabled={busy || problem !== null || loading}
+            disabled={busy || problem !== null || loading || deckShort}
           >
             {busy ? "Готовим бой…" : confirmLabel}
           </button>
@@ -136,9 +162,7 @@ export function TeamPicker({
         ) : !deck || deck.cards.length === 0 ? (
           <div className="bt-guest">
             <b>В колоде пока нет карт</b>
-            <small className="bt-muted">
-              Собери колоду — минимум {deck?.minimumSize ?? 15} карт, иначе бой не собрать.
-            </small>
+            <small className="bt-muted">Добавь карточки в колоду — для боя нужно выбрать трёх бойцов.</small>
             <button type="button" className="bt-btn primary" onClick={onOpenDeck} disabled={busy}>
               Собрать колоду
             </button>
@@ -162,7 +186,6 @@ export function TeamPicker({
                   <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
                   <b>{card.name}</b>
                   <small>{card.characterName}</small>
-                  <small>{ROLE_LABEL[roleOf(card.characterId) ?? ""] ?? ""}</small>
                   {reason && <small>{reason}</small>}
                 </button>
               );

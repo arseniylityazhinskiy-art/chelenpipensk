@@ -31,13 +31,12 @@ describe("запросы боевого API", () => {
   it("отправляет только намерение и requestId", async () => {
     const spy = mockFetch(Response.json({ battle: { id: "b" } }));
 
-    await submitMove("battle-1", { turn: 3, action: "special", target: "1-1", requestId: "req-1" });
+    await submitMove("battle-1", { turn: 3, kind: "ability", target: "1-1", requestId: "req-1" });
 
     const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
       turn: 3,
-      action: "special",
-      target: "1-1",
+      action: { kind: "ability", target: "1-1" },
       requestId: "req-1",
     });
     expect(init.method).toBe("POST");
@@ -47,11 +46,11 @@ describe("запросы боевого API", () => {
   it("не отправляет цель, если её нет, и сам генерирует requestId", async () => {
     const spy = mockFetch(Response.json({ battle: { id: "b" } }));
 
-    await submitMove("battle-1", { turn: 1, action: "basic" });
+    await submitMove("battle-1", { turn: 1, kind: "pass" });
 
     const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    expect(body).not.toHaveProperty("target");
+    expect(body.action).toEqual({ kind: "pass" });
     expect(String(body.requestId)).toMatch(/^[0-9a-f-]{36}$/i);
   });
 

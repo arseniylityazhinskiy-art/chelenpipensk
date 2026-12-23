@@ -179,8 +179,7 @@ describe("POST /api/battle/[id]/move", () => {
   it("передаёт только намерение игрока", async () => {
     const body = {
       turn: 3,
-      action: "special",
-      target: "1-1",
+      action: { kind: "ability", target: "1-1" },
       requestId: "33333333-3333-4333-8333-333333333333",
       damage: 9999,
       seed: "x",
@@ -191,8 +190,7 @@ describe("POST /api/battle/[id]/move", () => {
     expect(response.status).toBe(200);
     expect(submitMove).toHaveBeenCalledWith(player, battleId, {
       turn: 3,
-      action: "special",
-      target: "1-1",
+      action: { kind: "ability", target: "1-1" },
       requestId: "33333333-3333-4333-8333-333333333333",
     });
   });

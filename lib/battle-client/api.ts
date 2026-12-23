@@ -3,8 +3,8 @@
  *
  * Задача слоя — одинаково разбирать ответы и ошибки: интерфейс получает либо
  * данные, либо готовое к показу сообщение (`battleErrorInfo`). Никакой игровой
- * логики: запросы отправляют только намерение (`turn`, `action`, `target`,
- * `requestId`), а состояние, очередь и результат считает сервер.
+ * логики: запросы отправляют только намерение (`turn`, вид действия и цель),
+ * а состояние, ОД, очередь и результат считает сервер.
  */
 import { battleErrorInfo, type BattleErrorDetails, type BattleErrorInfo } from "./errors";
 import type {
@@ -102,14 +102,13 @@ export function findOpponent(cards: string[]): Promise<ApiResult<BattlePayload>>
 
 export function submitMove(
   battleId: string,
-  move: { turn: number; action: BattleActionKind; target?: string; requestId?: string },
+  move: { turn: number; kind: BattleActionKind; target?: string; requestId?: string },
 ): Promise<ApiResult<BattlePayload>> {
   return request<BattlePayload>(
     `/api/battle/${encodeURIComponent(battleId)}/move`,
     jsonPost({
       turn: move.turn,
-      action: move.action,
-      ...(move.target ? { target: move.target } : {}),
+      action: { kind: move.kind, ...(move.target ? { target: move.target } : {}) },
       requestId: move.requestId ?? newRequestId(),
     }),
   );

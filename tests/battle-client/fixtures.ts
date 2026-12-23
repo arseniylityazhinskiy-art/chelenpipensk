@@ -1,6 +1,21 @@
-import type { BattleFighter, BattleView } from "@/lib/battle-client/types";
+import type { BattleAbility, BattleFighter, BattleView } from "@/lib/battle-client/types";
 
 /** Боец для тестов интерфейса: значения не важны, важна форма ответа API. */
+export function ability(overrides: Partial<BattleAbility> = {}): BattleAbility {
+  return {
+    name: "Пламенный удар",
+    category: "Урон",
+    cost: 1,
+    cooldown: 2,
+    remaining: 0,
+    ready: true,
+    usable: true,
+    reason: null,
+    requiresTarget: true,
+    ...overrides,
+  };
+}
+
 export function fighter(uid: string, overrides: Partial<BattleFighter> = {}): BattleFighter {
   return {
     uid,
@@ -8,13 +23,16 @@ export function fighter(uid: string, overrides: Partial<BattleFighter> = {}): Ba
     cardId: `C00${Number(uid.slice(-1)) + 1}`,
     characterId: "anton_mosalev",
     name: `Боец ${uid}`,
-    role: "striker",
+    rarity: "common",
     hp: 20,
     maxHp: 24,
     shield: 0,
     alive: true,
-    cooldown: 0,
+    defending: false,
+    atk: 6,
+    spd: 5,
     effects: [],
+    ability: ability(),
     ...overrides,
   };
 }
@@ -38,9 +56,10 @@ export function makeView(overrides: Partial<BattleView> = {}): BattleView {
       actorUid: "0-0",
       side: 0,
       round: 2,
-      canSpecial: true,
-      targets: ["1-0", "1-1"],
-      specialTargets: ["1-0", "1-1", "1-2"],
+      od: 2,
+      canAttack: true,
+      ability: ability(),
+      targets: { enemy: ["1-0", "1-1", "1-2"], ally: ["0-0", "0-1", "0-2"] },
     },
     outcome: null,
     summary: null,
@@ -59,7 +78,7 @@ export function finishedView(overrides: Partial<BattleView> = {}): BattleView {
     status: "finished",
     turn: null,
     outcome: "win_a",
-    summary: { winner: "win_a", rounds: 7, actions: 41, endedBy: "wipe", deaths: 4, hpLeftPct: [42.1, 0] },
+    summary: { winner: "win_a", rounds: 7, actions: 41, endedBy: "wipe", deaths: 4, hpLeft: [10, 0] },
     reward: { kind: "xp", amount: 30, xp: 130 },
     finishedAt: "2026-12-20T11:30:00.000Z",
     ...overrides,

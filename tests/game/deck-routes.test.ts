@@ -41,7 +41,7 @@ describe("deck HTTP routes", () => {
     vi.mocked(hasTrustedOrigin).mockReturnValue(true);
     vi.mocked(getCurrentPlayer).mockResolvedValue(player);
     vi.mocked(addCardToDeck).mockResolvedValue(undefined);
-    vi.mocked(getPlayerDeck).mockResolvedValue({ deckId: "owned-deck", catalogVersion: "1.5", count: 1, minimumSize: 15, isReady: false, cards: [], collection: [] });
+    vi.mocked(getPlayerDeck).mockResolvedValue({ deckId: "owned-deck", catalogVersion: "1.5", count: 1, minimumSize: 6, maximumSize: 10, isReady: false, cards: [], collection: [] });
     const response = await POST(request("POST", { cardId: "C001", deckId: "someone-elses-deck", playerId: "attacker" }));
     expect(response.status).toBe(200);
     expect(addCardToDeck).toHaveBeenCalledWith("from-session", "C001");
@@ -54,7 +54,7 @@ describe("deck HTTP routes", () => {
     vi.mocked(hasTrustedOrigin).mockReturnValue(true);
     vi.mocked(getCurrentPlayer).mockResolvedValue(player);
     vi.mocked(removeCardFromDeck).mockResolvedValue(undefined);
-    vi.mocked(getPlayerDeck).mockResolvedValue({ deckId: "owned-deck", catalogVersion: "1.5", count: 0, minimumSize: 15, isReady: false, cards: [], collection: [] });
+    vi.mocked(getPlayerDeck).mockResolvedValue({ deckId: "owned-deck", catalogVersion: "1.5", count: 0, minimumSize: 6, maximumSize: 10, isReady: false, cards: [], collection: [] });
     expect((await DELETE(request("DELETE", { cardId: "C001", deckId: "other-deck" }))).status).toBe(200);
     expect(removeCardFromDeck).toHaveBeenCalledWith("from-session", "C001");
   });

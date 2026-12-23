@@ -31,7 +31,7 @@ const BY_CODE: Record<string, BattleErrorInfo> = {
   },
   "invalid-team": {
     message: "Состав не проходит правила боя.",
-    hint: "Нужно три карты из колоды: три разных персонажа и не больше двух карт одной роли.",
+    hint: "Нужно три карты из колоды и не больше двух версий одного персонажа.",
     retryable: false,
     refresh: false,
   },
@@ -141,19 +141,8 @@ export function battleErrorInfo(
   if (code === "stale-turn" && typeof details.turnNo === "number") {
     return { ...known, hint: `Состояние обновлено (ход ${details.turnNo}), попробуй ещё раз.` };
   }
-  if (code === "invalid-move" && details.reason === "способность недоступна") {
-    return {
-      ...known,
-      message: "Способность ещё перезаряжается.",
-      hint: "Используй базовую атаку или подожди восстановления.",
-    };
-  }
-  if (code === "invalid-move" && details.reason === "недопустимая цель") {
-    return {
-      ...known,
-      message: "Эту цель выбрать нельзя.",
-      hint: "Провокация заставляет бить другого бойца — выбери цель из подсвеченных.",
-    };
+  if (code === "invalid-move" && details.reason) {
+    return { ...known, hint: details.reason };
   }
   if (code === "invalid-team" && details.reason) {
     return { ...known, hint: details.reason };

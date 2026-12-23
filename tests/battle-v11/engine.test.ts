@@ -1,0 +1,349 @@
+import { describe, expect, it } from "vitest";
+import {
+  BattleRuleError,
+  abilityState,
+  applyAction,
+  createBattle,
+  effectiveAtk,
+  effectiveSpd,
+  summary,
+  type BattleAction,
+  type BattleState,
+  type FighterState,
+} from "@/lib/battle/v11";
+
+function battle(teamA: string[], teamB: string[], seed = "test-seed"): BattleState {
+  return createBattle({ seed, teamA, teamB });
+}
+
+function act(state: BattleState, action: BattleAction, uid = state.activeUid as string): BattleState {
+  return applyAction(state, uid, action);
+}
+
+function pass(state: BattleState): void {
+  applyAction(state, state.activeUid as string, { kind: "pass" });
+}
+
+function untilActive(state: BattleState, uid: string): void {
+  let guard = 0;
+  while (state.status === "active" && state.activeUid !== uid && guard < 400) {
+    pass(state);
+    guard += 1;
+  }
+  expect(state.activeUid, `не дошли до хода ${uid}`).toBe(uid);
+}
+
+function fighter(state: BattleState, uid: string): FighterState {
+  const found = state.fighters[uid];
+  if (!found) throw new Error(`нет бойца ${uid}`);
+  return found;
+}
+
+// Составы подобраны так, чтобы персонажи не повторялись больше двух раз.
+const A = ["C005", "C016", "C006"]; // Феоктистов, Полушин, Юдаев
+const B = ["C012", "C031", "C011"]; // Козленко, Мосалев, Козленко
+
+describe("движок v1.1: создание боя и очередь", () => {
+  it("создаёт бой 3 на 3 и сортирует очередь по SPD", () => {
+    const state = battle(A, B);
+    expect(Object.keys(state.fighters)).toHaveLength(6);
+    expect(state.round).toBe(1);
+    expect(state.activeUid).toBe("0-0"); // C005, SPD 8
+    const spds = state.order.map((uid) => effectiveSpd(fighter(state, uid)));
+    expect(spds).toEqual([...spds].sort((left, right) => right - left));
+    expect(state.od).toBe(2);
+  });
+
+  it("фиксирует порядок на раунд, даже если SPD меняется внутри раунда", () => {
+    const state = battle(A, B);
+    const order = [...state.order];
+    act(state, { kind: "ability" }); // C005 даёт себе +2 SPD
+    expect(state.order).toEqual(order);
+    expect(effectiveSpd(fighter(state, "0-0"))).toBe(10);
+  });
+
+  it("требует ровно три карты и не больше двух версий одного персонажа", () => {
+    expect(() => battle(["C001", "C002"], B)).toThrow(BattleRuleError);
+    expect(() => battle(["C001", "C002", "C003"], B)).toThrow(/версий одного персонажа/);
+    expect(() => battle(["C001", "C002", "C012"], B)).not.toThrow();
+  });
+});
+
+describe("движок v1.1: ОД и действия", () => {
+  it("обычная атака наносит ровно текущий ATK, за ход их две", () => {
+    const state = battle(A, B);
+    act(state, { kind: "attack", target: "1-0" }); // C012: 25 − 9 = 16
+    expect(fighter(state, "1-0").hp).toBe(16);
+    expect(state.od).toBe(1);
+    act(state, { kind: "attack", target: "1-0" });
+    expect(fighter(state, "1-0").hp).toBe(7);
+    expect(state.activeUid).not.toBe("0-0");
+  });
+
+  it("способность за 2 ОД занимает весь ход", () => {
+    const state = battle(A, B);
+    act(state, { kind: "ability" });
+    expect(state.activeUid).toBe("1-0"); // ход перешёл к C012
+    expect(fighter(state, "0-0").cooldownReadyTurn).toBe(6); // ход 1 + КД 4 + 1
+  });
+
+  it("одну и ту же способность нельзя использовать дважды за ход", () => {
+    const state = battle(A, B);
+    untilActive(state, "0-1"); // C016, способность за 1 ОД
+    act(state, { kind: "ability", target: "1-0" });
+    expect(state.od).toBe(1);
+    expect(() => act(state, { kind: "ability", target: "1-0" })).toThrow(/дважды/);
+    expect(state.od).toBe(1);
+  });
+
+  it("пропуск хода завершает ход сразу", () => {
+    const state = battle(A, B);
+    pass(state);
+    expect(state.activeUid).toBe("1-0");
+    expect(state.od).toBe(2);
+  });
+
+  it("неверная цель отклоняется, ОД не списываются", () => {
+    const state = battle(A, B);
+    untilActive(state, "0-1"); // C016, способность «7 урона врагу»
+    const od = state.od;
+    expect(() => act(state, { kind: "ability", target: "0-0" })).toThrow(/живым противником/);
+    expect(state.od).toBe(od);
+  });
+});
+
+describe("движок v1.1: перезарядка", () => {
+  it("КД 2: способность недоступна два собственных хода и открывается на третий", () => {
+    const state = battle(A, B);
+    untilActive(state, "0-1"); // ход N
+    act(state, { kind: "ability", target: "1-0" });
+    act(state, { kind: "attack", target: "1-0" });
+
+    untilActive(state, "0-1"); // ход N+1
+    expect(abilityState(state, fighter(state, "0-1")).ready).toBe(false);
+    pass(state);
+
+    untilActive(state, "0-1"); // ход N+2
+    expect(abilityState(state, fighter(state, "0-1")).ready).toBe(false);
+    pass(state);
+
+    untilActive(state, "0-1"); // ход N+3
+    expect(abilityState(state, fighter(state, "0-1")).ready).toBe(true);
+  });
+});
+
+describe("движок v1.1: защита и щиты", () => {
+  it("защита снижает следующее попадание на 30 % с округлением вверх и снимается", () => {
+    const state = battle(A, B); // C005: ATK 9; C012: HP 25
+    act(state, { kind: "ability" }); // ход C005: горение на C012, +2 SPD союзникам
+    untilActive(state, "1-0"); // ход C012: горение 2 → 23 HP
+    expect(fighter(state, "1-0").hp).toBe(23);
+    act(state, { kind: "defend" });
+    act(state, { kind: "attack", target: "0-0" });
+    expect(fighter(state, "0-0").hp).toBe(29); // 35 − 6
+
+    untilActive(state, "0-0");
+    act(state, { kind: "attack", target: "1-0" }); // 9 × 0,7 = 6,3 → 7
+    expect(fighter(state, "1-0").hp).toBe(16);
+    act(state, { kind: "attack", target: "1-0" }); // защита уже снята
+    expect(fighter(state, "1-0").hp).toBe(7);
+  });
+
+  it("защита снимается даже если весь урон поглотил щит", () => {
+    const state = battle(A, B);
+    act(state, { kind: "ability" });
+    untilActive(state, "1-0");
+    expect(fighter(state, "1-0").hp).toBe(23); // горение 2
+    act(state, { kind: "defend" });
+    act(state, { kind: "ability", target: "1-0" }); // щит 5 на себя
+    expect(fighter(state, "1-0").shield).toBe(5);
+
+    untilActive(state, "0-0");
+    act(state, { kind: "attack", target: "1-0" }); // 7 → щит 5, HP −2
+    expect(fighter(state, "1-0").shield).toBe(0);
+    expect(fighter(state, "1-0").hp).toBe(21);
+    expect(fighter(state, "1-0").defending).toBe(false);
+
+    act(state, { kind: "attack", target: "1-0" }); // защита снята: полные 9
+    expect(fighter(state, "1-0").hp).toBe(12);
+  });
+
+  it("щит заменяется только строго большим значением", () => {
+    // C048 — щит 6 союзнику, C057 — щит 4 союзнику, C012 — цель
+    const state = battle(A, ["C048", "C057", "C012"]);
+    act(state, { kind: "ability" }); // ход C005
+    fighter(state, "1-2").shield = 6; // у C012 уже щит 6
+    fighter(state, "1-1").shield = 4; // у C057 щит 4
+
+    untilActive(state, "1-0"); // C048: щит 6 на C057 — строго больше 4
+    act(state, { kind: "ability", target: "1-1" });
+    expect(fighter(state, "1-1").shield).toBe(6);
+
+    untilActive(state, "1-1"); // C057: щит 4 на C012 — меньше 6
+    act(state, { kind: "ability", target: "1-2" });
+    expect(fighter(state, "1-2").shield).toBe(6);
+  });
+});
+
+describe("движок v1.1: эффекты", () => {
+  it("горение наносит 2 урона и игнорирует щит и защиту", () => {
+    const state = battle(A, B);
+    const target = fighter(state, "1-0");
+    target.shield = 5;
+    target.defending = true;
+    target.effects.push({ id: "burn", value: 2, turns: 2, appliedOnOwnTurn: false });
+
+    untilActive(state, "1-0");
+    expect(target.hp).toBe(23); // 25 − 2
+    expect(target.shield).toBe(5);
+    expect(target.defending).toBe(true);
+  });
+
+  it("яд бьёт по 1 за стак, стаки ограничены тремя", () => {
+    const state = battle(A, ["C006", "C031", "C011"]);
+    const target = fighter(state, "0-0");
+    target.effects.push({ id: "poison", value: 3, turns: 2, appliedOnOwnTurn: false });
+
+    untilActive(state, "1-0"); // C006 (яд)
+    act(state, { kind: "ability", target: "0-0" });
+    expect(target.effects.find((effect) => effect.id === "poison")?.value).toBe(3);
+
+    untilActive(state, "0-0");
+    expect(target.hp).toBe(32); // 35 − 3
+  });
+
+  it("регенерация восстанавливает 3 HP и не превышает максимум", () => {
+    const state = battle(["C030", "C016", "C006"], B); // C030 — лечение 8 + регенерация 3
+    const caster = fighter(state, "0-0");
+    caster.hp = caster.maxHp - 1;
+    untilActive(state, "0-0");
+    act(state, { kind: "ability", target: "0-0" });
+
+    expect(caster.hp).toBe(caster.maxHp);
+    expect(caster.effects.find((effect) => effect.id === "regen")?.turns).toBe(2);
+  });
+
+  it("усиление SPD действует два собственных хода и затем исчезает", () => {
+    const state = battle(["C073", "C016", "C006"], B); // C073 — SPD +2 союзнику
+    untilActive(state, "0-0");
+    act(state, { kind: "ability", target: "0-0" });
+    expect(effectiveSpd(fighter(state, "0-0"))).toBe(9);
+    pass(state); // закрываем ход
+
+    untilActive(state, "0-0"); // N+1
+    expect(effectiveSpd(fighter(state, "0-0"))).toBe(9);
+    pass(state);
+
+    untilActive(state, "0-0"); // N+2
+    expect(effectiveSpd(fighter(state, "0-0"))).toBe(9);
+    pass(state);
+
+    untilActive(state, "0-0"); // N+3
+    expect(effectiveSpd(fighter(state, "0-0"))).toBe(7);
+    expect(fighter(state, "0-0").effects.some((effect) => effect.id === "spdup")).toBe(false);
+  });
+
+  it("ослабление и замедление меняют ATK и SPD на −2", () => {
+    const state = battle(["C038", "C016", "C006"], B);
+    untilActive(state, "0-0");
+    act(state, { kind: "ability", target: "1-0" }); // weaken 2 + slow 2
+    expect(effectiveAtk(fighter(state, "1-0"))).toBe(4); // 6 − 2
+    expect(effectiveSpd(fighter(state, "1-0"))).toBe(3); // 5 − 2
+  });
+
+  it("смерть в начале хода от горения отменяет яд, регенерацию и ОД", () => {
+    const state = battle(A, B);
+    const victim = fighter(state, "1-0");
+    victim.hp = 2;
+    victim.effects.push({ id: "burn", value: 2, turns: 2, appliedOnOwnTurn: false });
+    victim.effects.push({ id: "regen", value: 3, turns: 2, appliedOnOwnTurn: false });
+
+    untilActive(state, "1-1"); // ход 1-0 пропущен: смерть от горения
+    expect(victim.alive).toBe(false);
+    expect(victim.hp).toBe(0);
+    expect(fighter(state, "1-1").hp).toBe(fighter(state, "1-1").maxHp);
+  });
+});
+
+describe("движок v1.1: массовый урон, комбо и G1", () => {
+  it("массовый урон применяется одновременно: все цели выбывают в один момент", () => {
+    const state = battle(["C054", "C016", "C006"], B); // C054 — 5 урона всем врагам
+    for (const uid of ["1-0", "1-1", "1-2"]) fighter(state, uid).hp = 5;
+    untilActive(state, "0-0");
+    act(state, { kind: "ability" });
+    expect(fighter(state, "1-0").alive).toBe(false);
+    expect(fighter(state, "1-1").alive).toBe(false);
+    expect(fighter(state, "1-2").alive).toBe(false);
+    expect(state.status).toBe("finished");
+    expect(state.winner).toBe(0);
+    expect(summary(state).deaths).toBe(3);
+  });
+
+  it("C005: сначала SPD +2 всем живым союзникам (включая кастера), затем горение врагам", () => {
+    const state = battle(["C005", "C012", "C016"], ["C001", "C006", "C011"]);
+    act(state, { kind: "ability" });
+    for (const uid of ["0-0", "0-1", "0-2"]) {
+      expect(effectiveSpd(fighter(state, uid)), uid).toBe(fighter(state, uid).baseSpd + 2);
+    }
+    for (const uid of ["1-0", "1-1", "1-2"]) {
+      expect(fighter(state, uid).effects.some((effect) => effect.id === "burn"), uid).toBe(true);
+    }
+    const effects = state.log.filter((entry) => entry.type === "effect");
+    const lastSpd = effects.map((entry) => entry.effect).lastIndexOf("spdup");
+    const firstBurn = effects.findIndex((entry) => entry.effect === "burn");
+    expect(lastSpd).toBeGreaterThan(-1);
+    expect(firstBurn).toBeGreaterThan(lastSpd);
+  });
+
+  it("массовый щит («все живые союзники») включает применяющего (G1)", () => {
+    const state = battle(["C058", "C012", "C016"], B);
+    untilActive(state, "0-0");
+    act(state, { kind: "ability" });
+    for (const uid of ["0-0", "0-1", "0-2"]) {
+      expect(fighter(state, uid).shield, uid).toBe(5);
+    }
+  });
+
+  it("одиночный щит можно наложить на себя как на союзника", () => {
+    const state = battle(["C001", "C012", "C016"], B);
+    untilActive(state, "0-0");
+    act(state, { kind: "ability", target: "0-0" });
+    expect(fighter(state, "0-0").shield).toBe(5);
+  });
+});
+
+describe("движок v1.1: завершение боя", () => {
+  it("после 20 раундов при равном HP фиксируется ничья", () => {
+    const team = ["C001", "C006", "C011"];
+    const state = battle(team, team, "draw-seed");
+    let guard = 0;
+    while (state.status === "active" && guard < 400) {
+      pass(state);
+      guard += 1;
+    }
+    expect(state.status).toBe("finished");
+    expect(state.round).toBe(20);
+    expect(state.endedBy).toBe("rounds");
+    expect(state.winner).toBe("draw");
+  });
+
+  it("после 20 раундов побеждает сторона с большим суммарным HP", () => {
+    const state = battle(["C005", "C016", "C006"], ["C012", "C031", "C011"], "hp-seed");
+    let guard = 0;
+    while (state.status === "active" && guard < 400) {
+      const uid = state.activeUid as string;
+      if (uid === "0-0") {
+        try {
+          applyAction(state, uid, { kind: "attack", target: "1-0" });
+        } catch {
+          pass(state);
+        }
+        continue;
+      }
+      pass(state);
+      guard += 1;
+    }
+    expect(state.status).toBe("finished");
+    expect(state.winner).toBe(0);
+  });
+});
