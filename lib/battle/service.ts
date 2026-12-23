@@ -1,0 +1,1262 @@
+import "server-only";
+import { randomBytes, randomUUID } from "node:crypto";
+import type { Pool, PoolClient } from "pg";
+import catalog from "@/lib/catalog.json";
+import { getPool } from "@/lib/db";
+import type { CurrentPlayer } from "@/lib/auth/session";
+import type {
+  BattleAbility,
+  BattleFighter,
+  BattleHistoryEntry,
+  BattleIntent,
+  BattleLogEntry,
+  BattleMode,
+  BattleOutcomeKind,
+  BattleStatus,
+  BattleSummary,
+  BattleTurn,
+  BattleView,
+  FighterEffect,
+} from "@/lib/battle-client/types";
+import {
+  BattleRuleError,
+  abilityState,
+  abilityTargetKind,
+  applyAction,
+  cardOf,
+  chooseAiAction,
+  createBattle as createEngineBattle,
+  effectiveAtk,
+  effectiveSpd,
+  replayBattle,
+  summary,
+  TEAM_SIZE,
+  type BattleAction,
+  type BattleState,
+  type FighterState,
+  type StoredAction,
+} from "./v11";
+import { opponentTeam } from "./v11/opponent";
+import { CARD_V11_BY_ID } from "./v11/cards";
+
+/**
+ * Серверная служба боёв v1.1.
+ *
+ * Все расчёты выполняются здесь: клиент присылает только намерение
+ * (`attack` / `ability` / `defend` / `pass` и uid цели). Состояние боя в базе
+ * не хранится — оно восстанавливается из seed и журнала действий, поэтому
+ * сохранение и восстановление партии полностью детерминированы.
+ *
+ * Защита от подделок и гонок:
+ *   1) `FOR UPDATE` строки партии сериализует ходы одной партии;
+ *   2) `FOR UPDATE` строки игрока не даёт завести второй незавершённый бой;
+ *   3) уникальные индексы (`battle_actions(session_id, turn_no)`,
+ *      `battle_actions(session_id, request_id)`, частичные индексы активных
+ *      партий, `battle_rewards`) отсекают повторы на уровне данных.
+ *
+ * Награда — только опыт; начисление вынесено в `awardXp` и ограничено
+ * утверждённым дневным потолком по UTC-суткам.
+ */
+
+export const BATTLE_MODES = ["pve", "pvp"] as const;
+
+export const BATTLE_STATUSES = ["waiting", "active", "finished", "abandoned", "expired"] as const;
+
+/** Срок жизни незавершённой партии. Продлевается каждым ходом. */
+export const BATTLE_TTL_SECONDS = {
+  pve: 2 * 60 * 60,
+  pvpWaiting: 10 * 60,
+  pvpActive: 2 * 60 * 60,
+} as const;
+
+/**
+ * Единственная награда за бой — опыт. Наборы и карты не выдаются.
+ *
+ * Значения утверждены владельцем проекта: победа 30, ничья 25, поражение 20.
+ * Порядок величин задан правилом «участие тоже ценно»: проигравший получает
+ * меньше победителя, но не в разы, поэтому договорные PvP-обмены победами не
+ * выгоднее честной игры. Потолок — 300 XP за сутки UTC.
+ */
+export const BATTLE_XP = {
+  win: 30,
+  draw: 25,
+  loss: 20,
+  dailyCap: 300,
+} as const;
+
+/** Предохранитель: столько действий ИИ сервер сделает за один запрос максимум. */
+const MAX_COMPUTER_ACTIONS = 64;
+
+/** Сколько последних записей журнала отдаётся клиенту. */
+export const BATTLE_LOG_LIMIT = 40;
+
+/** Минимальный размер колоды для PvP (Freeze §4, Combat Spec §5). */
+export const PVP_MIN_DECK_SIZE = 6;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CARD_ID_PATTERN = /^C\d{3}$/;
+const UID_PATTERN = /^[01]-[0-2]$/;
+
+export type BattleErrorCode =
+  | "not-found"
+  | "not-a-participant"
+  | "in-progress"
+  | "not-started"
+  | "finished"
+  | "expired"
+  | "not-your-turn"
+  | "stale-turn"
+  | "invalid-move"
+  | "invalid-team"
+  | "invalid-mode"
+  | "invalid-request"
+  | "no-waiting-battle";
+
+export class BattleError extends Error {
+  constructor(
+    readonly code: BattleErrorCode,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(code);
+    this.name = "BattleError";
+  }
+}
+
+export class BattleIntegrityError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BattleIntegrityError";
+  }
+}
+
+export type BattlePlayerView = { id: string; displayName: string };
+
+export type BattlePayload = { battle: BattleView; replayed?: boolean };
+
+export type CreateBattleInput = { mode: BattleMode; cards: string[] };
+export type JoinBattleInput = { cards: string[]; sessionId?: string };
+export type SubmitMoveInput = {
+  /** Номер последнего действия, который видел клиент. */
+  turn: number;
+  action: { kind: BattleIntent["kind"]; target?: string };
+  requestId: string;
+};
+
+type SessionRow = {
+  id: string;
+  mode: BattleMode;
+  status: BattleStatus;
+  catalogVersion: string;
+  playerA: string;
+  playerB: string | null;
+  teamA: unknown;
+  teamB: unknown;
+  seed: string;
+  turnNo: number;
+  outcome: BattleOutcomeKind | null;
+  result: unknown;
+  expiresAt: Date;
+  createdAt: Date;
+  finishedAt: Date | null;
+};
+
+type ActionRow = { turnNo: number; side: number; requestId: string; decision: unknown };
+type StoredActionRow = { uid: string; action: { kind: BattleIntent["kind"]; target?: string } };
+type RewardRow = { amount: number; xp: number };
+type PlayerRow = { id: string; displayName: string };
+
+const SESSION_COLUMNS = `id::text AS id,
+         mode,
+         status,
+         catalog_version AS "catalogVersion",
+         player_a::text AS "playerA",
+         player_b::text AS "playerB",
+         team_a AS "teamA",
+         team_b AS "teamB",
+         seed,
+         turn_no AS "turnNo",
+         outcome,
+         result,
+         expires_at AS "expiresAt",
+         created_at AS "createdAt",
+         finished_at AS "finishedAt"`;
+
+type Queryable = Pick<Pool, "query">;
+
+function cardIdsOf(value: unknown): string[] {
+  if (!Array.isArray(value)) throw new BattleIntegrityError("состав боя испорчен");
+  return value.map((entry) => {
+    const cardId = typeof entry === "object" && entry !== null ? (entry as { cardId?: unknown }).cardId : undefined;
+    if (typeof cardId !== "string" || !CARD_V11_BY_ID[cardId]) {
+      throw new BattleIntegrityError("состав боя испорчен");
+    }
+    return cardId;
+  });
+}
+
+function teamJson(team: readonly string[]): string {
+  return JSON.stringify(team.map((cardId) => ({ cardId })));
+}
+
+export function normalizeCards(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length !== TEAM_SIZE) {
+    throw new BattleError("invalid-team", { reason: `нужно ровно ${TEAM_SIZE} карты` });
+  }
+  const cards = value.map((entry) => {
+    if (typeof entry !== "string" || !CARD_ID_PATTERN.test(entry) || !CARD_V11_BY_ID[entry]) {
+      throw new BattleError("invalid-team", { reason: "некорректный идентификатор карты" });
+    }
+    return entry;
+  });
+  if (new Set(cards).size !== cards.length) {
+    throw new BattleError("invalid-team", { reason: "карты в составе повторяются" });
+  }
+  return cards;
+}
+
+export function normalizeMode(value: unknown): BattleMode {
+  if (value === "pve" || value === "pvp") return value;
+  throw new BattleError("invalid-mode");
+}
+
+/** Разбор намерения: единственное, что клиент присылает по игровой логике. */
+export function normalizeIntent(value: unknown): BattleIntent {
+  if (typeof value !== "object" || value === null) throw new BattleError("invalid-request", { reason: "action" });
+  const record = value as Record<string, unknown>;
+  const kind = record.kind;
+  if (kind !== "attack" && kind !== "ability" && kind !== "defend" && kind !== "pass") {
+    throw new BattleError("invalid-request", { reason: "action" });
+  }
+  const target = record.target;
+  if (target !== undefined && (typeof target !== "string" || !UID_PATTERN.test(target))) {
+    throw new BattleError("invalid-request", { reason: "target" });
+  }
+  if (target !== undefined && (kind === "defend" || kind === "pass")) {
+    throw new BattleError("invalid-request", { reason: "target" });
+  }
+  return target === undefined ? { kind } : { kind, target };
+}
+
+function requireUuid(value: unknown, code: "invalid-request" | "not-found"): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) throw new BattleError(code);
+  return value;
+}
+
+export function normalizeRequestId(value: unknown): string {
+  return requireUuid(value, "invalid-request");
+}
+
+function sideOf(row: SessionRow, playerId: string): 0 | 1 | null {
+  if (row.playerA === playerId) return 0;
+  if (row.playerB === playerId) return 1;
+  return null;
+}
+
+function xpForOutcome(outcome: BattleOutcomeKind, side: 0 | 1): number {
+  if (outcome === "draw") return BATTLE_XP.draw;
+  const winnerSide = outcome === "win_a" ? 0 : 1;
+  return winnerSide === side ? BATTLE_XP.win : BATTLE_XP.loss;
+}
+
+async function lockPlayer(client: PoolClient, playerId: string): Promise<void> {
+  const result = await client.query(`SELECT id FROM public.players WHERE id = $1 FOR UPDATE`, [playerId]);
+  if (result.rowCount === 0) throw new BattleError("not-found");
+}
+
+async function expirePlayerBattles(queryable: Queryable, playerId: string): Promise<void> {
+  await queryable.query(
+    `UPDATE public.battle_sessions
+        SET status = 'expired', finished_at = now(), updated_at = now()
+      WHERE (player_a = $1 OR player_b = $1)
+        AND status IN ('waiting', 'active')
+        AND expires_at <= now()`,
+    [playerId],
+  );
+}
+
+/** Уборка просроченных партий по всему кластеру (cron/обслуживание). */
+export async function expireBattles(pool: Pool = getPool(), limit = 500): Promise<number> {
+  const result = await pool.query(
+    `UPDATE public.battle_sessions
+        SET status = 'expired', finished_at = now(), updated_at = now()
+      WHERE id IN (
+        SELECT id FROM public.battle_sessions
+         WHERE status IN ('waiting', 'active') AND expires_at <= now()
+         ORDER BY expires_at
+         LIMIT $1
+      )`,
+    [limit],
+  );
+  return result.rowCount ?? 0;
+}
+
+async function findUnfinished(client: PoolClient, playerId: string): Promise<string | null> {
+  const result = await client.query<{ id: string }>(
+    `SELECT id::text AS id
+       FROM public.battle_sessions
+      WHERE (player_a = $1 OR player_b = $1)
+        AND status IN ('waiting', 'active')
+      ORDER BY created_at DESC
+      LIMIT 1`,
+    [playerId],
+  );
+  return result.rows[0]?.id ?? null;
+}
+
+async function deckSize(client: PoolClient, playerId: string): Promise<number> {
+  const result = await client.query<{ count: number }>(
+    `SELECT count(*)::int AS count
+       FROM public.player_deck_cards AS dc
+       JOIN public.player_decks AS d ON d.id = dc.deck_id
+      WHERE d.player_id = $1 AND d.catalog_version = $2`,
+    [playerId, catalog.version],
+  );
+  return Number(result.rows[0]?.count ?? 0);
+}
+
+/** Карты команды обязаны лежать в колоде игрока и принадлежать ему. */
+async function resolveTeam(client: PoolClient, playerId: string, cardIds: string[]): Promise<string[]> {
+  try {
+    createEngineBattle({ seed: "team-check", teamA: cardIds, teamB: cardIds });
+  } catch (error) {
+    throw new BattleError("invalid-team", {
+      reason: error instanceof Error ? error.message : "состав не проходит правила",
+    });
+  }
+
+  const result = await client.query<{ cardId: string }>(
+    `SELECT dc.card_id AS "cardId"
+       FROM public.player_deck_cards AS dc
+       JOIN public.player_decks AS d ON d.id = dc.deck_id
+       JOIN public.player_collection AS pc
+         ON pc.player_id = d.player_id
+        AND pc.catalog_version = d.catalog_version
+        AND pc.card_id = dc.card_id
+      WHERE d.player_id = $1
+        AND d.catalog_version = $2
+        AND pc.quantity > 0
+        AND dc.card_id = ANY($3::text[])`,
+    [playerId, catalog.version, cardIds],
+  );
+
+  if ((result.rowCount ?? 0) !== cardIds.length) {
+    throw new BattleError("invalid-team", { reason: "карты должны быть в колоде игрока" });
+  }
+  return cardIds;
+}
+
+async function loadSessionRow(queryable: Queryable, sessionId: string): Promise<SessionRow | null> {
+  const result = await queryable.query<SessionRow>(
+    `SELECT ${SESSION_COLUMNS} FROM public.battle_sessions WHERE id = $1`,
+    [sessionId],
+  );
+  return result.rows[0] ?? null;
+}
+
+async function lockSessionRow(client: PoolClient, sessionId: string): Promise<SessionRow | null> {
+  const result = await client.query<SessionRow>(
+    `SELECT ${SESSION_COLUMNS} FROM public.battle_sessions WHERE id = $1 FOR UPDATE`,
+    [sessionId],
+  );
+  return result.rows[0] ?? null;
+}
+
+async function loadActions(queryable: Queryable, sessionId: string): Promise<ActionRow[]> {
+  const result = await queryable.query<ActionRow>(
+    `SELECT turn_no AS "turnNo", side, request_id AS "requestId", decision
+       FROM public.battle_actions
+      WHERE session_id = $1
+      ORDER BY turn_no`,
+    [sessionId],
+  );
+  return result.rows.map((row) => ({ ...row, turnNo: Number(row.turnNo), side: Number(row.side) }));
+}
+
+function parseStoredAction(value: unknown): StoredActionRow {
+  if (typeof value !== "object" || value === null) throw new BattleIntegrityError("действие испорчено");
+  const record = value as Record<string, unknown>;
+  const uid = record.uid;
+  const action = record.action;
+  if (typeof uid !== "string" || !UID_PATTERN.test(uid)) throw new BattleIntegrityError("действие испорчено");
+  if (typeof action !== "object" || action === null) throw new BattleIntegrityError("действие испорчено");
+  const kind = (action as Record<string, unknown>).kind;
+  const target = (action as Record<string, unknown>).target;
+  if (kind !== "attack" && kind !== "ability" && kind !== "defend" && kind !== "pass") {
+    throw new BattleIntegrityError("действие испорчено");
+  }
+  if (target !== undefined && (typeof target !== "string" || !UID_PATTERN.test(target))) {
+    throw new BattleIntegrityError("действие испорчено");
+  }
+  return { uid, action: target === undefined ? { kind } : { kind, target } };
+}
+
+function storedActions(rows: readonly ActionRow[]): StoredAction[] {
+  return rows.map((row) => {
+    const parsed = parseStoredAction(row.decision);
+    return { uid: parsed.uid, action: parsed.action as BattleAction };
+  });
+}
+
+async function insertAction(
+  client: PoolClient,
+  sessionId: string,
+  turnNo: number,
+  side: 0 | 1,
+  requestId: string,
+  uid: string,
+  action: BattleAction,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.battle_actions (session_id, turn_no, side, request_id, decision)
+     VALUES ($1, $2, $3, $4, $5::jsonb)`,
+    [sessionId, turnNo, side, requestId, JSON.stringify({ uid, action })],
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Восстановление и публичное состояние                                */
+/* ------------------------------------------------------------------ */
+
+function restoreBattle(seed: string, teamA: string[], teamB: string[], actions: readonly ActionRow[]): BattleState {
+  const replay = replayBattle({ seed, teamA, teamB, actions: storedActions(actions) });
+  if (replay.problem) {
+    throw new BattleIntegrityError(`журнал действий испорчен: ${replay.problem.message}`);
+  }
+  return replay.state;
+}
+
+function abilityView(state: BattleState, fighter: FighterState, active: boolean): BattleAbility {
+  const card = cardOf(fighter.cardId);
+  const info = abilityState(state, fighter);
+  const remaining = Math.max(0, fighter.cooldownReadyTurn - fighter.turnsTaken - 1);
+  return {
+    name: card.name,
+    category: card.ability.category,
+    cost: card.ability.cost,
+    cooldown: card.ability.cooldown,
+    remaining,
+    ready: remaining === 0,
+    usable: active ? info.usable : false,
+    reason: active ? info.reason : null,
+    requiresTarget: abilityTargetKind(card.ability) !== null,
+  };
+}
+
+function fighterView(state: BattleState, fighter: FighterState, active: boolean): BattleFighter {
+  const effects: FighterEffect[] = fighter.effects.map((effect) => ({
+    id: effect.id,
+    value: effect.value,
+    turns: effect.turns,
+  }));
+  return {
+    uid: fighter.uid,
+    side: fighter.side,
+    cardId: fighter.cardId,
+    characterId: cardOf(fighter.cardId).characterId,
+    name: fighter.name,
+    rarity: cardOf(fighter.cardId).rarity,
+    hp: fighter.hp,
+    maxHp: fighter.maxHp,
+    shield: fighter.shield,
+    alive: fighter.alive,
+    defending: fighter.defending,
+    atk: effectiveAtk(fighter),
+    spd: effectiveSpd(fighter),
+    effects,
+    ability: abilityView(state, fighter, active && state.activeUid === fighter.uid),
+  };
+}
+
+function turnView(state: BattleState): BattleTurn | null {
+  if (state.status !== "active" || !state.activeUid) return null;
+  const actor = state.fighters[state.activeUid];
+  if (!actor) return null;
+  const enemies = Object.values(state.fighters)
+    .filter((fighter) => fighter.alive && fighter.side !== actor.side)
+    .map((fighter) => fighter.uid);
+  const allies = Object.values(state.fighters)
+    .filter((fighter) => fighter.alive && fighter.side === actor.side)
+    .map((fighter) => fighter.uid);
+  return {
+    actorUid: actor.uid,
+    side: actor.side,
+    round: state.round,
+    od: state.od,
+    canAttack: state.od >= 1 && enemies.length > 0,
+    ability: abilityView(state, actor, true),
+    targets: {
+      // Списки всегда содержат всех живых противников и союзников: базовой
+      // атаке нужны противники независимо от цели способности, а способность
+      // сама проверяет допустимый вид цели на сервере.
+      enemy: enemies,
+      ally: allies,
+    },
+  };
+}
+
+function outcomeKind(winner: BattleState["winner"]): BattleOutcomeKind | null {
+  if (winner === null) return null;
+  if (winner === "draw") return "draw";
+  return winner === 0 ? "win_a" : "win_b";
+}
+
+function summaryView(state: BattleState, actions: number): BattleSummary {
+  const base = summary(state);
+  return {
+    winner: outcomeKind(base.winner),
+    rounds: base.rounds,
+    actions,
+    endedBy: base.endedBy,
+    deaths: base.deaths,
+    hpLeft: base.hpLeft,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* XP (не менялся)                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Сколько боевого опыта игрок уже получил за текущие сутки UTC.
+ *
+ * Границы суток считаются по UTC, а не по `TimeZone` сессии PostgreSQL:
+ * `now() AT TIME ZONE 'UTC'` даёт настенное время UTC, `date_trunc('day', …)`
+ * отрезает от него полночь, а обратное `AT TIME ZONE 'UTC'` превращает её в
+ * `timestamptz`. Без этих преобразований `date_trunc('day', now())` зависел бы
+ * от настройки сервера и лимит сбрасывался бы не в 00:00 UTC.
+ */
+async function battleXpToday(client: Queryable, playerId: string): Promise<number> {
+  const result = await client.query<{ earned: number }>(
+    `SELECT COALESCE(sum(amount), 0)::int AS earned
+       FROM public.battle_rewards
+      WHERE player_id = $1
+        AND reward_kind = 'xp'
+        AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
+    [playerId],
+  );
+  return Number(result.rows[0]?.earned ?? 0);
+}
+
+async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutcomeKind): Promise<void> {
+  const participants: { playerId: string; side: 0 | 1 }[] =
+    row.mode === "pve"
+      ? [{ playerId: row.playerA, side: 0 }]
+      : row.playerB
+        ? [
+            { playerId: row.playerA, side: 0 },
+            { playerId: row.playerB, side: 1 },
+          ]
+        : [];
+
+  for (const participant of participants) {
+    const base = xpForOutcome(outcome, participant.side);
+    const amount = Math.min(base, BATTLE_XP.dailyCap - (await battleXpToday(client, participant.playerId)));
+    if (amount <= 0) continue;
+
+    const inserted = await client.query(
+      `INSERT INTO public.battle_rewards (session_id, player_id, request_id, reward_kind, amount)
+       VALUES ($1, $2, $3, 'xp', $4)
+       ON CONFLICT (session_id, player_id, reward_kind) DO NOTHING
+       RETURNING id`,
+      [row.id, participant.playerId, randomUUID(), amount],
+    );
+    if ((inserted.rowCount ?? 0) > 0) {
+      await client.query(`UPDATE public.players SET xp = xp + $2, updated_at = now() WHERE id = $1`, [
+        participant.playerId,
+        amount,
+      ]);
+    }
+  }
+}
+
+async function finishSession(
+  client: PoolClient,
+  row: SessionRow,
+  turnNo: number,
+  state: BattleState,
+): Promise<void> {
+  const outcome = outcomeKind(state.winner);
+  if (!outcome) throw new BattleIntegrityError("бой завершился без исхода");
+  await client.query(
+    `UPDATE public.battle_sessions
+        SET status = 'finished',
+            outcome = $2,
+            result = $3::jsonb,
+            turn_no = $4,
+            finished_at = now(),
+            updated_at = now()
+      WHERE id = $1`,
+    [row.id, outcome, JSON.stringify(summaryView(state, turnNo)), turnNo],
+  );
+  await awardXp(client, { ...row, outcome }, outcome);
+}
+
+async function touchSession(client: PoolClient, sessionId: string, turnNo: number, ttl: number): Promise<void> {
+  await client.query(
+    `UPDATE public.battle_sessions
+        SET turn_no = $2,
+            updated_at = now(),
+            expires_at = now() + make_interval(secs => $3)
+      WHERE id = $1`,
+    [sessionId, turnNo, ttl],
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Представление партии                                                */
+/* ------------------------------------------------------------------ */
+
+async function loadParticipants(
+  queryable: Queryable,
+  row: SessionRow,
+): Promise<{ a: BattlePlayerView; b: BattlePlayerView | null }> {
+  const ids = [row.playerA, row.playerB].filter((id): id is string => typeof id === "string");
+  const result = await queryable.query<PlayerRow>(
+    `SELECT id::text AS id, display_name AS "displayName" FROM public.players WHERE id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const byId = new Map(result.rows.map((player) => [player.id, player]));
+  const a = byId.get(row.playerA);
+  if (!a) throw new BattleIntegrityError("игрок партии не найден");
+  return { a, b: row.playerB ? (byId.get(row.playerB) ?? null) : null };
+}
+
+async function loadReward(queryable: Queryable, sessionId: string, playerId: string): Promise<BattleView["reward"]> {
+  const result = await queryable.query<RewardRow>(
+    `SELECT r.amount, p.xp
+       FROM public.battle_rewards AS r
+       JOIN public.players AS p ON p.id = r.player_id
+      WHERE r.session_id = $1 AND r.player_id = $2 AND r.reward_kind = 'xp'`,
+    [sessionId, playerId],
+  );
+  const reward = result.rows[0];
+  return reward ? { kind: "xp", amount: Number(reward.amount), xp: Number(reward.xp) } : null;
+}
+
+type Snapshot = {
+  round: number;
+  actions: number;
+  teams: { a: BattleFighter[]; b: BattleFighter[] };
+  turn: BattleTurn | null;
+  outcome: BattleOutcomeKind | null;
+  summary: BattleSummary | null;
+  log: BattleLogEntry[];
+};
+
+function previewFighter(uid: string, cardId: string): BattleFighter {
+  const card = cardOf(cardId);
+  return {
+    uid,
+    side: 0,
+    cardId,
+    characterId: card.characterId,
+    name: card.name,
+    rarity: card.rarity,
+    hp: card.hp,
+    maxHp: card.hp,
+    shield: 0,
+    alive: true,
+    defending: false,
+    atk: card.atk,
+    spd: card.spd,
+    effects: [],
+    ability: {
+      name: card.name,
+      category: card.ability.category,
+      cost: card.ability.cost,
+      cooldown: card.ability.cooldown,
+      remaining: 0,
+      ready: true,
+      usable: false,
+      reason: null,
+      requiresTarget: abilityTargetKind(card.ability) !== null,
+    },
+  };
+}
+
+function snapshotOf(state: BattleState | null, teamA: string[], teamB: string[]): Snapshot {
+  if (!state) {
+    // Партия ждёт соперника: показываем только состав игрока.
+    return {
+      round: 0,
+      actions: 0,
+      teams: {
+        a: teamA.map((cardId, index) => previewFighter(`0-${index}`, cardId)),
+        b: [],
+      },
+      turn: null,
+      outcome: null,
+      summary: null,
+      log: [],
+    };
+  }
+  const actions = state.log.filter((entry) => entry.type === "action").length;
+  return {
+    round: state.round,
+    actions,
+    teams: {
+      a: teamA.map((_, index) => fighterView(state, state.fighters[`0-${index}`] as FighterState, true)),
+      b: teamB.map((_, index) => fighterView(state, state.fighters[`1-${index}`] as FighterState, true)),
+    },
+    turn: turnView(state),
+    outcome: state.status === "finished" ? outcomeKind(state.winner) : null,
+    summary: state.status === "finished" ? summaryView(state, actions) : null,
+    log: state.log.slice(-BATTLE_LOG_LIMIT) as BattleLogEntry[],
+  };
+}
+
+function composeView(
+  row: SessionRow,
+  options: {
+    playerId: string;
+    side: 0 | 1;
+    snapshot: Snapshot;
+    players: { a: BattlePlayerView; b: BattlePlayerView | null };
+    reward: BattleView["reward"];
+  },
+): BattleView {
+  const active = row.status === "active";
+  return {
+    id: row.id,
+    mode: row.mode,
+    status: row.status,
+    catalogVersion: row.catalogVersion,
+    turnNo: row.turnNo,
+    you: { playerId: options.playerId, side: options.side },
+    players: options.players,
+    round: options.snapshot.round,
+    actions: options.snapshot.actions,
+    teams: options.snapshot.teams,
+    turn: active ? options.snapshot.turn : null,
+    outcome: row.status === "finished" ? (options.snapshot.outcome ?? row.outcome) : null,
+    summary: row.status === "finished" ? options.snapshot.summary : null,
+    reward: options.reward,
+    log: options.snapshot.log,
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
+    finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
+  };
+}
+
+async function refreshStatus(queryable: Queryable, row: SessionRow): Promise<SessionRow> {
+  if (row.status !== "waiting" && row.status !== "active") return row;
+  if (row.expiresAt.getTime() > Date.now()) return row;
+
+  await queryable.query(
+    `UPDATE public.battle_sessions
+        SET status = 'expired', finished_at = now(), updated_at = now()
+      WHERE id = $1 AND status IN ('waiting', 'active')`,
+    [row.id],
+  );
+  return { ...row, status: "expired", finishedAt: row.finishedAt ?? new Date() };
+}
+
+export async function loadBattle(
+  queryable: Queryable,
+  playerId: string,
+  sessionId: string,
+): Promise<BattlePayload> {
+  const loaded = await loadSessionRow(queryable, sessionId);
+  if (!loaded) throw new BattleError("not-found");
+
+  const side = sideOf(loaded, playerId);
+  if (side === null) throw new BattleError("not-a-participant");
+
+  const row = await refreshStatus(queryable, loaded);
+  const [actions, players, reward] = await Promise.all([
+    loadActions(queryable, sessionId),
+    loadParticipants(queryable, row),
+    loadReward(queryable, sessionId, playerId),
+  ]);
+
+  const teamA = cardIdsOf(row.teamA);
+  const teamB = row.teamB ? cardIdsOf(row.teamB) : [];
+
+  if (!row.teamB) {
+    return {
+      battle: composeView(row, {
+        playerId,
+        side,
+        snapshot: snapshotOf(null, teamA, []),
+        players,
+        reward,
+      }),
+    };
+  }
+
+  const state = restoreBattle(row.seed, teamA, teamB, actions);
+
+  return {
+    battle: composeView(row, {
+      playerId,
+      side,
+      snapshot: snapshotOf(state, teamA, teamB),
+      players,
+      reward,
+    }),
+  };
+}
+
+export async function currentBattle(player: CurrentPlayer, pool: Pool = getPool()): Promise<BattlePayload | null> {
+  await expirePlayerBattles(pool, player.id);
+  const result = await pool.query<{ id: string }>(
+    `SELECT id::text AS id
+       FROM public.battle_sessions
+      WHERE player_a = $1 OR player_b = $1
+      ORDER BY created_at DESC
+      LIMIT 1`,
+    [player.id],
+  );
+  const sessionId = result.rows[0]?.id;
+  return sessionId ? loadBattle(pool, player.id, sessionId) : null;
+}
+
+async function createBattleRow(
+  client: PoolClient,
+  playerId: string,
+  mode: BattleMode,
+  teamA: string[],
+): Promise<string> {
+  const seed = randomBytes(32).toString("hex");
+  const teamB = mode === "pve" ? opponentTeam(seed, teamA) : null;
+  const status = mode === "pve" ? "active" : "waiting";
+  const ttl = mode === "pve" ? BATTLE_TTL_SECONDS.pve : BATTLE_TTL_SECONDS.pvpWaiting;
+
+  const inserted = await client.query<{ id: string }>(
+    `INSERT INTO public.battle_sessions
+       (mode, status, catalog_version, player_a, player_b, team_a, team_b, seed, expires_at)
+     VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6::jsonb, $7, now() + make_interval(secs => $8))
+     RETURNING id::text AS id`,
+    [mode, status, catalog.version, playerId, teamJson(teamA), teamB ? teamJson(teamB) : null, seed, ttl],
+  );
+
+  const id = inserted.rows[0]?.id;
+  if (!id) throw new Error("Не удалось создать партию.");
+  return id;
+}
+
+/**
+ * Ходы компьютера до возврата очереди игроку. Каждое действие ИИ попадает в
+ * журнал: без этого партию нельзя восстановить один в один.
+ */
+async function playComputer(
+  client: PoolClient,
+  sessionId: string,
+  state: BattleState,
+  turnNo: number,
+): Promise<{ state: BattleState; turnNo: number }> {
+  let current = state;
+  let turns = turnNo;
+
+  for (let guard = 0; guard < MAX_COMPUTER_ACTIONS; guard += 1) {
+    if (current.status !== "active" || !current.activeUid) break;
+    const actor = current.fighters[current.activeUid];
+    if (!actor || actor.side !== 1) break;
+    const uid = current.activeUid;
+    let action: BattleAction;
+    try {
+      action = chooseAiAction(current, uid);
+      applyAction(current, uid, action);
+    } catch {
+      action = { kind: "pass" };
+      applyAction(current, uid, action);
+    }
+    turns += 1;
+    await insertAction(client, sessionId, turns, 1, randomUUID(), uid, action);
+  }
+
+  return { state: current, turnNo: turns };
+}
+
+export async function createBattle(
+  player: CurrentPlayer,
+  input: { mode: unknown; cards: unknown },
+  pool: Pool = getPool(),
+): Promise<BattlePayload> {
+  const mode = normalizeMode(input.mode);
+  const cardIds = normalizeCards(input.cards);
+
+  const client = await pool.connect();
+  let committed = false;
+  try {
+    await client.query("BEGIN");
+    await lockPlayer(client, player.id);
+    await expirePlayerBattles(client, player.id);
+
+    const existing = await findUnfinished(client, player.id);
+    if (existing) {
+      await client.query("COMMIT");
+      committed = true;
+      return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
+    }
+
+    if (mode === "pvp" && (await deckSize(client, player.id)) < PVP_MIN_DECK_SIZE) {
+      throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
+    }
+
+    const teamA = await resolveTeam(client, player.id, cardIds);
+    const sessionId = await createBattleRow(client, player.id, mode, teamA);
+
+    if (mode === "pve") {
+      const created = (await loadSessionRow(client, sessionId)) as SessionRow;
+      const teamB = cardIdsOf(created.teamB);
+      const state = createEngineBattle({ seed: created.seed, teamA, teamB });
+      const played = await playComputer(client, sessionId, state, 0);
+      if (played.state.status === "finished") {
+        await finishSession(client, created, played.turnNo, played.state);
+      } else if (played.turnNo > 0) {
+        await touchSession(client, sessionId, played.turnNo, BATTLE_TTL_SECONDS.pve);
+      }
+    }
+
+    await client.query("COMMIT");
+    committed = true;
+    return loadBattle(pool, player.id, sessionId);
+  } catch (error) {
+    if (!committed) await client.query("ROLLBACK").catch(() => {});
+    if (typeof error === "object" && error !== null && (error as { code?: string }).code === "23505") {
+      throw new BattleError("in-progress");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Присоединение к PvP-партии: по ссылке или автоподбор ожидающего соперника. */
+export async function joinBattle(
+  player: CurrentPlayer,
+  input: { cards: unknown; sessionId?: unknown },
+  pool: Pool = getPool(),
+): Promise<BattlePayload> {
+  const cardIds = normalizeCards(input.cards);
+  const requested = input.sessionId === undefined ? null : requireUuid(input.sessionId, "not-found");
+
+  const client = await pool.connect();
+  let committed = false;
+  try {
+    await client.query("BEGIN");
+    await lockPlayer(client, player.id);
+    await expirePlayerBattles(client, player.id);
+
+    const existing = await findUnfinished(client, player.id);
+    if (existing) {
+      await client.query("COMMIT");
+      committed = true;
+      return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
+    }
+
+    if ((await deckSize(client, player.id)) < PVP_MIN_DECK_SIZE) {
+      throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
+    }
+
+    const teamB = await resolveTeam(client, player.id, cardIds);
+    const ttl = BATTLE_TTL_SECONDS.pvpActive;
+
+    const updated = requested
+      ? await client.query<{ id: string }>(
+          `UPDATE public.battle_sessions
+              SET player_b = $1,
+                  team_b = $2::jsonb,
+                  status = 'active',
+                  expires_at = now() + make_interval(secs => $3),
+                  updated_at = now()
+            WHERE id = $4
+              AND status = 'waiting'
+              AND mode = 'pvp'
+              AND player_a <> $1
+              AND expires_at > now()
+            RETURNING id::text AS id`,
+          [player.id, teamJson(teamB), ttl, requested],
+        )
+      : await client.query<{ id: string }>(
+          `UPDATE public.battle_sessions
+              SET player_b = $1,
+                  team_b = $2::jsonb,
+                  status = 'active',
+                  expires_at = now() + make_interval(secs => $3),
+                  updated_at = now()
+            WHERE id = (
+              SELECT id FROM public.battle_sessions
+               WHERE mode = 'pvp'
+                 AND status = 'waiting'
+                 AND player_a <> $1
+                 AND expires_at > now()
+               ORDER BY created_at
+               LIMIT 1
+               FOR UPDATE SKIP LOCKED
+            )
+            RETURNING id::text AS id`,
+          [player.id, teamJson(teamB), ttl],
+        );
+
+    const sessionId = updated.rows[0]?.id;
+    if (!sessionId) throw new BattleError(requested ? "not-found" : "no-waiting-battle");
+
+    await client.query("COMMIT");
+    committed = true;
+    return loadBattle(pool, player.id, sessionId);
+  } catch (error) {
+    if (!committed) await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Ход игрока. Один запрос — одно действие: за ход персонаж может сделать
+ * несколько действий подряд, пока не кончатся ОД.
+ */
+export async function submitMove(
+  player: CurrentPlayer,
+  rawSessionId: string,
+  input: { turn: unknown; action: unknown; requestId: unknown },
+  pool: Pool = getPool(),
+): Promise<BattlePayload> {
+  const sessionId = requireUuid(rawSessionId, "not-found");
+  const requestId = normalizeRequestId(input.requestId);
+  const intent = normalizeIntent(input.action);
+
+  if (typeof input.turn !== "number" || !Number.isInteger(input.turn) || input.turn < 0) {
+    throw new BattleError("invalid-request", { reason: "turn" });
+  }
+
+  const client = await pool.connect();
+  let committed = false;
+  const commit = async (): Promise<void> => {
+    await client.query("COMMIT");
+    committed = true;
+  };
+
+  try {
+    await client.query("BEGIN");
+    const locked = await lockSessionRow(client, sessionId);
+    if (!locked) throw new BattleError("not-found");
+
+    const side = sideOf(locked, player.id);
+    if (side === null) throw new BattleError("not-a-participant");
+
+    const row = await refreshStatus(client, locked);
+    if (row.status === "waiting") throw new BattleError("not-started");
+    if (row.status === "expired") {
+      // Истечение срока фиксируем в базе, иначе откат отменит пометку.
+      await commit();
+      throw new BattleError("expired");
+    }
+    if (row.status !== "active") throw new BattleError("finished", { outcome: row.outcome });
+    if (!row.teamB) throw new BattleError("not-started");
+
+    const actions = await loadActions(client, sessionId);
+    if (actions.some((entry) => entry.requestId === requestId && entry.side === side)) {
+      await commit();
+      return { ...(await loadBattle(pool, player.id, sessionId)), replayed: true };
+    }
+
+    const teamA = cardIdsOf(row.teamA);
+    const teamB = cardIdsOf(row.teamB);
+    const state = restoreBattle(row.seed, teamA, teamB, actions);
+
+    if (state.status !== "active" || !state.activeUid) throw new BattleError("finished", { outcome: row.outcome });
+    const actor = state.fighters[state.activeUid];
+    if (!actor) throw new BattleIntegrityError("активный боец не найден");
+    if (actor.side !== side) throw new BattleError("not-your-turn", { side: actor.side });
+    if (actions.length !== input.turn) throw new BattleError("stale-turn", { turnNo: actions.length });
+
+    const uid = actor.uid;
+    let action: BattleAction;
+    if (intent.kind === "attack") {
+      if (!intent.target) throw new BattleError("invalid-request", { reason: "target" });
+      action = { kind: "attack", target: intent.target };
+    } else if (intent.kind === "ability") {
+      action = intent.target === undefined ? { kind: "ability" } : { kind: "ability", target: intent.target };
+    } else {
+      action = { kind: intent.kind };
+    }
+
+    try {
+      applyAction(state, uid, action);
+    } catch (error) {
+      if (error instanceof BattleRuleError) throw new BattleError("invalid-move", { reason: error.message });
+      throw error;
+    }
+
+    await insertAction(client, sessionId, actions.length + 1, side, requestId, uid, action);
+
+    let final = state;
+    let turnNo = actions.length + 1;
+    if (row.mode === "pve") {
+      const played = await playComputer(client, sessionId, final, turnNo);
+      final = played.state;
+      turnNo = played.turnNo;
+    }
+
+    if (final.status === "finished") {
+      await finishSession(client, row, turnNo, final);
+    } else {
+      const ttl = row.mode === "pvp" ? BATTLE_TTL_SECONDS.pvpActive : BATTLE_TTL_SECONDS.pve;
+      await touchSession(client, sessionId, turnNo, ttl);
+    }
+
+    await commit();
+    return loadBattle(pool, player.id, sessionId);
+  } catch (error) {
+    if (!committed) await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Отказ от боя: партия закрывается без итога и без награды. */
+export async function resignBattle(
+  player: CurrentPlayer,
+  rawSessionId: string,
+  pool: Pool = getPool(),
+): Promise<BattlePayload> {
+  const sessionId = requireUuid(rawSessionId, "not-found");
+
+  const client = await pool.connect();
+  let committed = false;
+  try {
+    await client.query("BEGIN");
+    const locked = await lockSessionRow(client, sessionId);
+    if (!locked) throw new BattleError("not-found");
+    if (sideOf(locked, player.id) === null) throw new BattleError("not-a-participant");
+    if (locked.status !== "waiting" && locked.status !== "active") {
+      throw new BattleError(locked.status === "finished" ? "finished" : "expired");
+    }
+
+    await client.query(
+      `UPDATE public.battle_sessions
+          SET status = 'abandoned', finished_at = now(), updated_at = now()
+        WHERE id = $1`,
+      [sessionId],
+    );
+    await client.query("COMMIT");
+    committed = true;
+
+    return loadBattle(pool, player.id, sessionId);
+  } catch (error) {
+    if (!committed) await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** История боёв игрока для профиля. Награды и экономика не затрагиваются. */
+export async function listBattleHistory(
+  playerId: string,
+  pool: Pool = getPool(),
+  limit = 20,
+): Promise<BattleHistoryEntry[]> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 20, 1), 50);
+  const result = await pool.query<
+    BattleHistoryEntry & { createdAt: Date; finishedAt: Date | null; summary: BattleSummary | null }
+  >(
+    `SELECT s.id::text AS id,
+            s.mode,
+            s.status,
+            s.outcome,
+            CASE WHEN s.player_a = $1 THEN 0 ELSE 1 END AS side,
+            opponent.display_name AS opponent,
+            s.created_at AS "createdAt",
+            s.finished_at AS "finishedAt",
+            s.result AS summary
+       FROM public.battle_sessions AS s
+       LEFT JOIN public.players AS opponent
+         ON opponent.id = CASE WHEN s.player_a = $1 THEN s.player_b ELSE s.player_a END
+      WHERE s.player_a = $1 OR s.player_b = $1
+      ORDER BY s.created_at DESC
+      LIMIT $2`,
+    [playerId, safeLimit],
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    mode: row.mode,
+    status: row.status,
+    outcome: row.outcome,
+    side: Number(row.side) === 1 ? 1 : 0,
+    opponent: row.opponent ?? null,
+    createdAt: row.createdAt.toISOString(),
+    finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
+    summary: row.summary ?? null,
+  }));
+}
+
+export type BattleStats = {
+  xp: number;
+  xpToday: number;
+  dailyCap: number;
+  battles: {
+    total: number;
+    wins: number;
+    losses: number;
+    draws: number;
+    pve: number;
+    pvp: number;
+    unfinished: number;
+  };
+};
+
+export async function battleStats(playerId: string, pool: Pool = getPool()): Promise<BattleStats> {
+  const [totals, xpToday, xp] = await Promise.all([
+    pool.query<{
+      total: number;
+      wins: number;
+      losses: number;
+      draws: number;
+      pve: number;
+      pvp: number;
+      unfinished: number;
+    }>(
+      `WITH mine AS (
+         SELECT mode,
+                status,
+                outcome,
+                CASE WHEN player_a = $1 THEN 0 ELSE 1 END AS side
+           FROM public.battle_sessions
+          WHERE player_a = $1 OR player_b = $1
+       )
+       SELECT COUNT(*) FILTER (WHERE status = 'finished')::int AS total,
+              COUNT(*) FILTER (
+                WHERE status = 'finished'
+                  AND outcome <> 'draw'
+                  AND ((side = 0 AND outcome = 'win_a') OR (side = 1 AND outcome = 'win_b'))
+              )::int AS wins,
+              COUNT(*) FILTER (
+                WHERE status = 'finished'
+                  AND outcome <> 'draw'
+                  AND ((side = 0 AND outcome = 'win_b') OR (side = 1 AND outcome = 'win_a'))
+              )::int AS losses,
+              COUNT(*) FILTER (WHERE status = 'finished' AND outcome = 'draw')::int AS draws,
+              COUNT(*) FILTER (WHERE status = 'finished' AND mode = 'pve')::int AS pve,
+              COUNT(*) FILTER (WHERE status = 'finished' AND mode = 'pvp')::int AS pvp,
+              COUNT(*) FILTER (WHERE status IN ('waiting', 'active'))::int AS unfinished
+         FROM mine`,
+      [playerId],
+    ),
+    battleXpToday(pool, playerId),
+    pool.query<{ xp: number }>(`SELECT xp FROM public.players WHERE id = $1`, [playerId]),
+  ]);
+
+  const row = totals.rows[0];
+  return {
+    xp: Number(xp.rows[0]?.xp ?? 0),
+    xpToday,
+    dailyCap: BATTLE_XP.dailyCap,
+    battles: {
+      total: Number(row?.total ?? 0),
+      wins: Number(row?.wins ?? 0),
+      losses: Number(row?.losses ?? 0),
+      draws: Number(row?.draws ?? 0),
+      pve: Number(row?.pve ?? 0),
+      pvp: Number(row?.pvp ?? 0),
+      unfinished: Number(row?.unfinished ?? 0),
+    },
+  };
+}
+
+export { outcomeKind };

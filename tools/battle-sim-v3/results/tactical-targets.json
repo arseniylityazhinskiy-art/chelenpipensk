@@ -1,0 +1,128 @@
+{
+  "experiment": "targets",
+  "battlesPerPair": 500,
+  "standings": [
+    {
+      "rule": "weakestHp",
+      "averageWinRate": 65.6,
+      "worst": 51,
+      "best": 93
+    },
+    {
+      "rule": "policy",
+      "averageWinRate": 65.4,
+      "worst": 50.2,
+      "best": 93.6
+    },
+    {
+      "rule": "strongestAttack",
+      "averageWinRate": 62.9,
+      "worst": 45.6,
+      "best": 91.2
+    },
+    {
+      "rule": "random",
+      "averageWinRate": 7.3,
+      "worst": 5.2,
+      "best": 10
+    }
+  ],
+  "matrix": [
+    {
+      "ruleA": "policy",
+      "ruleB": "policy",
+      "winRateA": 50.6,
+      "battles": 500
+    },
+    {
+      "ruleA": "policy",
+      "ruleB": "weakestHp",
+      "winRateA": 50.2,
+      "battles": 500
+    },
+    {
+      "ruleA": "policy",
+      "ruleB": "strongestAttack",
+      "winRateA": 52.4,
+      "battles": 500
+    },
+    {
+      "ruleA": "policy",
+      "ruleB": "random",
+      "winRateA": 93.6,
+      "battles": 500
+    },
+    {
+      "ruleA": "weakestHp",
+      "ruleB": "policy",
+      "winRateA": 51,
+      "battles": 500
+    },
+    {
+      "ruleA": "weakestHp",
+      "ruleB": "weakestHp",
+      "winRateA": 50.2,
+      "battles": 500
+    },
+    {
+      "ruleA": "weakestHp",
+      "ruleB": "strongestAttack",
+      "winRateA": 52.8,
+      "battles": 500
+    },
+    {
+      "ruleA": "weakestHp",
+      "ruleB": "random",
+      "winRateA": 93,
+      "battles": 500
+    },
+    {
+      "ruleA": "strongestAttack",
+      "ruleB": "policy",
+      "winRateA": 51.8,
+      "battles": 500
+    },
+    {
+      "ruleA": "strongestAttack",
+      "ruleB": "weakestHp",
+      "winRateA": 45.6,
+      "battles": 500
+    },
+    {
+      "ruleA": "strongestAttack",
+      "ruleB": "strongestAttack",
+      "winRateA": 52.4,
+      "battles": 500
+    },
+    {
+      "ruleA": "strongestAttack",
+      "ruleB": "random",
+      "winRateA": 91.2,
+      "battles": 500
+    },
+    {
+      "ruleA": "random",
+      "ruleB": "policy",
+      "winRateA": 5.2,
+      "battles": 500
+    },
+    {
+      "ruleA": "random",
+      "ruleB": "weakestHp",
+      "winRateA": 6.8,
+      "battles": 500
+    },
+    {
+      "ruleA": "random",
+      "ruleB": "strongestAttack",
+      "winRateA": 10,
+      "battles": 500
+    },
+    {
+      "ruleA": "random",
+      "ruleB": "random",
+      "winRateA": 50.6,
+      "battles": 500
+    }
+  ]
+}

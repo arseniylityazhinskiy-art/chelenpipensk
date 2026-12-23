@@ -38,7 +38,7 @@ describe("колода на реальной базе", () => {
     expect(deck.count).toBe(0);
   });
 
-  it("не допускает вторую карту того же персонажа и редкости", async () => {
+  it("не допускает одну и ту же карту дважды", async () => {
     const pool = getPool();
     const player = await createPlayer(pool);
     await grantCard(pool, player.id, COMMON_CARD.id, 5);
@@ -46,7 +46,7 @@ describe("колода на реальной базе", () => {
     await addCardToDeck(player.id, COMMON_CARD.id, pool);
 
     await expect(addCardToDeck(player.id, COMMON_CARD.id, pool)).rejects.toMatchObject({
-      code: "same-character-rarity",
+      code: "character-limit",
     });
 
     const deck = await getPlayerDeck(player, pool);
@@ -106,7 +106,7 @@ describe("колода на реальной базе", () => {
     const rejected = results.find((result) => result.status === "rejected");
     expect(rejected).toBeDefined();
     expect((rejected as PromiseRejectedResult).reason).toMatchObject({
-      code: "same-character-rarity",
+      code: "character-limit",
     });
 
     const deck = await getPlayerDeck(player, pool);

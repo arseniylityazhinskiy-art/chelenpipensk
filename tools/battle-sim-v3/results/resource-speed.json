@@ -1,0 +1,48 @@
+{
+  "experiment": "resource-speed",
+  "battles": 1200,
+  "modes": {
+    "cooldown": [
+      {
+        "bias": 0.9,
+        "winRateA": 45.17
+      },
+      {
+        "bias": 1,
+        "winRateA": 50.42
+      },
+      {
+        "bias": 1.1,
+        "winRateA": 51
+      }
+    ],
+    "energy": [
+      {
+        "bias": 0.9,
+        "winRateA": 44.08
+      },
+      {
+        "bias": 1,
+        "winRateA": 50.92
+      },
+      {
+        "bias": 1.1,
+        "winRateA": 53.67
+      }
+    ],
+    "points": [
+      {
+        "bias": 0.9,
+        "winRateA": 46.58
+      },
+      {
+        "bias": 1,
+        "winRateA": 49.67
+      },
+      {
+        "bias": 1.1,
+        "winRateA": 51.67
+      }
+    ]
+  }
+}

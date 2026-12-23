@@ -10,7 +10,9 @@ function failureResponse(error: unknown) {
     const messages = {
       "invalid-card": "Card is not part of the approved catalog.",
       "not-owned": "You do not own this card.",
-      "same-character-rarity": "A card for this character and rarity is already in the deck.",
+      "character-limit": "The deck already holds two versions of this character.",
+      "rarity-limit": "The deck already holds the maximum number of cards of this rarity.",
+      "deck-full": "The deck cannot hold more than ten cards.",
       "not-in-deck": "Card is not in the current deck.",
       "catalog-mismatch": "Deck catalog version is unavailable.",
     } as const;

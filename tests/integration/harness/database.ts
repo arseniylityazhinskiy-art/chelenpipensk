@@ -60,18 +60,46 @@ export async function queryRows<T extends QueryResultRow>(
   });
 }
 
+/** Имя роли подставляется в SQL как идентификатор, поэтому тоже валидируется. */
+function quotedRoleName(name: string): string {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(name)) {
+    throw new Error(`Недопустимое имя тестовой роли: "${name}".`);
+  }
+  return `"${name}"`;
+}
+
 /**
  * Создаёт абсолютно пустую тестовую базу: TEMPLATE template0 гарантирует,
  * что в неё не попадут объекты из template1.
+ *
+ * `owner` нужен, чтобы воспроизвести управляемый PostgreSQL: база и схема
+ * public принадлежат не суперпользователю.
  */
 export async function recreateDatabase(
   config: TestDatabaseConfig,
   database: string = config.database,
+  options: { owner?: string } = {},
 ): Promise<void> {
   const identifier = quotedIdentifier(database);
+  const owner = options.owner ? ` OWNER ${quotedRoleName(options.owner)}` : "";
   await withClient(config, TEST_MAINTENANCE_DATABASE, async (client) => {
     await client.query(`DROP DATABASE IF EXISTS ${identifier} WITH (FORCE)`);
-    await client.query(`CREATE DATABASE ${identifier} TEMPLATE template0`);
+    await client.query(`CREATE DATABASE ${identifier}${owner} TEMPLATE template0`);
+  });
+}
+
+/**
+ * Запрос к служебной базе кластера: роли и базы общие для всей инсталляции,
+ * поэтому имя тестовой базы здесь не проверяется (SQL выполняется в postgres).
+ */
+export async function maintenanceQuery<T extends QueryResultRow>(
+  config: TestDatabaseConfig,
+  sql: string,
+  values: unknown[] = [],
+): Promise<T[]> {
+  return withClient(config, TEST_MAINTENANCE_DATABASE, async (client) => {
+    const result = await client.query<T>(sql, values);
+    return result.rows;
   });
 }
 

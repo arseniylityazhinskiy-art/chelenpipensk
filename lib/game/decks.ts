@@ -3,9 +3,15 @@ import type { Pool, PoolClient, QueryResultRow } from "pg";
 import catalog from "@/lib/catalog.json";
 import { getPool } from "@/lib/db";
 import type { CurrentPlayer } from "@/lib/auth/session";
-import { getDeckAddFailure, isDeckReady, type DeckCardIdentity } from "@/lib/game/deck-rules";
+import {
+  DECK_MAXIMUM_SIZE,
+  DECK_MINIMUM_SIZE,
+  getDeckAddFailure,
+  isDeckReady,
+  type DeckCardIdentity,
+} from "@/lib/game/deck-rules";
 
-export const DECK_MINIMUM_SIZE = 15;
+export { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE };
 export type CatalogCard = (typeof catalog.cards)[number];
 export type DeckEntry = CatalogCard & { position: number; ownedQuantity: number };
 export type PlayerDeck = {
@@ -13,6 +19,7 @@ export type PlayerDeck = {
   catalogVersion: string;
   count: number;
   minimumSize: number;
+  maximumSize: number;
   isReady: boolean;
   cards: DeckEntry[];
   collection: (CatalogCard & { quantity: number })[];
@@ -23,7 +30,16 @@ type DeckCardRow = QueryResultRow & { cardId: string; position: number; quantity
 type OwnedRow = QueryResultRow & { cardId: string; quantity: number };
 
 export class DeckOperationError extends Error {
-  constructor(readonly code: "invalid-card" | "not-owned" | "same-character-rarity" | "not-in-deck" | "catalog-mismatch") {
+  constructor(
+    readonly code:
+      | "invalid-card"
+      | "not-owned"
+      | "character-limit"
+      | "rarity-limit"
+      | "deck-full"
+      | "not-in-deck"
+      | "catalog-mismatch",
+  ) {
     super(code);
   }
 }
@@ -86,6 +102,7 @@ export async function getPlayerDeck(
     catalogVersion: deck.catalogVersion,
     count: entries.length,
     minimumSize: DECK_MINIMUM_SIZE,
+    maximumSize: DECK_MAXIMUM_SIZE,
     isReady: isDeckReady(entries.length),
     cards: entries,
     collection: catalog.cards

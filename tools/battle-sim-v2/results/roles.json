@@ -1,0 +1,92 @@
+{
+  "experiment": "roles",
+  "battles": 10000,
+  "roleCompositionStandings": [
+    {
+      "roles": "Атакующий + Защитник + Защитник",
+      "appearances": 614,
+      "distinctCompositions": 36,
+      "winRate": 57.49
+    },
+    {
+      "roles": "Поддержка + Защитник + Защитник",
+      "appearances": 670,
+      "distinctCompositions": 36,
+      "winRate": 55.37
+    },
+    {
+      "roles": "Поддержка + Поддержка + Защитник",
+      "appearances": 1101,
+      "distinctCompositions": 60,
+      "winRate": 54.22
+    },
+    {
+      "roles": "Атакующий + Атакующий + Атакующий",
+      "appearances": 356,
+      "distinctCompositions": 20,
+      "winRate": 53.09
+    },
+    {
+      "roles": "Атакующий + Атакующий + Защитник",
+      "appearances": 1090,
+      "distinctCompositions": 60,
+      "winRate": 52.84
+    },
+    {
+      "roles": "Атакующий + Поддержка + Защитник",
+      "appearances": 2487,
+      "distinctCompositions": 144,
+      "winRate": 51.79
+    },
+    {
+      "roles": "Атакующий + Атакующий + Поддержка",
+      "appearances": 1582,
+      "distinctCompositions": 90,
+      "winRate": 46.97
+    },
+    {
+      "roles": "Атакующий + Поддержка + Поддержка",
+      "appearances": 1666,
+      "distinctCompositions": 90,
+      "winRate": 44.12
+    },
+    {
+      "roles": "Поддержка + Поддержка + Поддержка",
+      "appearances": 356,
+      "distinctCompositions": 20,
+      "winRate": 42.7
+    }
+  ],
+  "participants": {
+    "attacker": {
+      "name": "Атакующий",
+      "passive": "Казнь",
+      "appearances": 22388,
+      "teamWinRate": 49.15,
+      "damagePerTurn": 146.32,
+      "deathRate": 94.34,
+      "healingPerBattle": 18.35,
+      "specialShare": 33.15
+    },
+    "tank": {
+      "name": "Защитник",
+      "passive": "Прикрытие",
+      "appearances": 14908,
+      "teamWinRate": 53.84,
+      "damagePerTurn": 149.89,
+      "deathRate": 54.49,
+      "healingPerBattle": 84.21,
+      "specialShare": 30.09
+    },
+    "support": {
+      "name": "Поддержка",
+      "passive": "Наставление",
+      "appearances": 22704,
+      "teamWinRate": 48.32,
+      "damagePerTurn": 133.4,
+      "deathRate": 76.43,
+      "healingPerBattle": 137.05,
+      "specialShare": 30.8
+    }
+  }
+}

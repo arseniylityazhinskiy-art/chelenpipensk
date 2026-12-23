@@ -1,0 +1,55 @@
+{
+  "experiment": "roles",
+  "battles": 10000,
+  "roleCompositionStandings": [
+    {
+      "roles": "Хранитель + Штурмовик + Штурмовик",
+      "appearances": 1205,
+      "wins": 699,
+      "distinctCompositions": 60,
+      "winRate": 58.01
+    },
+    {
+      "roles": "Хранитель + Хранитель + Штурмовик",
+      "appearances": 707,
+      "wins": 374,
+      "distinctCompositions": 36,
+      "winRate": 52.9
+    },
+    {
+      "roles": "Провидец + Штурмовик + Штурмовик",
+      "appearances": 1814,
+      "wins": 928,
+      "distinctCompositions": 90,
+      "winRate": 51.16
+    },
+    {
+      "roles": "Хранитель + Провидец + Штурмовик",
+      "appearances": 2574,
+      "wins": 1306,
+      "distinctCompositions": 144,
+      "winRate": 50.74
+    },
+    {
+      "roles": "Провидец + Провидец + Штурмовик",
+      "appearances": 1800,
+      "wins": 887,
+      "distinctCompositions": 90,
+      "winRate": 49.28
+    },
+    {
+      "roles": "Хранитель + Хранитель + Провидец",
+      "appearances": 695,
+      "wins": 327,
+      "distinctCompositions": 36,
+      "winRate": 47.05
+    },
+    {
+      "roles": "Хранитель + Провидец + Провидец",
+      "appearances": 1205,
+      "wins": 560,
+      "distinctCompositions": 60,
+      "winRate": 46.47
+    }
+  ]
+}

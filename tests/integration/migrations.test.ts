@@ -13,6 +13,9 @@ import { dropDatabase, recreateDatabase, toDeploymentTarget } from "./harness/da
 
 const EXPECTED_TABLES = [
   "auth_rate_limits",
+  "battle_actions",
+  "battle_rewards",
+  "battle_sessions",
   "catalog_releases",
   "pack_openings",
   "pack_transactions",
@@ -26,6 +29,13 @@ const EXPECTED_TABLES = [
 
 const EXPECTED_NAMED_INDEXES = [
   "auth_rate_limits_window_started_idx",
+  "battle_rewards_player_created_idx",
+  "battle_sessions_expiry_idx",
+  "battle_sessions_player_a_active_uq",
+  "battle_sessions_player_a_created_idx",
+  "battle_sessions_player_b_active_uq",
+  "battle_sessions_player_b_created_idx",
+  "battle_sessions_waiting_pvp_idx",
   "pack_openings_player_created_idx",
   "pack_transactions_player_created_idx",
   "player_sessions_player_expiry_idx",
@@ -33,6 +43,9 @@ const EXPECTED_NAMED_INDEXES = [
 
 const EXPECTED_PRIMARY_KEYS = [
   "auth_rate_limits_pkey",
+  "battle_actions_pkey",
+  "battle_rewards_pkey",
+  "battle_sessions_pkey",
   "catalog_releases_pkey",
   "pack_openings_pkey",
   "pack_transactions_pkey",
@@ -45,6 +58,10 @@ const EXPECTED_PRIMARY_KEYS = [
 ];
 
 const EXPECTED_UNIQUE_CONSTRAINTS = [
+  "battle_actions_session_request_uq",
+  "battle_actions_session_turn_uq",
+  "battle_rewards_request_uq",
+  "battle_rewards_session_player_uq",
   "pack_openings_request_uq",
   "pack_transactions_request_uq",
   "player_deck_cards_position_uq",
@@ -54,6 +71,12 @@ const EXPECTED_UNIQUE_CONSTRAINTS = [
 ];
 
 const EXPECTED_FOREIGN_KEYS = [
+  "battle_actions_session_fk",
+  "battle_rewards_player_fk",
+  "battle_rewards_session_fk",
+  "battle_sessions_catalog_fk",
+  "battle_sessions_player_a_fk",
+  "battle_sessions_player_b_fk",
   "pack_openings_catalog_fk",
   "pack_openings_player_fk",
   "pack_transactions_player_fk",
@@ -67,6 +90,27 @@ const EXPECTED_FOREIGN_KEYS = [
 ];
 
 const EXPECTED_CHECK_CONSTRAINTS = [
+  "battle_actions_decision_check",
+  "battle_actions_side_check",
+  "battle_actions_turn_check",
+  "battle_rewards_amount_check",
+  "battle_rewards_kind_check",
+  "battle_sessions_expiry_check",
+  "battle_sessions_finished_at_check",
+  "battle_sessions_mode_check",
+  "battle_sessions_outcome_check",
+  "battle_sessions_outcome_value_check",
+  "battle_sessions_players_check",
+  "battle_sessions_pvp_ready_check",
+  "battle_sessions_result_check",
+  "battle_sessions_seed_check",
+  "battle_sessions_status_check",
+  "battle_sessions_team_a_shape_check",
+  "battle_sessions_team_b_shape_check",
+  "battle_sessions_teams_mode_check",
+  "battle_sessions_turn_check",
+  "battle_sessions_updated_at_check",
+  "battle_sessions_waiting_check",
   "pack_transactions_amount_by_kind_check",
   "pack_transactions_kind_check",
   "player_sessions_expiry_check",
@@ -80,6 +124,7 @@ describe("развёртывание схемы на чистой базе", () 
     expect(listDeploymentFiles()).toEqual([
       "202612150001_initial_game_core.sql",
       "202612160001_auth_rate_limits.sql",
+      "202612170001_battle_sessions.sql",
     ]);
   });
 
@@ -115,8 +160,9 @@ describe("развёртывание схемы на чистой базе", () 
       expect(names, `индекс ${index}`).toContain(index);
     }
 
-    // 10 индексов первичных ключей + 6 уникальных ограничений + 4 именованных.
-    expect(names).toHaveLength(20);
+    // 13 индексов первичных ключей + 10 уникальных ограничений + 11 именованных
+    // (в том числе частичные индексы боёв: один незавершённый бой на игрока).
+    expect(names).toHaveLength(34);
   });
 
   it("создаёт первичные и уникальные ключи", async () => {
@@ -159,8 +205,8 @@ describe("развёртывание схемы на чистой базе", () 
     for (const constraint of EXPECTED_CHECK_CONSTRAINTS) {
       expect(names, `ограничение ${constraint}`).toContain(constraint);
     }
-    // 4 именованных + 14 автоматически названных (по одному на колонку с CHECK).
-    expect(names).toHaveLength(18);
+    // 25 именованных (в том числе все ограничения боёв) + 14 автоматически названных.
+    expect(names).toHaveLength(39);
   });
 
   it("регистрирует каталог 1.5 с хешем утверждённого файла", async () => {

@@ -11,6 +11,9 @@
 --   pack_transactions   — журнал операций, только добавление (SELECT/INSERT)
 --   catalog_releases    — проверка здоровья (/api/db-check), только чтение
 --   auth_rate_limits    — счётчики попыток входа (SELECT/INSERT/UPDATE/DELETE)
+--   battle_sessions     — партии PvE/PvP: состояние и состав (SELECT/INSERT/UPDATE)
+--   battle_actions      — журнал решений боя, только добавление (SELECT/INSERT)
+--   battle_rewards      — награды за бой (только опыт), только добавление (SELECT/INSERT)
 --
 -- Скрипт идемпотентен и запускается ПОСЛЕ применения миграций.
 
@@ -27,3 +30,6 @@ GRANT SELECT, INSERT ON TABLE public.pack_openings TO chelenpipensk_app;
 GRANT SELECT, INSERT ON TABLE public.pack_transactions TO chelenpipensk_app;
 GRANT SELECT ON TABLE public.catalog_releases TO chelenpipensk_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.auth_rate_limits TO chelenpipensk_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.battle_sessions TO chelenpipensk_app;
+GRANT SELECT, INSERT ON TABLE public.battle_actions TO chelenpipensk_app;
+GRANT SELECT, INSERT ON TABLE public.battle_rewards TO chelenpipensk_app;

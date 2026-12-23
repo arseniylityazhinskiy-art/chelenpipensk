@@ -1,0 +1,186 @@
+{
+  "experiment": "depth",
+  "edges": [
+    {
+      "matchup": "planner vs balanced",
+      "policyA": "planner",
+      "policyB": "balanced",
+      "battles": 500,
+      "winRateA": 59,
+      "winRateB": 41,
+      "drawRate": 0,
+      "avgActions": 32.97
+    },
+    {
+      "matchup": "planner vs planner",
+      "policyA": "planner",
+      "policyB": "planner",
+      "battles": 500,
+      "winRateA": 52.8,
+      "winRateB": 47,
+      "drawRate": 0.2,
+      "avgActions": 34.07
+    },
+    {
+      "matchup": "balanced vs balanced",
+      "policyA": "balanced",
+      "policyB": "balanced",
+      "battles": 500,
+      "winRateA": 48.4,
+      "winRateB": 51.6,
+      "drawRate": 0,
+      "avgActions": 32.89
+    },
+    {
+      "matchup": "balanced vs random",
+      "policyA": "balanced",
+      "policyB": "random",
+      "battles": 500,
+      "winRateA": 95,
+      "winRateB": 5,
+      "drawRate": 0,
+      "avgActions": 32.36
+    },
+    {
+      "matchup": "planner vs random",
+      "policyA": "planner",
+      "policyB": "random",
+      "battles": 500,
+      "winRateA": 96,
+      "winRateB": 4,
+      "drawRate": 0,
+      "avgActions": 33
+    },
+    {
+      "matchup": "aggressive vs balanced",
+      "policyA": "aggressive",
+      "policyB": "balanced",
+      "battles": 500,
+      "winRateA": 52,
+      "winRateB": 48,
+      "drawRate": 0,
+      "avgActions": 32.76
+    }
+  ],
+  "decisionSpread": {
+    "samples": 5765,
+    "decisiveShare": 1.53,
+    "meaningfulShare": 20.94,
+    "indifferentShare": 33.82,
+    "meanRelativeSpreadPct": 63.43,
+    "byCharacter": [
+      {
+        "id": "danila_polushin",
+        "name": "Данила Полушин",
+        "samples": 314,
+        "meaningfulShare": 17.52,
+        "meanRelativeSpread": 207.44
+      },
+      {
+        "id": "vitaly_yudkin",
+        "name": "Виталий Юдкин (Депутат)",
+        "samples": 608,
+        "meaningfulShare": 21.38,
+        "meanRelativeSpread": 207.29
+      },
+      {
+        "id": "sergey_feoktistov",
+        "name": "Сергей Феоктистов",
+        "samples": 369,
+        "meaningfulShare": 13.28,
+        "meanRelativeSpread": 173.39
+      },
+      {
+        "id": "gleb_kozlenko",
+        "name": "Глеб Козленко",
+        "samples": 314,
+        "meaningfulShare": 27.39,
+        "meanRelativeSpread": 102.43
+      },
+      {
+        "id": "maxim_sapozhnikov",
+        "name": "Максим Сапожников",
+        "samples": 373,
+        "meaningfulShare": 21.45,
+        "meanRelativeSpread": 86.43
+      },
+      {
+        "id": "nikita_bogadov",
+        "name": "Никита Богадов (Бага)",
+        "samples": 481,
+        "meaningfulShare": 20.17,
+        "meanRelativeSpread": 65.87
+      },
+      {
+        "id": "anatoly_bragin",
+        "name": "Анатолий Брагин",
+        "samples": 430,
+        "meaningfulShare": 28.37,
+        "meanRelativeSpread": 3.71
+      },
+      {
+        "id": "mikhail_sokolov",
+        "name": "Михаил Соколов",
+        "samples": 566,
+        "meaningfulShare": 22.61,
+        "meanRelativeSpread": 3.29
+      },
+      {
+        "id": "nikita_yudaev",
+        "name": "Никита Юдаев",
+        "samples": 361,
+        "meaningfulShare": 19.11,
+        "meanRelativeSpread": 2.88
+      },
+      {
+        "id": "vanya_dyba",
+        "name": "Ваня Дыба",
+        "samples": 268,
+        "meaningfulShare": 23.51,
+        "meanRelativeSpread": 2.79
+      },
+      {
+        "id": "arseniy_lityazhinsky",
+        "name": "Арсений Литяжинский",
+        "samples": 328,
+        "meaningfulShare": 25,
+        "meanRelativeSpread": 2.66
+      },
+      {
+        "id": "timur_golubenkov",
+        "name": "Тимур Голубёнков",
+        "samples": 312,
+        "meaningfulShare": 20.19,
+        "meanRelativeSpread": 2.58
+      },
+      {
+        "id": "pavel_ilyin",
+        "name": "Павел Ильин",
+        "samples": 291,
+        "meaningfulShare": 16.84,
+        "meanRelativeSpread": 2.07
+      },
+      {
+        "id": "anatoly_losev",
+        "name": "Анатолий Лосев",
+        "samples": 241,
+        "meaningfulShare": 19.92,
+        "meanRelativeSpread": 2.06
+      },
+      {
+        "id": "anton_mosalev",
+        "name": "Антон Мосалев",
+        "samples": 173,
+        "meaningfulShare": 17.34,
+        "meanRelativeSpread": 2.02
+      },
+      {
+        "id": "sergey_ilyukhin",
+        "name": "Сергей Ильюхин",
+        "samples": 248,
+        "meaningfulShare": 15.32,
+        "meanRelativeSpread": 1.89
+      }
+    ]
+  }
+}

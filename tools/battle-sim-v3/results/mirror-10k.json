@@ -1,0 +1,18 @@
+{
+  "experiment": "mirror-teams",
+  "summary": {
+    "battles": 10000,
+    "sideAWinRate": 50.28,
+    "sideBWinRate": 49.64,
+    "drawRate": 0.08,
+    "endedByWipe": 98.84,
+    "endedByCap": 1.16,
+    "avgRounds": 8.2,
+    "avgActions": 33.77,
+    "estimatedMinutes": 3.38,
+    "avgDeaths": 4.83,
+    "burstBattles": 43.66,
+    "maxHit": 1568,
+    "specialShare": 31.73
+  }
+}

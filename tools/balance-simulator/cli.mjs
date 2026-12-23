@@ -33,6 +33,48 @@ function validate() {
   }
   process.stdout.write(JSON.stringify({ ok: true, catalogVersion: catalog.version, cards: catalog.cards.length, characters: catalog.characters.length, sha256: hash, legalTestDecks: decks.length }, null, 2) + "\n");
 }
+function actionReport(result) {
+  const totals = result.metrics.actions;
+  const allActions = totals.attack + totals.ability + totals.defend + totals.switch;
+  const damagingActions = totals.damagingAttack + totals.damagingAbility;
+  const allRounds = result.avgRounds * result.battles;
+  return {
+    totals: {
+      attack: totals.attack,
+      ability: totals.ability,
+      defend: totals.defend,
+      switch: totals.switch,
+      damagingAttack: totals.damagingAttack,
+      damagingAbility: totals.damagingAbility,
+      damagingAction: damagingActions,
+      damage: totals.damage,
+    },
+    perBattle: {
+      attack: round(result.avgActionsPerBattle.attack),
+      ability: round(result.avgActionsPerBattle.ability),
+      defend: round(result.avgActionsPerBattle.defend),
+      switch: round(result.avgActionsPerBattle.switch),
+      damagingAttack: round(result.avgActionsPerBattle.damagingAttack),
+      damagingAbility: round(result.avgActionsPerBattle.damagingAbility),
+      damagingAction: round(result.avgActionsPerBattle.damagingAction),
+      damage: round(result.avgActionsPerBattle.damage),
+    },
+    sharesPercent: {
+      attack: percent(totals.attack, allActions),
+      ability: percent(totals.ability, allActions),
+      defend: percent(totals.defend, allActions),
+      switch: percent(totals.switch, allActions),
+      damaging: percent(damagingActions, allActions),
+      attackHit: percent(totals.damagingAttack, totals.attack),
+      abilityDamage: percent(totals.damagingAbility, totals.ability),
+    },
+    rates: {
+      actionsPerRound: round(allActions / Math.max(1, allRounds)),
+      damagePerRound: round(totals.damage / Math.max(1, allRounds)),
+      damagePerAction: round(totals.damage / Math.max(1, allActions)),
+    },
+  };
+}
 function summarize(result) {
   const characterRows = Object.entries(result.metrics.character).map(([id, row]) => ({
     character: catalog.characters.find((character) => character.id === id)?.name ?? id,
@@ -80,6 +122,7 @@ function summarize(result) {
     battles: result.battles,
     wins: { sideA: result.wins[0], sideB: result.wins[1], draws: result.draws },
     averageRounds: round(result.avgRounds),
+    actions: actionReport(result),
     characters: characterRows,
     cards: cardRows,
     rarities: rarityRows,

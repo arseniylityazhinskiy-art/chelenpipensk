@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { initialCharacters, rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
+import { BattlePanel } from "@/app/components/battle/battle-panel";
+import { ProfileBattles } from "@/app/components/battle/profile-battles";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
 type Screen = "home" | "collection" | "packs" | "team" | "battle" | "friends" | "profile";
 type GameSnapshot = {
@@ -394,7 +396,9 @@ const handleOpenPack = async () => {
       if (!response.ok) {
         const messages: Record<string, string> = {
           "not-owned": "Этой карточки нет в твоей коллекции.",
-          "same-character-rarity": "Персонаж этой редкости уже есть в колоде.",
+          "character-limit": "В колоде уже две версии этого персонажа.",
+          "rarity-limit": "В колоде уже максимум карт этой редкости.",
+          "deck-full": "В колоде не может быть больше десяти карт.",
           "invalid-card": "Карточка не входит в утверждённый каталог.",
           "not-in-deck": "Карточка уже отсутствует в колоде.",
         };
@@ -459,14 +463,13 @@ const handleOpenPack = async () => {
           <>
             <section className="hero">
               <div>
-                <span className="pill">● ПЕРВЫЙ СЕЗОН · ПОДГОТОВКА</span>
                 <h1>Собери своих.<br /><span className="gold">Победи всех.</span></h1>
                 <p>Открывай карточки друзей, собирай команду и докажи, кто здесь настоящая легенда.</p>
                 <button className="btn primary" onClick={() => openScreen("packs")}>Открыть наборы ↗</button>
               </div>
               <div className="hero-art"><div className="sample"><small>✦ ЭПИЧЕСКАЯ</small><div className="sample-question">?</div><b>ТВОЙ ДРУГ</b><small>КОЛЛЕКЦИОННАЯ КАРТА</small></div></div>
             </section>
-            <div className="section-head"><div><div className="kicker">ТВОЯ ИГРА</div><h2>Игровое меню</h2></div><span className="kicker">ПРОТОТИП</span></div>
+            <div className="section-head"><div><div className="kicker">ТВОЯ ИГРА</div><h2>Игровое меню</h2></div></div>
             <section className="grid">
               <button className="tile" onClick={() => openScreen("collection")}><div className="tile-icon">▤</div><b>Коллекция</b><small>Все твои карточки</small></button>
               <button className="tile" onClick={() => openScreen("packs")}><div className="tile-icon">✦</div><b>Открыть набор</b><small>Новые персонажи</small></button>
@@ -529,8 +532,11 @@ const handleOpenPack = async () => {
         {ownedCards.length === 0 ? (
           <div className="empty">
             <strong>Коллекция пока пуста</strong>
-            Получи первые карточки через каталог.
+            Карточки выпадают из наборов: открой первый набор, чтобы получить бойцов.
             <p>
+              <button className="btn primary" onClick={() => openScreen("packs")}>
+                Открыть наборы
+              </button>{" "}
               <button
                 className="btn"
                 onClick={() => {
@@ -538,7 +544,7 @@ const handleOpenPack = async () => {
                   setSelectedCardId(null);
                 }}
               >
-                Перейти в каталог
+                Посмотреть каталог
               </button>
             </p>
           </div>
@@ -867,8 +873,10 @@ const handleOpenPack = async () => {
                 )}
               </section>
             )}
-            {screen === "battle" && <section className="panel"><div className="empty"><strong>Арена готовится</strong>Перед запуском боёв подключим серверную логику, чтобы расчёты и результаты нельзя было подделать на клиенте.</div></section>}
-            {screen === "friends" && <section className="panel"><div className="empty"><strong>Твои друзья</strong>Список друзей, поиск по игровому ID и приглашения появятся после подключения аккаунтов Telegram.</div></section>}
+            {screen === "battle" && (
+              <BattlePanel onExit={() => openScreen("home")} onOpenDeck={() => openScreen("team")} />
+            )}
+            {screen === "friends" && <section className="panel"><div className="empty"><strong>Раздел в разработке</strong>Здесь появятся друзья и приглашения. Пока соперника можно позвать ссылкой из боя.</div></section>}
             {screen === "profile" && (
               <section className="panel">
                 <div className="empty">
@@ -878,9 +886,9 @@ const handleOpenPack = async () => {
                     <div className="muted" style={{ marginTop: 14 }}>
                       <p>Наборы: {visibleSnapshot.packCount}</p>
                       <p>Коллекция: {visibleSnapshot.collection.totalCards} карточек, {visibleSnapshot.collection.progress}/80 уникальных</p>
-                      <p>Жетоны в текущей схеме не заведены.</p>
                     </div>
                   )}
+                  <ProfileBattles onOpenBattle={() => openScreen("battle")} />
                 </div>
               </section>
             )}

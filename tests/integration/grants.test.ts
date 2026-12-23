@@ -108,15 +108,24 @@ describe("применение ролей и прав к существующе�
     expect(result).toMatchObject({
       database: SCRATCH_DATABASE,
       role: APP_ROLE,
-      privilegesChecked: 13,
+      privilegesChecked: 20,
     });
     expect(result.tables).toEqual([...result.tables].sort());
-    expect(result.tables).toHaveLength(10);
+    expect(result.tables).toHaveLength(13);
 
     expect(await tablePrivilege(config, "players", "SELECT")).toBe(true);
     expect(await tablePrivilege(config, "players", "DELETE")).toBe(false);
     expect(await tablePrivilege(config, "pack_transactions", "INSERT")).toBe(true);
     expect(await tablePrivilege(config, "catalog_releases", "UPDATE")).toBe(false);
+
+    // Бои: сервер ведёт партию, журнал решений и награды — только добавление.
+    expect(await tablePrivilege(config, "battle_sessions", "SELECT")).toBe(true);
+    expect(await tablePrivilege(config, "battle_sessions", "UPDATE")).toBe(true);
+    expect(await tablePrivilege(config, "battle_sessions", "DELETE")).toBe(false);
+    expect(await tablePrivilege(config, "battle_actions", "INSERT")).toBe(true);
+    expect(await tablePrivilege(config, "battle_actions", "UPDATE")).toBe(false);
+    expect(await tablePrivilege(config, "battle_rewards", "INSERT")).toBe(true);
+    expect(await tablePrivilege(config, "battle_rewards", "DELETE")).toBe(false);
 
     const role = await queryRows<{ superuser: boolean; canLogin: boolean }>(
       config,
@@ -140,8 +149,12 @@ describe("применение ролей и прав к существующе�
     expect(await schemaSnapshot(config)).toBe(schemaBefore);
   });
 
-  it("объясняет отказ, если подключение выполнено без прав суперпользователя", async () => {
+  it("объясняет отказ, если у роли нет прав выдать гранты", async () => {
     const config = assertSafeTestConfig();
+
+    // Тест самодостаточен: база разворачивается заново, роль-читатель не владеет схемой.
+    await recreateDatabase(config, SCRATCH_DATABASE);
+    await deployDatabase(scratchTarget());
 
     await queryRows(
       config,
@@ -163,12 +176,14 @@ describe("применение ролей и прав к существующе�
 
     const message = await applyRolesAndGrants(target).then(
       () => {
-        throw new Error("Ожидался отказ для роли без прав суперпользователя.");
+        throw new Error("Ожидался отказ для роли без прав выдать гранты.");
       },
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     );
 
-    expect(message).toMatch(/не суперпользователь/);
+    // Не-владелец схемы не может выдать права: сообщение полезно и без пароля.
+    expect(message).toMatch(/Не удалось применить scripts\/db\/grants\.sql/);
+    expect(message).toMatch(/permission denied/);
     expect(message).not.toContain(LIMITED_PASSWORD);
   });
 

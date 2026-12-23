@@ -1,9 +1,14 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   GRANTS_CONFIRMATION_VARIABLE,
+  GRANTED_TABLES,
   SYSTEM_DATABASES,
   assertGrantsConfirmation,
   readGrantsTarget,
+  roleProvisioningProblems,
+  type AppRoleAttributes,
 } from "../../scripts/db/apply-grants";
 
 const PASSWORD = "top-secret-value";
@@ -82,5 +87,108 @@ describe("проверка целевой базы", () => {
     const message = caught(() => readGrantsTarget({ ...VALID_ENV, PGDATABASE: "" }));
 
     expect(message).not.toContain(PASSWORD);
+  });
+});
+
+describe("согласованность списка таблиц и grants.sql", () => {
+  const grantsSql = readFileSync(join(process.cwd(), "scripts", "db", "grants.sql"), "utf8");
+
+  /** Разбирает строки вида: GRANT SELECT, INSERT ON TABLE public.x TO chelenpipensk_app; */
+  function grantedPrivileges(): Map<string, Set<string>> {
+    const privileges = new Map<string, Set<string>>();
+    const pattern = /^GRANT\s+([A-Z, ]+?)\s+ON\s+TABLE\s+public\.([a-z0-9_]+)\s+TO\s+chelenpipensk_app;/gm;
+
+    for (const match of grantsSql.matchAll(pattern)) {
+      const [, list, table] = match;
+      const set = privileges.get(table!) ?? new Set<string>();
+      for (const privilege of list!.split(",").map((value) => value.trim())) set.add(privilege);
+      privileges.set(table!, set);
+    }
+    return privileges;
+  }
+
+  it("выдаёт права ровно на таблицы из GRANTED_TABLES", () => {
+    expect([...grantedPrivileges().keys()].sort()).toEqual([...GRANTED_TABLES].sort());
+  });
+
+  it("ограничивает права на таблицы боёв минимумом", () => {
+    const privileges = grantedPrivileges();
+
+    expect([...(privileges.get("battle_sessions") ?? [])].sort()).toEqual(["INSERT", "SELECT", "UPDATE"]);
+    expect([...(privileges.get("battle_actions") ?? [])].sort()).toEqual(["INSERT", "SELECT"]);
+    expect([...(privileges.get("battle_rewards") ?? [])].sort()).toEqual(["INSERT", "SELECT"]);
+  });
+
+  it("не выдаёт роли удаление игровых данных", () => {
+    const privileges = grantedPrivileges();
+
+    for (const table of GRANTED_TABLES) {
+      if (table === "auth_rate_limits" || table === "player_deck_cards") continue;
+      expect(privileges.get(table)?.has("DELETE"), table).toBe(false);
+    }
+  });
+});
+
+describe("разворачивание роли приложения без суперпользователя", () => {
+  const safeRole: AppRoleAttributes = {
+    exists: true,
+    superuser: false,
+    canLogin: true,
+    createDb: false,
+    createRole: false,
+    replication: false,
+    bypassRls: false,
+  };
+
+  it("разрешает создание роли владельцу базы с CREATEROLE", () => {
+    expect(
+      roleProvisioningProblems({
+        deployer: { superuser: false, canCreateRole: true },
+        appRole: { ...safeRole, exists: false },
+      }),
+    ).toEqual([]);
+  });
+
+  it("разрешает суперпользователю всё", () => {
+    expect(
+      roleProvisioningProblems({
+        deployer: { superuser: true, canCreateRole: false },
+        appRole: { ...safeRole, exists: false },
+      }),
+    ).toEqual([]);
+    expect(
+      roleProvisioningProblems({
+        deployer: { superuser: true, canCreateRole: false },
+        appRole: { ...safeRole, superuser: true },
+      }),
+    ).toEqual([]);
+  });
+
+  it("требует CREATEROLE, если роли ещё нет", () => {
+    const problems = roleProvisioningProblems({
+      deployer: { superuser: false, canCreateRole: false },
+      appRole: { ...safeRole, exists: false },
+    });
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/CREATEROLE/);
+  });
+
+  it("не трогает уже безопасную существующую роль", () => {
+    expect(
+      roleProvisioningProblems({ deployer: { superuser: false, canCreateRole: false }, appRole: safeRole }),
+    ).toEqual([]);
+  });
+
+  it("останавливает развёртывание, если небезопасную роль не может исправить", () => {
+    for (const attribute of ["superuser", "replication", "bypassRls"] as const) {
+      const problems = roleProvisioningProblems({
+        deployer: { superuser: false, canCreateRole: true },
+        appRole: { ...safeRole, [attribute]: true },
+      });
+
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/суперпользовател/);
+    }
   });
 });

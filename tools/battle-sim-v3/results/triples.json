@@ -1,0 +1,178 @@
+{
+  "experiment": "triples",
+  "battlesPerTriple": 120,
+  "triples": 516,
+  "meanWinRate": 48.29,
+  "stdev": 9.6,
+  "above60": 65,
+  "below40": 98,
+  "strongest": [
+    {
+      "ids": [
+        "gleb_kozlenko",
+        "danila_polushin",
+        "maxim_sapozhnikov"
+      ],
+      "appearances": 120,
+      "winRate": 71.67,
+      "capRate": 0,
+      "avgActions": 31.91
+    },
+    {
+      "ids": [
+        "anton_mosalev",
+        "mikhail_sokolov",
+        "anatoly_bragin"
+      ],
+      "appearances": 120,
+      "winRate": 70.83,
+      "capRate": 0,
+      "avgActions": 32.88
+    },
+    {
+      "ids": [
+        "gleb_kozlenko",
+        "anatoly_losev",
+        "mikhail_sokolov"
+      ],
+      "appearances": 120,
+      "winRate": 70.83,
+      "capRate": 0,
+      "avgActions": 32.19
+    },
+    {
+      "ids": [
+        "anatoly_bragin",
+        "sergey_ilyukhin",
+        "maxim_sapozhnikov"
+      ],
+      "appearances": 120,
+      "winRate": 70.83,
+      "capRate": 0,
+      "avgActions": 33.75
+    },
+    {
+      "ids": [
+        "timur_golubenkov",
+        "sergey_feoktistov",
+        "maxim_sapozhnikov"
+      ],
+      "appearances": 120,
+      "winRate": 69.17,
+      "capRate": 0,
+      "avgActions": 30.02
+    },
+    {
+      "ids": [
+        "anton_mosalev",
+        "vanya_dyba",
+        "mikhail_sokolov"
+      ],
+      "appearances": 120,
+      "winRate": 68.33,
+      "capRate": 0,
+      "avgActions": 30.88
+    },
+    {
+      "ids": [
+        "anatoly_losev",
+        "arseniy_lityazhinsky",
+        "mikhail_sokolov"
+      ],
+      "appearances": 120,
+      "winRate": 68.33,
+      "capRate": 0,
+      "avgActions": 32.58
+    },
+    {
+      "ids": [
+        "danila_polushin",
+        "anatoly_bragin",
+        "maxim_sapozhnikov"
+      ],
+      "appearances": 120,
+      "winRate": 68.33,
+      "capRate": 0,
+      "avgActions": 32.92
+    },
+    {
+      "ids": [
+        "anton_mosalev",
+        "timur_golubenkov",
+        "danila_polushin"
+      ],
+      "appearances": 120,
+      "winRate": 67.5,
+      "capRate": 0,
+      "avgActions": 30.25
+    },
+    {
+      "ids": [
+        "timur_golubenkov",
+        "vitaly_yudkin",
+        "nikita_yudaev"
+      ],
+      "appearances": 120,
+      "winRate": 67.5,
+      "capRate": 0,
+      "avgActions": 32.1
+    }
+  ],
+  "weakest": [
+    {
+      "ids": [
+        "danila_polushin",
+        "vitaly_yudkin",
+        "sergey_feoktistov"
+      ],
+      "appearances": 120,
+      "winRate": 17.5,
+      "capRate": 0.83,
+      "avgActions": 36.02
+    },
+    {
+      "ids": [
+        "mikhail_sokolov",
+        "nikita_yudaev",
+        "maxim_sapozhnikov"
+      ],
+      "appearances": 120,
+      "winRate": 20,
+      "capRate": 0,
+      "avgActions": 32.92
+    },
+    {
+      "ids": [
+        "danila_polushin",
+        "mikhail_sokolov",
+        "sergey_feoktistov"
+      ],
+      "appearances": 120,
+      "winRate": 23.33,
+      "capRate": 0,
+      "avgActions": 36.88
+    },
+    {
+      "ids": [
+        "danila_polushin",
+        "mikhail_sokolov",
+        "sergey_ilyukhin"
+      ],
+      "appearances": 120,
+      "winRate": 23.33,
+      "capRate": 0.83,
+      "avgActions": 36.52
+    },
+    {
+      "ids": [
+        "gleb_kozlenko",
+        "arseniy_lityazhinsky",
+        "anatoly_bragin"
+      ],
+      "appearances": 120,
+      "winRate": 25,
+      "capRate": 0,
+      "avgActions": 32.13
+    }
+  ]
+}

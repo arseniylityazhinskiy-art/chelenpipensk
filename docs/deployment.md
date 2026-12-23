@@ -75,10 +75,11 @@ PostgreSQL 16, регион `eu-central-1` (Франкфурт), база `neond
 - **Vercel Hobby разрешён только для некоммерческого личного проекта.** Игра
   для 16 друзей без рекламы, платежей и донатов под это подходит; если когда-то
   появится монетизация — понадобится другой хостинг.
-- **Управляемый PostgreSQL не даёт прав суперпользователя.** Скрипт
-  `npm run db:deploy` рассчитан на свой кластер, поэтому схема в Neon
-  разворачивается один раз по шагам 2–5 этой инструкции (миграции и `grants.sql`
-  те же, что в CI).
+- **Управляемый PostgreSQL не даёт прав суперпользователя.** Это больше не мешает
+  `npm run db:deploy`: скрипт выполняется владельцем проекта (в Neon это
+  `neondb_owner`, у него есть `CREATEROLE`), а роль приложения создаётся сразу
+  безопасной — `SUPERUSER` не нужен (`docs/database-deployment.md`). Ручной путь по
+  шагам 2–5 этой инструкции остаётся для тех, кто работает через SQL Editor.
 - **Облачная копия базы — отдельная задача.** Дампы нужно периодически снимать
   на свой компьютер и проверять восстановлением (шаг 11).
 
@@ -136,7 +137,9 @@ CREATE ROLE chelenpipensk_app LOGIN PASSWORD '<длинный пароль>';
 ```
 
 Никаких `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `BYPASSRLS` выдавать не нужно и
-нельзя: у новой роли этих прав нет по умолчанию.
+нельзя: у новой роли этих прав нет по умолчанию. Тот же результат даёт
+`scripts/db/roles.sql` (или `npm run db:deploy`): роль создаётся сразу с этими
+ограничениями.
 
 > 🔁 **Если роль уже создана, повторять `CREATE ROLE` не нужно** — команда
 > завершится ошибкой `role "chelenpipensk_app" already exists`. Проверить
@@ -155,15 +158,16 @@ CREATE ROLE chelenpipensk_app LOGIN PASSWORD '<длинный пароль>';
 
 ## Шаг 3. Применить миграции
 
-Нужны ровно два файла, в порядке имён:
+Нужны ровно три файла, в порядке имён:
 
 1. `supabase/migrations/202612150001_initial_game_core.sql`
 2. `supabase/migrations/202612160001_auth_rate_limits.sql`
+3. `supabase/migrations/202612170001_battle_sessions.sql`
 
 Два равнозначных способа:
 
 **Способ A — SQL Editor в Neon.** Откройте файл, скопируйте содержимое целиком,
-вставьте в SQL Editor и выполните. Затем повторите для второго файла.
+вставьте в SQL Editor и выполните. Затем повторите для следующих файлов.
 
 **Способ B — `psql` с direct-строкой подключения.**
 
@@ -171,6 +175,7 @@ CREATE ROLE chelenpipensk_app LOGIN PASSWORD '<длинный пароль>';
 export NEON_DIRECT_URL='postgresql://neondb_owner:<пароль>@ep-…-eu-central-1.aws.neon.tech/neondb?sslmode=require'
 psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612150001_initial_game_core.sql
 psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612160001_auth_rate_limits.sql
+psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612170001_battle_sessions.sql
 ```
 
 Миграции не идемпотентны: каждый файл применяется ровно один раз. Если база уже
@@ -185,16 +190,17 @@ psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612160001_a
 >   `relation "players" already exists` — развёртывание остановится;
 > - **после миграций** файл выполнится без ошибки (в нём всюду
 >   `create … if not exists`) и молча добавит лишние устаревшие таблицы и
->   индексы: в базе станет 14 таблиц вместо 10, проверка из шага 5 перестанет
+>   индексы: в базе станет 16 таблиц вместо 13, проверка из шага 5 перестанет
 >   сходиться, а игра будет работать на «замусоренной» схеме.
 >
 > Актуальны только файлы из `supabase/migrations/` и `scripts/db/grants.sql`;
 > `schema.sql` — исторический артефакт.
 
-> `npm run db:deploy` для Neon **не используется**: скрипт создаёт и
-> перенастраивает роль, а для этого нужен суперпользователь, которого в
-> управляемом PostgreSQL нет. Локально и в CI этот скрипт остаётся основным —
-> см. `docs/database-deployment.md`.
+> `npm run db:deploy` подходит и для Neon: подключитесь владельцем проекта
+> (`neondb_owner`) при `PGSSLMODE=require` — роль приложения, миграции, права и
+> сверка каталога применятся за один запуск. Суперпользователь не требуется.
+> Шаги 2–5 нужны, если предпочитаете SQL Editor или роль-исполнитель без
+> `CREATEROLE`. Подробности — в `docs/database-deployment.md`.
 
 ## Шаг 4. Выдать права роли приложения
 
@@ -215,13 +221,13 @@ psql "$NEON_DIRECT_URL" -tA \
 sha256sum lib/catalog.json
 ```
 
-Ожидается: **10** таблиц, одна строка каталога `1.5`, а её `content_hash`
+Ожидается: **13** таблиц, одна строка каталога `1.5`, а её `content_hash`
 совпадает с SHA-256 файла `lib/catalog.json`
 (`2f527f452061c19f603810bb43bece087780c1c4028237a20fcbec9be41c12d7`).
 
-Права роли приложения проверяются отдельно — это единственный способ убедиться в
-них на Neon, потому что `npm run db:apply-grants` требует суперпользователя и там
-неприменим:
+Права роли приложения можно привести командой `npm run db:apply-grants` (она
+работает и в Neon: под владельцем проекта, суперпользователь не нужен) или
+проверить их запросом:
 
 ```sql
 select has_table_privilege('chelenpipensk_app', 'public.players', 'UPDATE') as can_update_players,
@@ -458,7 +464,8 @@ scripts/db/verify-backup.sh --file ~/chelenpipensk-backups/<файл>.dump
 | `psql: SSL required` | не задан `PGSSLMODE` | `PGSSLMODE=require` для всех команд к Neon |
 | `pg_dump: server version mismatch` | версии клиента и сервера не совпадают | поставить локальный клиент той же мажорной версии, что у проекта Neon |
 | функция «падает» при 16+ игроках одновременно | исчерпан лимит подключений | использовать пулер-хост (`-pooler`) в `PGHOST` |
-| `npm run db:deploy` падает на Neon | в управляемом PostgreSQL нет суперпользователя | разворачивать схему по шагам 2–5, скрипт оставить для локальной базы и CI |
+| `npm run db:deploy` падает на Neon с `permission denied` | исполнитель не владеет базой или у него нет `CREATEROLE` | подключиться владельцем проекта (`neondb_owner`) или развернуть схему по шагам 2–5 |
+| `db:deploy`/`roles.sql` сообщает «Роль chelenpipensk_app небезопасна» | у существующей роли остались `SUPERUSER`/`REPLICATION`/`BYPASSRLS` | выполнить `ALTER ROLE chelenpipensk_app NOSUPERUSER NOREPLICATION NOBYPASSRLS` под суперпользователем, затем повторить |
 
 ## Приложение A. Домашний компьютер + Tailscale Funnel
 

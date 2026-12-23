@@ -1,0 +1,62 @@
+{
+  "experiment": "speed",
+  "battlesPerStep": 4000,
+  "steps": [
+    {
+      "speedBiasA": 0.85,
+      "sideAWinRate": 3.58,
+      "sideBWinRate": 96.43,
+      "drawRate": 0,
+      "avgActions": 40.72,
+      "endedByCap": 1.98
+    },
+    {
+      "speedBiasA": 0.9,
+      "sideAWinRate": 11.33,
+      "sideBWinRate": 88.65,
+      "drawRate": 0.03,
+      "avgActions": 42.32,
+      "endedByCap": 4.7
+    },
+    {
+      "speedBiasA": 0.95,
+      "sideAWinRate": 27.53,
+      "sideBWinRate": 72.45,
+      "drawRate": 0.03,
+      "avgActions": 43.35,
+      "endedByCap": 7.98
+    },
+    {
+      "speedBiasA": 1,
+      "sideAWinRate": 49.98,
+      "sideBWinRate": 49.98,
+      "drawRate": 0.05,
+      "avgActions": 44.21,
+      "endedByCap": 10.1
+    },
+    {
+      "speedBiasA": 1.05,
+      "sideAWinRate": 71.5,
+      "sideBWinRate": 28.5,
+      "drawRate": 0,
+      "avgActions": 43.42,
+      "endedByCap": 9.03
+    },
+    {
+      "speedBiasA": 1.1,
+      "sideAWinRate": 86.75,
+      "sideBWinRate": 13.25,
+      "drawRate": 0,
+      "avgActions": 42.58,
+      "endedByCap": 5.45
+    },
+    {
+      "speedBiasA": 1.15,
+      "sideAWinRate": 94.13,
+      "sideBWinRate": 5.88,
+      "drawRate": 0,
+      "avgActions": 41.47,
+      "endedByCap": 2.48
+    }
+  ]
+}

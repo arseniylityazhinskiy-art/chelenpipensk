@@ -1,0 +1,15 @@
+# Окончания строк в репозитории.
+#
+# Git for Windows по умолчанию (core.autocrlf=true) переводит текстовые файлы в
+# CRLF при checkout. Для bash-скриптов это фатально: строки `#!/usr/bin/env bash`,
+# `then` и `fi` получают CRLF, и scripts/db/*.sh перестают запускаться
+# (`$'\r': command not found`). Поэтому у Unix-скриптов и SQL всегда LF, а у
+# Windows-обёрток — CRLF.
+#
+# Массовая перенормализация не нужна: все *.sh и *.sql уже хранятся с LF.
+# Единственный файл, который этим правилом приводится к канону, —
+# tools/battle-prototype/start-windows.bat (до правила он лежал с CRLF).
+
+*.sh text eol=lf
+*.sql text eol=lf
+*.bat text eol=crlf

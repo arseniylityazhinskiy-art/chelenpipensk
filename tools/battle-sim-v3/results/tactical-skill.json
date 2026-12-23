@@ -1,0 +1,334 @@
+{
+  "experiment": "skill",
+  "battlesPerPair": 200,
+  "standings": [
+    {
+      "policy": "planner",
+      "averageWinRate": 65.7,
+      "worst": 54.5,
+      "best": 93.5
+    },
+    {
+      "policy": "aggressive",
+      "averageWinRate": 59.3,
+      "worst": 44.5,
+      "best": 96
+    },
+    {
+      "policy": "support",
+      "averageWinRate": 57.9,
+      "worst": 47,
+      "best": 93.5
+    },
+    {
+      "policy": "balanced",
+      "averageWinRate": 56.2,
+      "worst": 41.5,
+      "best": 96
+    },
+    {
+      "policy": "control",
+      "averageWinRate": 54.8,
+      "worst": 40.5,
+      "best": 90.5
+    },
+    {
+      "policy": "random",
+      "averageWinRate": 5.2,
+      "worst": 2,
+      "best": 10
+    }
+  ],
+  "matrix": [
+    {
+      "policyA": "planner",
+      "policyB": "planner",
+      "winRateA": 45.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "planner",
+      "policyB": "balanced",
+      "winRateA": 58,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "planner",
+      "policyB": "aggressive",
+      "winRateA": 54.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "planner",
+      "policyB": "support",
+      "winRateA": 55,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "planner",
+      "policyB": "control",
+      "winRateA": 67.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "planner",
+      "policyB": "random",
+      "winRateA": 93.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "planner",
+      "winRateA": 41.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "balanced",
+      "winRateA": 51.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "aggressive",
+      "winRateA": 47,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "support",
+      "winRateA": 45,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "control",
+      "winRateA": 51.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "balanced",
+      "policyB": "random",
+      "winRateA": 96,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "planner",
+      "winRateA": 44.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "balanced",
+      "winRateA": 53,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "aggressive",
+      "winRateA": 49,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "support",
+      "winRateA": 51,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "control",
+      "winRateA": 52,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "aggressive",
+      "policyB": "random",
+      "winRateA": 96,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "support",
+      "policyB": "planner",
+      "winRateA": 47,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "support",
+      "policyB": "balanced",
+      "winRateA": 50.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "support",
+      "policyB": "aggressive",
+      "winRateA": 51,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "support",
+      "policyB": "support",
+      "winRateA": 52.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "support",
+      "policyB": "control",
+      "winRateA": 47.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "support",
+      "policyB": "random",
+      "winRateA": 93.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "control",
+      "policyB": "planner",
+      "winRateA": 40.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "control",
+      "policyB": "balanced",
+      "winRateA": 45.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "control",
+      "policyB": "aggressive",
+      "winRateA": 48.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "control",
+      "policyB": "support",
+      "winRateA": 49,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "control",
+      "policyB": "control",
+      "winRateA": 52,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "control",
+      "policyB": "random",
+      "winRateA": 90.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "random",
+      "policyB": "planner",
+      "winRateA": 3.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "random",
+      "policyB": "balanced",
+      "winRateA": 5.5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "random",
+      "policyB": "aggressive",
+      "winRateA": 2,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "random",
+      "policyB": "support",
+      "winRateA": 5,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "random",
+      "policyB": "control",
+      "winRateA": 10,
+      "drawRate": 0,
+      "battles": 200
+    },
+    {
+      "policyA": "random",
+      "policyB": "random",
+      "winRateA": 43,
+      "drawRate": 0,
+      "battles": 200
+    }
+  ],
+  "headToHead": {
+    "planner-vs-planner": 45.5,
+    "planner-vs-balanced": 58,
+    "planner-vs-aggressive": 54.5,
+    "planner-vs-support": 55,
+    "planner-vs-control": 67.5,
+    "planner-vs-random": 93.5,
+    "balanced-vs-planner": 41.5,
+    "balanced-vs-balanced": 51.5,
+    "balanced-vs-aggressive": 47,
+    "balanced-vs-support": 45,
+    "balanced-vs-control": 51.5,
+    "balanced-vs-random": 96,
+    "aggressive-vs-planner": 44.5,
+    "aggressive-vs-balanced": 53,
+    "aggressive-vs-aggressive": 49,
+    "aggressive-vs-support": 51,
+    "aggressive-vs-control": 52,
+    "aggressive-vs-random": 96,
+    "support-vs-planner": 47,
+    "support-vs-balanced": 50.5,
+    "support-vs-aggressive": 51,
+    "support-vs-support": 52.5,
+    "support-vs-control": 47.5,
+    "support-vs-random": 93.5,
+    "control-vs-planner": 40.5,
+    "control-vs-balanced": 45.5,
+    "control-vs-aggressive": 48.5,
+    "control-vs-support": 49,
+    "control-vs-control": 52,
+    "control-vs-random": 90.5,
+    "random-vs-planner": 3.5,
+    "random-vs-balanced": 5.5,
+    "random-vs-aggressive": 2,
+    "random-vs-support": 5,
+    "random-vs-control": 10,
+    "random-vs-random": 43
+  }
+}

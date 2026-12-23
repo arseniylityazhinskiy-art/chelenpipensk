@@ -26,7 +26,7 @@ function makeClient(ownedQuantity: number, deckCardIds: string[] = []) {
 
 describe("deck database operations", () => {
   it("reloads the persisted composition and readiness from PostgreSQL", async () => {
-    const storedCards = catalog.cards.slice(0, 15);
+    const storedCards = catalog.cards.slice(0, 6);
     const query = vi.fn(async (sql: string) => {
       if (sql.includes("INSERT INTO public.player_decks")) return { rows: [] };
       if (sql.includes("SELECT id::text AS id")) return { rows: [{ id: "deck-1", catalogVersion: "1.5" }] };
@@ -34,7 +34,7 @@ describe("deck database operations", () => {
       return { rows: storedCards.map((card) => ({ cardId: card.id, quantity: 2 })) };
     });
     const deck = await getPlayerDeck({ id: "session-player", telegramId: "4", displayName: "Player", username: null, avatarUrl: null, xp: 0 }, { query } as never);
-    expect(deck.count).toBe(15);
+    expect(deck.count).toBe(6);
     expect(deck.isReady).toBe(true);
     expect(deck.cards.map(({ id }) => id)).toEqual(storedCards.map(({ id }) => id));
     expect(deck.collection[0].quantity).toBe(2);

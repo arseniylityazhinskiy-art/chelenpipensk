@@ -1,0 +1,336 @@
+{
+  "experiment": "resource",
+  "battles": 600,
+  "seed": "res-main",
+  "strength": {
+    "cooldown": {
+      "balanced": {
+        "battles": 600,
+        "winRateA": 45.17,
+        "winRateB": 54.83,
+        "drawRate": 0,
+        "capRate": 0.33,
+        "avgActions": 32.35,
+        "avgRounds": 7.85,
+        "minutes": 3.24,
+        "specialShare": 27.07,
+        "firstBloodWinRateA": 66.44,
+        "firstBloodWinRateB": 75,
+        "resourceLeftA": 17.2,
+        "resourceLeftB": 19.8
+      },
+      "resource": {
+        "battles": 600,
+        "winRateA": 45.33,
+        "winRateB": 54.67,
+        "drawRate": 0,
+        "capRate": 0.33,
+        "avgActions": 32.36,
+        "avgRounds": 7.85,
+        "minutes": 3.24,
+        "specialShare": 27.03,
+        "firstBloodWinRateA": 66.1,
+        "firstBloodWinRateB": 74.75,
+        "resourceLeftA": 17.3,
+        "resourceLeftB": 19.7
+      },
+      "planner": {
+        "battles": 600,
+        "winRateA": 56.83,
+        "winRateB": 43.17,
+        "drawRate": 0,
+        "capRate": 0.83,
+        "avgActions": 32.91,
+        "avgRounds": 7.86,
+        "minutes": 3.29,
+        "specialShare": 26.6,
+        "firstBloodWinRateA": 83.4,
+        "firstBloodWinRateB": 61,
+        "resourceLeftA": 22.9,
+        "resourceLeftB": 17.9
+      },
+      "random": {
+        "battles": 600,
+        "winRateA": 5.33,
+        "winRateB": 94.67,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 32.48,
+        "avgRounds": 6.8,
+        "minutes": 3.25,
+        "specialShare": 25.11,
+        "firstBloodWinRateA": 100,
+        "firstBloodWinRateB": 94.98,
+        "resourceLeftA": 1.8,
+        "resourceLeftB": 68.9
+      },
+      "balanced-mirror": {
+        "battles": 600,
+        "winRateA": 49.67,
+        "winRateB": 50.33,
+        "drawRate": 0,
+        "capRate": 0.33,
+        "avgActions": 32.32,
+        "avgRounds": 7.89,
+        "minutes": 3.23,
+        "specialShare": 26.91,
+        "firstBloodWinRateA": 67.62,
+        "firstBloodWinRateB": 70.18,
+        "resourceLeftA": 17.8,
+        "resourceLeftB": 18.3
+      },
+      "resource-mirror": {
+        "battles": 600,
+        "winRateA": 48.17,
+        "winRateB": 51.83,
+        "drawRate": 0,
+        "capRate": 0.33,
+        "avgActions": 32.31,
+        "avgRounds": 7.88,
+        "minutes": 3.23,
+        "specialShare": 26.72,
+        "firstBloodWinRateA": 66.24,
+        "firstBloodWinRateB": 71.68,
+        "resourceLeftA": 17.4,
+        "resourceLeftB": 18.8
+      }
+    },
+    "energy": {
+      "balanced": {
+        "battles": 600,
+        "winRateA": 49.33,
+        "winRateB": 50.67,
+        "drawRate": 0,
+        "capRate": 0.33,
+        "avgActions": 32.74,
+        "avgRounds": 8.08,
+        "minutes": 3.27,
+        "specialShare": 16.72,
+        "firstBloodWinRateA": 68,
+        "firstBloodWinRateB": 66.46,
+        "resourceLeftA": 30.2,
+        "resourceLeftB": 31.2
+      },
+      "resource": {
+        "battles": 600,
+        "winRateA": 49.5,
+        "winRateB": 50.5,
+        "drawRate": 0,
+        "capRate": 0.33,
+        "avgActions": 32.74,
+        "avgRounds": 8.07,
+        "minutes": 3.27,
+        "specialShare": 16.71,
+        "firstBloodWinRateA": 68,
+        "firstBloodWinRateB": 66.15,
+        "resourceLeftA": 30.3,
+        "resourceLeftB": 31
+      },
+      "planner": {
+        "battles": 600,
+        "winRateA": 60.33,
+        "winRateB": 39.67,
+        "drawRate": 0,
+        "capRate": 0.33,
+        "avgActions": 33.31,
+        "avgRounds": 8.06,
+        "minutes": 3.33,
+        "specialShare": 16.04,
+        "firstBloodWinRateA": 82.19,
+        "firstBloodWinRateB": 64.64,
+        "resourceLeftA": 52.4,
+        "resourceLeftB": 27.5
+      },
+      "random": {
+        "battles": 600,
+        "winRateA": 1.67,
+        "winRateB": 98.33,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 31.88,
+        "avgRounds": 6.53,
+        "minutes": 3.19,
+        "specialShare": 14.57,
+        "firstBloodWinRateA": 33.33,
+        "firstBloodWinRateB": 98.49,
+        "resourceLeftA": 1.2,
+        "resourceLeftB": 203
+      },
+      "balanced-mirror": {
+        "battles": 600,
+        "winRateA": 46.83,
+        "winRateB": 53.17,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 32.59,
+        "avgRounds": 8.07,
+        "minutes": 3.26,
+        "specialShare": 16.69,
+        "firstBloodWinRateA": 68.12,
+        "firstBloodWinRateB": 71.3,
+        "resourceLeftA": 29.4,
+        "resourceLeftB": 32.1
+      },
+      "resource-mirror": {
+        "battles": 600,
+        "winRateA": 47,
+        "winRateB": 53,
+        "drawRate": 0,
+        "capRate": 0.17,
+        "avgActions": 32.59,
+        "avgRounds": 8.06,
+        "minutes": 3.26,
+        "specialShare": 16.63,
+        "firstBloodWinRateA": 68.12,
+        "firstBloodWinRateB": 70.99,
+        "resourceLeftA": 29.6,
+        "resourceLeftB": 32.4
+      }
+    },
+    "points": {
+      "balanced": {
+        "battles": 600,
+        "winRateA": 51.17,
+        "winRateB": 48.83,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 32.66,
+        "avgRounds": 8.01,
+        "minutes": 3.27,
+        "specialShare": 11.65,
+        "firstBloodWinRateA": 69.05,
+        "firstBloodWinRateB": 66.01,
+        "resourceLeftA": 43.2,
+        "resourceLeftB": 43.4
+      },
+      "resource": {
+        "battles": 600,
+        "winRateA": 51.67,
+        "winRateB": 48.33,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 32.66,
+        "avgRounds": 8.01,
+        "minutes": 3.27,
+        "specialShare": 11.62,
+        "firstBloodWinRateA": 69.39,
+        "firstBloodWinRateB": 65.36,
+        "resourceLeftA": 43.7,
+        "resourceLeftB": 43.2
+      },
+      "planner": {
+        "battles": 600,
+        "winRateA": 66,
+        "winRateB": 34,
+        "drawRate": 0,
+        "capRate": 0.33,
+        "avgActions": 33.08,
+        "avgRounds": 8.02,
+        "minutes": 3.31,
+        "specialShare": 11.47,
+        "firstBloodWinRateA": 84.19,
+        "firstBloodWinRateB": 53.45,
+        "resourceLeftA": 46.9,
+        "resourceLeftB": 44.4
+      },
+      "random": {
+        "battles": 600,
+        "winRateA": 4,
+        "winRateB": 96,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 32.68,
+        "avgRounds": 6.81,
+        "minutes": 3.27,
+        "specialShare": 10.12,
+        "firstBloodWinRateA": 100,
+        "firstBloodWinRateB": 96.48,
+        "resourceLeftA": 65.7,
+        "resourceLeftB": 60.5
+      },
+      "balanced-mirror": {
+        "battles": 600,
+        "winRateA": 49.17,
+        "winRateB": 50.83,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 32.65,
+        "avgRounds": 8,
+        "minutes": 3.27,
+        "specialShare": 11.6,
+        "firstBloodWinRateA": 68.38,
+        "firstBloodWinRateB": 68.93,
+        "resourceLeftA": 43.2,
+        "resourceLeftB": 44.4
+      },
+      "resource-mirror": {
+        "battles": 600,
+        "winRateA": 49.17,
+        "winRateB": 50.83,
+        "drawRate": 0,
+        "capRate": 0,
+        "avgActions": 32.66,
+        "avgRounds": 8.01,
+        "minutes": 3.27,
+        "specialShare": 11.45,
+        "firstBloodWinRateA": 68.73,
+        "firstBloodWinRateB": 69.26,
+        "resourceLeftA": 45.1,
+        "resourceLeftB": 46
+      }
+    }
+  },
+  "decisions": {
+    "cooldown": {
+      "balanced": {
+        "offers": 2617,
+        "specialShare": 100,
+        "basicWhenAffordable": 0
+      },
+      "resource": {
+        "offers": 2641,
+        "specialShare": 98.67,
+        "basicWhenAffordable": 1.33
+      },
+      "planner": {
+        "offers": 4991,
+        "specialShare": 100,
+        "basicWhenAffordable": 0
+      }
+    },
+    "energy": {
+      "balanced": {
+        "offers": 1684,
+        "specialShare": 100,
+        "basicWhenAffordable": 0
+      },
+      "resource": {
+        "offers": 1691,
+        "specialShare": 99.59,
+        "basicWhenAffordable": 0.41
+      },
+      "planner": {
+        "offers": 3933,
+        "specialShare": 100,
+        "basicWhenAffordable": 0
+      }
+    },
+    "points": {
+      "balanced": {
+        "offers": 1138,
+        "specialShare": 100,
+        "basicWhenAffordable": 0
+      },
+      "resource": {
+        "offers": 1152,
+        "specialShare": 98.44,
+        "basicWhenAffordable": 1.56
+      },
+      "planner": {
+        "offers": 2611,
+        "specialShare": 100,
+        "basicWhenAffordable": 0
+      }
+    }
+  }
+}
