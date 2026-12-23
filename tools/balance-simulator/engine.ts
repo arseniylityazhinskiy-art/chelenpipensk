@@ -209,7 +209,7 @@ const charMetric = (metrics: BattleMetrics, id: string) => metrics.character[id]
 export function validateConfig(): string[] {
   const errors: string[] = [];
   const chars = new Set(catalog.characters.map((entry) => entry.id));
-  if (catalog.version !== "1.5") errors.push(`Expected catalog 1.5, got ${catalog.version}`);
+  if (catalog.version !== "1.6") errors.push(`Expected catalog 1.6, got ${catalog.version}`);
   if (catalog.cards.length !== 80) errors.push(`Expected 80 cards, got ${catalog.cards.length}`);
   if (catalog.characters.length !== 16) errors.push(`Expected 16 characters, got ${catalog.characters.length}`);
   if (Object.keys(abilityRegistry).length !== catalog.cards.length) errors.push("Ability registry must cover all cards exactly once");
