@@ -1,8 +1,8 @@
 {
   "game": "ЧленПипенск",
-  "version": "1.5",
+  "version": "1.6",
   "language": "ru",
-  "source": "ЧленПипенск_Мастер_каталог_v1.5.xlsx",
+  "source": "ЧленПипенск_Мастер_каталог_v1.6.xlsx",
   "baseStats": {
     "hp": 24,
     "attack": 7,
