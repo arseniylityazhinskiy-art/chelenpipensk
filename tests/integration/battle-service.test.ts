@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { Pool } from "pg";
 import catalog from "@/lib/catalog.json";
 import { getPool } from "@/lib/db";
 import type { CurrentPlayer } from "@/lib/auth/session";
@@ -68,6 +70,51 @@ function firstEnemyTarget(payload: BattlePayload): string {
   const target = turn.targets.enemy[0];
   if (!target) throw new Error("Нет цели");
   return target;
+}
+
+/**
+ * Готовит «прошлый» бой игрока с уже начисленным опытом.
+ * Нужен, чтобы проверить дневной потолок без десятка настоящих партий.
+ */
+async function seedBattleXp(playerId: string, amount: number): Promise<void> {
+  const created = await pool.query<{ id: string }>(
+    `INSERT INTO public.battle_sessions
+       (mode, status, catalog_version, player_a, team_a, team_b, seed, outcome, finished_at, expires_at)
+     VALUES ('pve', 'finished', $1, $2, $3::jsonb, $4::jsonb, $5, 'win_a', now(), now() + interval '1 hour')
+     RETURNING id::text AS id`,
+    [
+      catalog.version,
+      playerId,
+      JSON.stringify(PLAYER_TEAM.map((cardId) => ({ cardId }))),
+      JSON.stringify(OPPONENT_TEAM.map((cardId) => ({ cardId }))),
+      "e".repeat(64),
+    ],
+  );
+
+  await pool.query(
+    `INSERT INTO public.battle_rewards (session_id, player_id, request_id, reward_kind, amount)
+     VALUES ($1, $2, $3, 'xp', $4)`,
+    [created.rows[0]!.id, playerId, randomUUID(), amount],
+  );
+}
+
+/**
+ * Отдельный пул, у соединений которого своя `TimeZone` сессии.
+ *
+ * Настройка передаётся параметром соединения (`options: -c timezone=…`), поэтому
+ * живёт только в этих соединениях: общий пул и настройка базы остаются в UTC,
+ * соседние тесты ничего не замечают, а после `pool.end()` следов не остаётся.
+ */
+function poolWithTimeZone(timeZone: string): Pool {
+  return new Pool({
+    host: process.env.PGHOST ?? "",
+    port: Number(process.env.PGPORT ?? ""),
+    database: process.env.PGDATABASE ?? "",
+    user: process.env.PGUSER ?? "",
+    password: process.env.PGPASSWORD ?? "",
+    options: `-c timezone=${timeZone}`,
+    max: 1,
+  });
 }
 
 function actionCount(sessionId: string): Promise<number> {
@@ -262,6 +309,56 @@ describe("боевая служба v1.1", () => {
         pool,
       ),
     ).rejects.toMatchObject({ code: "finished" });
+  });
+
+  it("опыт прошлых суток UTC не уменьшает сегодняшний потолок", async () => {
+    const player = await playerWithDeck();
+    await seedBattleXp(player.id, BATTLE_XP.dailyCap);
+    await pool.query(
+      `UPDATE public.battle_rewards SET created_at = created_at - interval '1 day' WHERE player_id = $1`,
+      [player.id],
+    );
+
+    const stats = await battleStats(player.id, pool);
+    expect(stats.xpToday).toBe(0);
+    expect(stats.dailyCap).toBe(BATTLE_XP.dailyCap);
+  });
+
+  it("границу суток считает по UTC, а не по timezone сессии", async () => {
+    const player = await playerWithDeck();
+    await seedBattleXp(player.id, BATTLE_XP.dailyCap);
+    // Награда «сегодняшняя по UTC» — 01:00 текущих суток UTC. При UTC+14
+    // локальные сутки начинаются позже (10:00 UTC), поэтому расчёт по timezone
+    // сессии счёл бы эту награду вчерашней и показал бы полный запас.
+    await pool.query(
+      `UPDATE public.battle_rewards
+          SET created_at = date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' + interval '1 hour'
+        WHERE player_id = $1`,
+      [player.id],
+    );
+
+    expect((await battleStats(player.id, pool)).xpToday).toBe(BATTLE_XP.dailyCap);
+
+    const shiftedPool = poolWithTimeZone("Pacific/Kiritimati");
+    try {
+      const zone = await shiftedPool.query<{ TimeZone: string }>("SHOW TimeZone");
+      expect(zone.rows[0]?.TimeZone).toBe("Pacific/Kiritimati");
+
+      // Тот же расчёт на соединении с UTC+14 обязан дать тот же ответ:
+      // граница суток берётся из UTC-времени, а не из TimeZone сессии.
+      const shifted = await battleStats(player.id, shiftedPool);
+      expect(shifted.xpToday).toBe(BATTLE_XP.dailyCap);
+
+      // Контроль самой ловушки: при UTC+14 наивная граница суток уезжает вперёд,
+      // поэтому date_trunc('day', now()) отрезал бы награду и тест бы упал.
+      const naive = await shiftedPool.query<{ naive: Date; utc: Date }>(
+        `SELECT date_trunc('day', now()) AS naive,
+                date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS utc`,
+      );
+      expect(naive.rows[0]!.naive.getTime()).toBeGreaterThan(naive.rows[0]!.utc.getTime());
+    } finally {
+      await shiftedPool.end();
+    }
   });
 
   it("ведёт историю и статистику без изменения экономики", async () => {

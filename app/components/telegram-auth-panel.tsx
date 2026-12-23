@@ -14,7 +14,7 @@ export function TelegramAuthPanel() {
         <p><strong>{player.displayName}</strong></p>
         {player.username && <p className="muted">@{player.username}</p>}
         <p className="muted">Telegram ID: {player.telegramId}</p>
-        <p className="muted">Игровые наборы и коллекция загружаются отдельно с сервера. Жетоны пока не заведены в схеме игры.</p>
+        <p className="muted">Наборы и коллекция загружаются с сервера.</p>
         <p className="muted">Опыт: {player.xp}</p>
         <button className="btn" type="button" onClick={() => void logout()}>
           Выйти

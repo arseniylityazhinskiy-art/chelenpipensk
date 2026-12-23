@@ -54,7 +54,8 @@ import { CARD_V11_BY_ID } from "./v11/cards";
  *      `battle_actions(session_id, request_id)`, частичные индексы активных
  *      партий, `battle_rewards`) отсекают повторы на уровне данных.
  *
- * XP не менялся: начисление осталось прежним и вынесено в `awardXp`.
+ * Награда — только опыт; начисление вынесено в `awardXp` и ограничено
+ * утверждённым дневным потолком по UTC-суткам.
  */
 
 export const BATTLE_MODES = ["pve", "pvp"] as const;
@@ -68,11 +69,18 @@ export const BATTLE_TTL_SECONDS = {
   pvpActive: 2 * 60 * 60,
 } as const;
 
-/** Награда за бой (не меняется этой задачей). */
+/**
+ * Единственная награда за бой — опыт. Наборы и карты не выдаются.
+ *
+ * Значения утверждены владельцем проекта: победа 30, ничья 25, поражение 20.
+ * Порядок величин задан правилом «участие тоже ценно»: проигравший получает
+ * меньше победителя, но не в разы, поэтому договорные PvP-обмены победами не
+ * выгоднее честной игры. Потолок — 300 XP за сутки UTC.
+ */
 export const BATTLE_XP = {
   win: 30,
-  draw: 15,
-  loss: 10,
+  draw: 25,
+  loss: 20,
   dailyCap: 300,
 } as const;
 
@@ -507,13 +515,22 @@ function summaryView(state: BattleState, actions: number): BattleSummary {
 /* XP (не менялся)                                                     */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Сколько боевого опыта игрок уже получил за текущие сутки UTC.
+ *
+ * Границы суток считаются по UTC, а не по `TimeZone` сессии PostgreSQL:
+ * `now() AT TIME ZONE 'UTC'` даёт настенное время UTC, `date_trunc('day', …)`
+ * отрезает от него полночь, а обратное `AT TIME ZONE 'UTC'` превращает её в
+ * `timestamptz`. Без этих преобразований `date_trunc('day', now())` зависел бы
+ * от настройки сервера и лимит сбрасывался бы не в 00:00 UTC.
+ */
 async function battleXpToday(client: Queryable, playerId: string): Promise<number> {
   const result = await client.query<{ earned: number }>(
     `SELECT COALESCE(sum(amount), 0)::int AS earned
        FROM public.battle_rewards
       WHERE player_id = $1
         AND reward_kind = 'xp'
-        AND created_at >= date_trunc('day', now())`,
+        AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
     [playerId],
   );
   return Number(result.rows[0]?.earned ?? 0);

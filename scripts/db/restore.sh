@@ -92,9 +92,13 @@ fi
 log "восстановление $dump_path → база $target_database на $PGHOST:$PGPORT под ролью $PGUSER"
 
 # --clean и --create не используются: база пустая и создана оператором.
+# --no-acl обязателен: в управляемом PostgreSQL (Neon) роль не владеет объектами
+# и не может применить ACL-команды из дампа (GRANT/REVOKE владельцу), из-за чего
+# восстановление падало. Права после восстановления выдаёт scripts/db/grants.sql.
 if ! pg_restore \
     --exit-on-error \
     --no-owner \
+    --no-acl \
     --no-password \
     --host "$PGHOST" \
     --port "$PGPORT" \
