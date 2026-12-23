@@ -15,7 +15,7 @@ export type PackCard = (typeof catalog.cards)[number];
 function assertApprovedCatalog() {
   const weights = Object.fromEntries(catalog.rarities.map(({ id, dropChance }) => [id, dropChance]));
   if (
-    catalog.version !== "1.5" || catalog.cards.length !== 80 ||
+    catalog.version !== "1.6" || catalog.cards.length !== 80 ||
     Object.keys(weights).length !== Object.keys(APPROVED_WEIGHTS).length ||
     Object.entries(APPROVED_WEIGHTS).some(([rarity, chance]) => weights[rarity] !== chance)
   ) {
