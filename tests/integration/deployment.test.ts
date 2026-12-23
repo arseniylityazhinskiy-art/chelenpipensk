@@ -56,7 +56,7 @@ describe("воспроизводимое развёртывание с нуля"
     const deployment = await deployDatabase(target);
 
     expect(deployment.migrations).toEqual(listDeploymentFiles());
-    expect(deployment.catalogVersion).toBe("1.5");
+    expect(deployment.catalogVersion).toBe("1.6");
     expect(deployment.catalogHash).toHaveLength(64);
 
     const tables = await queryRows<{ table: string }>(
