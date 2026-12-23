@@ -89,7 +89,7 @@ describe("развёртывание без суперпользователя (
 
     const deployment = await deployDatabase(target);
     expect(deployment.migrations).toEqual(listDeploymentFiles());
-    expect(deployment.catalogVersion).toBe("1.5");
+    expect(deployment.catalogVersion).toBe("1.6");
 
     const tables = await queryRows<TableOwner>(
       config,
