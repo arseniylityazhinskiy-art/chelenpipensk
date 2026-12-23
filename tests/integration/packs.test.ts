@@ -35,7 +35,7 @@ describe("открытие набора на реальной базе", () => {
         WHERE player_id = $1 AND request_id = $2`,
       [player.id, REQUEST_ID],
     );
-    expect(opening.rows[0]).toEqual({ cardId: FIRST_CARD.id, catalogVersion: "1.5" });
+    expect(opening.rows[0]).toEqual({ cardId: FIRST_CARD.id, catalogVersion: "1.6" });
 
     const ledger = await pool.query<{ kind: string; amount: number }>(
       `SELECT kind, amount FROM public.pack_transactions WHERE player_id = $1`,
@@ -55,7 +55,7 @@ describe("открытие набора на реальной базе", () => {
     expect(await getOwnedQuantity(pool, player.id, FIRST_CARD.id)).toBe(2);
     const rows = await pool.query(
       `SELECT 1 FROM public.player_collection
-        WHERE player_id = $1 AND catalog_version = '1.5' AND card_id = $2`,
+        WHERE player_id = $1 AND catalog_version = '1.6' AND card_id = $2`,
       [player.id, FIRST_CARD.id],
     );
     expect(rows.rowCount).toBe(1);
