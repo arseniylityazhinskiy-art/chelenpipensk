@@ -237,6 +237,8 @@ export function logText(entry: BattleLogEntry, names: Record<string, string>, ca
     case "turn-start":
       return `${actor ?? "Боец"} начинает ход`;
     case "action":
+      if (entry.note === "timeout") return `${actor}: время истекло, автоматический пропуск`;
+      if (entry.note === "pass") return `${actor}: добровольный пропуск`;
       if (entry.note?.startsWith("attack:")) return `${actor} атакует: базовый удар`;
       if (entry.note?.startsWith("ability:")) {
         const cardId = entry.note.split(":")[1] ?? "";
@@ -260,6 +262,7 @@ export function logText(entry: BattleLogEntry, names: Record<string, string>, ca
     case "turn-end":
       return "Ход завершён";
     case "battle-end":
+      if (entry.note === "timeout") return "Техническое поражение после трёх таймаутов подряд";
       if (entry.note === "draw") return "Бой окончен: ничья";
       if (entry.note === "0") return "Бой окончен: победа стороны A";
       if (entry.note === "1") return "Бой окончен: победа стороны B";
@@ -285,6 +288,9 @@ export function resultModel(view: BattleView): ResultModel {
   if (summary) {
     details.push(`Раундов: ${summary.rounds}`, `Действий: ${summary.actions}`);
     details.push(`HP: ты ${summary.hpLeft[view.you.side]} · соперник ${summary.hpLeft[view.you.side === 0 ? 1 : 0]}`);
+    if (summary.endedBy === "timeout") details.push(outcome === "win"
+      ? "Соперник трижды подряд не завершил ход вовремя."
+      : "Ты трижды подряд не завершил ход вовремя. Опыт не начислен.");
     if (summary.endedBy === "rounds") details.push("Итог по суммарному HP после 20 раундов");
   }
 
@@ -310,7 +316,7 @@ export function resultModel(view: BattleView): ResultModel {
   }
   if (outcome === "win") {
     return {
-      title: "Победа",
+      title: summary?.endedBy === "timeout" ? "Техническая победа" : "Победа",
       subtitle: modeLabel(view.mode),
       tone: "win",
       reward: view.reward ? { amount: view.reward.amount, totalXp: view.reward.xp } : null,
@@ -320,7 +326,7 @@ export function resultModel(view: BattleView): ResultModel {
   }
   if (outcome === "loss") {
     return {
-      title: "Поражение",
+      title: summary?.endedBy === "timeout" ? "Техническое поражение" : "Поражение",
       subtitle: modeLabel(view.mode),
       tone: "loss",
       reward: view.reward ? { amount: view.reward.amount, totalXp: view.reward.xp } : null,
@@ -374,7 +380,9 @@ export function historyRows(entries: BattleHistoryEntry[]): HistoryRow[] {
     const outcome = entry.status !== "finished" ? "neutral" : entry.outcome === "draw" ? "draw" : won ? "win" : lost ? "loss" : "neutral";
     return {
       id: entry.id,
-      title: outcome === "win" ? "Победа" : outcome === "loss" ? "Поражение" : outcome === "draw" ? "Ничья" : "Не завершён",
+      title: entry.summary?.endedBy === "timeout"
+        ? (won ? "Техническая победа" : "Техническое поражение")
+        : outcome === "win" ? "Победа" : outcome === "loss" ? "Поражение" : outcome === "draw" ? "Ничья" : "Не завершён",
       tone: outcome,
       modeLabel: modeLabel(entry.mode),
       opponent: entry.opponent ?? (entry.mode === "pve" ? "ИИ" : "соперник"),
