@@ -169,11 +169,14 @@ body { margin:0; background:#10131c; }
 .card[data-rarity=legendary] .title[data-wrap=true] {
   top:52.25%; left:13%; width:74%; font-size:4.65cqw; line-height:1.08;
 }
-#pair {
+.card .effects[data-dense=true] { gap:.55cqw; line-height:1.35; }
+#arena label { display:block; margin-top:12px; }
+#arena select {
   display:block; width:100%; min-height:44px; padding:6px 10px; margin-top:6px;
   border-radius:10px; border:1px solid #977141;
   color:#ffe099; background:#202635; font:inherit; font-size:16px;
 }
 @media (max-width:315px) {
   .filters { grid-template-columns:1fr 1fr; }
+  .filters button:first-child { grid-column:auto; }
 }

@@ -34,6 +34,9 @@ const artIds = [
   "C016", "C017", "C018", "C019", "C020",
   "C021", "C022", "C023", "C024", "C025",
   "C026", "C027", "C028", "C029", "C030",
+  "C031", "C032", "C033", "C034", "C035",
+  "C036", "C037", "C038", "C039", "C040",
+  "C041", "C042", "C043", "C044", "C045",
 ];
 
 const targets: Record<TargetKind, string> = {
@@ -70,7 +73,7 @@ function effects(card: Card) {
   if (timed.length) {
     const many = timed.some(s => s.target === "allies" || s.target === "enemies");
     const labels: Partial<Record<Step["kind"], string>> = {
-      atkup: "ATK", spdup: "SPD", regen: "Регенерация", weaken: "Ослабление",
+      atkup: "ATK", spdup: "SPD", regen: "Регенерация", weaken: "Ослабление", slow: "Замедление",
     };
     const label = timed.length === 1 ? labels[timed[0].kind] : undefined;
     lines.push(`<b>${label ? label + " на" : "На"} ${EFFECT_TURNS} своих хода ${many ? "каждой цели" : "цели"}</b>`);
@@ -102,7 +105,7 @@ function face(card: Card, view: "detail" | "collection" | "arena") {
     <span class="rarity">${escapeHtml(card.rarityName)}</span>
     <h1 class="title" data-long="${card.name.length > 19}" data-wrap="${card.name.length > 26}" id="title-${id}">${name}</h1>
     <span class="cost">${escapeHtml(ability.category)}　${ability.cost} ОД　КД ${ability.cooldown}</span>
-    <span class="effects">${effects(card)}</span>
+    <span class="effects"${ability.steps.length > 2 ? ' data-dense="true"' : ""}>${effects(card)}</span>
   </article>`;
 }
 
@@ -139,9 +142,16 @@ export async function GET() {
     byCharacter.set(card.characterId, members);
   }
   const groups = [...byCharacter.values()];
+  const shortName = ({characterName}: Card) => {
+    const [first, last] = characterName.split(" ");
+    const nickname = characterName.match(/\(([^)]+)\)$/)?.[1];
+    if (nickname) return nickname;
+    const shared = groups.filter(([c]) => c.characterName.split(" ")[0] === first).length > 1;
+    return shared && last ? `${first} ${last[0]}.` : first;
+  };
   const filters = groups.map(([first]) =>
     `<button data-filter="${escapeHtml(first.characterId)}" aria-pressed="false">
-      ${escapeHtml(first.characterName.split(" ")[0])}
+      ${escapeHtml(shortName(first))}
     </button>`
   ).join("");
   const collection = groups.map(members => `
@@ -149,10 +159,13 @@ export async function GET() {
       <h2>${escapeHtml(members[0].characterName)}</h2>
       <div class="grid">${members.map(c => face(c, "collection")).join("")}</div>
     </section>`).join("");
+  const participants = groups.map(([card]) =>
+    `<option value="${escapeHtml(card.characterId)}">${escapeHtml(shortName(card))}</option>`
+  ).join("");
   const pairs = groups.flatMap(([first], index) =>
     groups.slice(index + 1).map(([second]) => {
       const ids = [first.characterId, second.characterId].join(" ");
-      const names = [first, second].map(c => c.characterName.split(" ")[0]).join(" и ");
+      const names = [first, second].map(shortName).join(" и ");
       return `<option value="${escapeHtml(ids)}">${escapeHtml(names)}</option>`;
     })
   );
@@ -192,6 +205,8 @@ export async function GET() {
   <section id="arena" hidden>
     <h1>Арена · 3 на 3</h1>
     <p>Пример расстановки. Нажмите на карту, чтобы открыть её.</p>
+    <label for="participant">Показать пары</label>
+    <select id="participant"><option value="">Все пары · ${pairs.length}</option>${participants}</select>
     <label for="pair">Персонажи на арене</label>
     <select id="pair">${pairs.join("")}</select>
     ${arena}

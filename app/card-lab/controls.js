@@ -71,5 +71,17 @@ function showTeams() {
     team.hidden = !selected.includes(team.dataset.team);
   }
 }
+const participant = document.querySelector("#participant");
+const allPairs = [...pair.options];
+function filterPairs() {
+  const previous = pair.value;
+  const options = allPairs.filter(option =>
+    !participant.value || option.value.split(" ").includes(participant.value)
+  );
+  pair.replaceChildren(...options);
+  pair.value = options.some(option => option.value === previous) ? previous : options[0].value;
+  showTeams();
+}
+participant.addEventListener("change", filterPairs);
 pair.addEventListener("change", showTeams);
-showTeams();
+filterPairs();
