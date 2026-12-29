@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { actionLabel, arenaModel, fighterNames } from "@/lib/battle-client/view-model";
 import type { BattleActionKind, BattleView } from "@/lib/battle-client/types";
 import { cards } from "@/lib/characters";
@@ -19,6 +19,23 @@ type BattleArenaProps = {
 
 type Pending = { kind: BattleActionKind; target: string | null };
 const initial: Pending = { kind: "attack", target: null };
+
+function Countdown({ clock, side }: { clock: NonNullable<BattleView["clock"]>; side: 0 | 1 }) {
+  const [seconds, setSeconds] = useState(() => Math.max(0, Math.ceil((clock.deadline - clock.serverNow) / 1000)));
+  useEffect(() => {
+    const end = performance.now() + clock.deadline - clock.serverNow;
+    const tick = () => setSeconds(Math.max(0, Math.ceil((end - performance.now()) / 1000)));
+    const timer = window.setInterval(tick, 200);
+    return () => window.clearInterval(timer);
+  }, [clock.deadline, clock.serverNow]);
+  return (
+    <div>
+      <strong role="timer">{seconds ? `Осталось ${seconds} с` : "Время вышло · обновляем ход…"}</strong>
+      <div>Таймауты подряд · ты {clock.streak[side]}/3 · соперник {clock.streak[side === 0 ? 1 : 0]}/3</div>
+      <small>Три таймаута подряд — техническое поражение. Добровольный пропуск сбрасывает счётчик.</small>
+    </div>
+  );
+}
 
 export function BattleArena(props: BattleArenaProps) {
   const { view } = props;
@@ -75,6 +92,7 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
             <h2 style={{ margin: "2px 0 0", fontSize: 19 }}>
               Раунд {model.round} · {model.myTurn ? `твой ход · ОД ${model.od}` : "ход соперника"}
             </h2>
+            {view.clock && <Countdown clock={view.clock} side={view.you.side} />}
           </div>
           <div className="bt-row">
             <span className={`bt-effect ${model.myTurn ? "buff" : ""}`}>

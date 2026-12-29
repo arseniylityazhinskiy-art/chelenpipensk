@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import catalog from "@/lib/catalog.json";
 import { getPool } from "@/lib/db";
@@ -20,7 +20,7 @@ import {
   type BattlePayload,
 } from "@/lib/battle/service";
 import { CARD_V11_BY_ID } from "@/lib/battle/v11";
-import { createPlayer, grantCard } from "./harness/fixtures";
+import { createPlayer, grantCard, getPackCount } from "./harness/fixtures";
 
 /**
  * Серверная служба боёв v1.1 на реальном PostgreSQL.
@@ -129,6 +129,7 @@ describe("боевая служба v1.1", () => {
     const payload = await createBattle(player, { mode: "pve", cards: PLAYER_TEAM });
 
     expect(payload.battle.mode).toBe("pve");
+    expect(payload.battle.clock).toBeUndefined();
     expect(["active", "finished"]).toContain(payload.battle.status);
     expect(payload.battle.catalogVersion).toBe(catalog.version);
     expect(payload.battle.teams.a).toHaveLength(3);
@@ -412,4 +413,195 @@ it("C065: сохраняет пару, воспроизводит один ра�
   const rows = await pool.query("SELECT decision FROM public.battle_actions WHERE session_id = $1 AND side = 0", [id]);
   expect(rows.rows).toEqual([{ decision: { uid: "0-0", action } }]);
   expect((await loadBattle(pool, player.id, id)).battle.log).toEqual(result.battle.log);
+});
+
+it("PvP: два параллельных чтения после 64,7 с фиксируют один таймаут", async () => {
+  const a = await playerWithDeck();
+  const b = await playerWithDeck(OPPONENT_DECK);
+  const { battle: { id } } = await createBattle(a, { mode: "pvp", cards: PLAYER_TEAM });
+  await joinBattle(b, { cards: OPPONENT_TEAM, sessionId: id }, pool);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 64_700);
+  try {
+    const views = await Promise.all([a, b].map(p => loadBattle(pool, p.id, id)));
+    expect(views.map(v => v.battle.turnNo)).toEqual([1, 1]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+async function timedDuel() {
+  const players = [await playerWithDeck(), await playerWithDeck(OPPONENT_DECK)] as const;
+  const waiting = await createBattle(players[0], { mode: "pvp", cards: PLAYER_TEAM });
+  const id = waiting.battle.id;
+  const joined = await joinBattle(players[1], { cards: OPPONENT_TEAM, sessionId: id }, pool);
+  const move = (view: BattlePayload, action: unknown) => submitMove(players[turnOf(view).side], id,
+    { turn: view.battle.turnNo, action, requestId: randomUUID() }, pool);
+  return { players, id, joined, move };
+}
+
+it("PvP: частичное действие не продлевает ход, ровно на границе поздний pass не применяется", async () => {
+  const { players, id, joined, move } = await timedDuel();
+  const deadline = joined.battle.clock!.deadline;
+  const side = turnOf(joined).side;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(deadline - 1);
+  try {
+    await expect(move(joined, { kind: "timeout" })).rejects.toMatchObject({ code: "invalid-request" });
+    await expect(move(joined, { kind: "pass", clock: { timeout: true } })).rejects.toMatchObject({ code: "invalid-request" });
+    const partial = await move(joined, { kind: "attack", target: firstEnemyTarget(joined) });
+    expect(partial.battle.clock!.deadline).toBe(deadline);
+    clock.mockReturnValue(deadline);
+    await expect(move(partial, { kind: "pass" })).rejects.toMatchObject({ code: "stale-turn" });
+    const fresh = await loadBattle(pool, players[side].id, id);
+    expect(fresh.battle.turnNo).toBe(2);
+    expect(fresh.battle.clock!.deadline).toBe(deadline + 60000);
+    expect(fresh.battle.clock!.streak[side]).toBe(1);
+    expect(fresh.battle.log.some(e => e.note === "timeout")).toBe(true);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it.each([true, false])("PvP: серия сбрасывается только завершением своего хода (pass=%s)", async pass => {
+  const { players, id, joined, move } = await timedDuel();
+  const side = turnOf(joined).side;
+  const now = joined.battle.clock!.deadline;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    let view = await loadBattle(pool, players[side].id, id);
+    for (let i = 0; i < 6 && turnOf(view).side !== side; i++) view = await move(view, { kind: "pass" });
+    expect(turnOf(view).side).toBe(side);
+    expect(view.battle.clock!.streak[side]).toBe(1);
+    clock.mockReturnValue(now + 1000);
+    if (!pass) {
+      view = await move(view, { kind: "attack", target: firstEnemyTarget(view) });
+      expect(view.battle.clock!.streak[side]).toBe(1);
+    }
+    view = await move(view, pass ? { kind: "pass" } : { kind: "attack", target: firstEnemyTarget(view) });
+    expect(view.battle.clock!.streak[side]).toBe(0);
+    expect(view.battle.clock!.deadline).toBe(now + 61000);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it.each([0, 291, 300])("PvP: бездействие обоих, третья просрочка и однократная награда при %i XP", async spent => {
+  const { players, id, joined } = await timedDuel();
+  const packs = await Promise.all(players.map(p => getPackCount(pool, p.id)));
+  if (spent) for (const player of players) await seedBattleXp(player.id, spent);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(joined.battle.clock!.deadline + 360000);
+  try {
+    const views = await Promise.all(players.map(p => loadBattle(pool, p.id, id)));
+    const battle = views[0]!.battle;
+    expect(await Promise.all(players.map(p => getPackCount(pool, p.id)))).toEqual(packs);
+    expect(battle.summary?.endedBy).toBe("timeout");
+    expect(battle.turn).toBeNull();
+    expect(battle.clock).toBeUndefined();
+    const rows = (await pool.query("SELECT side, decision FROM battle_actions WHERE session_id=$1 ORDER BY turn_no", [id])).rows;
+    expect(rows.length).toBeLessThanOrEqual(5);
+    const counts = [0, 0];
+    for (const row of rows) {
+      counts[row.side]++;
+      expect(row.decision.clock.streak).toEqual(counts);
+      expect(row.decision.clock.timeout).toBe(true);
+    }
+    const loser = rows.at(-1).side;
+    expect(counts[loser]).toBe(3);
+    expect(battle.outcome).toBe(loser === 0 ? "win_b" : "win_a");
+    expect(views[loser]!.battle.reward).toBeNull();
+    const winner = players[1 - loser]!;
+    const replay = await loadBattle(pool, winner.id, id);
+    expect(replay.battle.log).toEqual(battle.log);
+    expect(replay.battle.reward?.amount ?? 0).toBe(Math.min(30, 300 - spent));
+    expect((await listBattleHistory(winner.id, pool)).find(e => e.id === id)?.summary?.endedBy).toBe("timeout");
+    expect((await pool.query("SELECT * FROM battle_rewards WHERE session_id=$1", [id])).rowCount).toBe(spent === 300 ? 0 : 1);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("PvP: старый журнал без таймера восстанавливается, общий TTL не даёт наград", async () => {
+  const { players, id, joined, move } = await timedDuel();
+  const partial = await move(joined, { kind: "attack", target: firstEnemyTarget(joined) });
+  await pool.query("UPDATE battle_actions SET decision = decision - 'clock' WHERE session_id=$1", [id]);
+  const reload = await loadBattle(pool, players[0].id, id);
+  expect(reload.battle.log).toEqual(partial.battle.log);
+  expect(reload.battle.clock?.streak).toEqual([0, 0]);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse(reload.battle.expiresAt));
+  try {
+    const expired = await loadBattle(pool, players[1].id, id);
+    expect(expired.battle.status).toBe("expired");
+    expect(expired.battle.clock).toBeUndefined();
+    expect(expired.battle.turnNo).toBe(1);
+    expect(expired.battle.reward).toBeNull();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+async function legacyDuel(partial: boolean) {
+  const duel = await timedDuel();
+  const { joined, move, id } = duel;
+  const before = partial ? await move(joined, { kind: "attack", target: firstEnemyTarget(joined) }) : joined;
+  await pool.query("UPDATE battle_actions SET decision = decision - 'clock' WHERE session_id=$1", [id]);
+  await pool.query(`UPDATE battle_sessions SET team_b = team_b #- '{0,pvpFirstDeadline}',
+    created_at = now() - interval '80 minutes', updated_at = now() - interval '47 minutes'
+    WHERE id=$1`, [id]);
+  return { ...duel, before };
+}
+
+it.each([false, true])("PvP: старому бою даётся одна новая минута при конкурентном открытии (частичный ход=%s)", async partial => {
+  const { players, id, before } = await legacyDuel(partial);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    const views = await Promise.all(players.map(p => loadBattle(pool, p.id, id)));
+    for (const { battle } of views) {
+      expect(battle.status).toBe("active");
+      expect(battle.clock).toEqual({ deadline: now + 60000, serverNow: now, streak: [0, 0] });
+      expect(battle.expiresAt).toBe(before.battle.expiresAt);
+      expect(battle.turn).toEqual(before.battle.turn);
+      expect(battle.log).toEqual(before.battle.log);
+      expect(battle.turnNo).toBe(before.battle.turnNo);
+    }
+    clock.mockReturnValue(now + 59999);
+    expect((await loadBattle(pool, players[0].id, id)).battle.clock?.deadline).toBe(now + 60000);
+    clock.mockReturnValue(now + 60000);
+    const next = await loadBattle(pool, players[1].id, id);
+    expect(next.battle.turnNo).toBe(before.battle.turnNo + 1);
+    expect(next.battle.clock?.streak[turnOf(before).side]).toBe(1);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("PvP: первый отклонённый ход участника тоже фиксирует активацию", async () => {
+  const { players, id, before } = await legacyDuel(false);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    const other = players[turnOf(before).side === 0 ? 1 : 0];
+    await expect(submitMove(other, id, { turn: 0, action: { kind: "pass" }, requestId: randomUUID() }, pool))
+      .rejects.toMatchObject({ code: "not-your-turn" });
+    clock.mockReturnValue(now + 30000);
+    expect((await loadBattle(pool, other.id, id)).battle.clock?.deadline).toBe(now + 60000);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it.each([false, true])("PvP: истёкший TTL исключает активацию (сдача=%s)", async resign => {
+  const { players, id, before } = await legacyDuel(true);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse(before.battle.expiresAt));
+  try {
+    if (resign) await expect(resignBattle(players[1], id, pool)).rejects.toMatchObject({ code: "expired" });
+    const { battle } = await loadBattle(pool, players[0].id, id);
+    expect(battle.status).toBe("expired");
+    expect(battle.clock).toBeUndefined();
+    expect(battle.log).toEqual(before.battle.log);
+    expect(battle.reward).toBeNull();
+    const row = await pool.query("SELECT team_b #>> '{0,pvpFirstDeadline}' AS marker FROM battle_sessions WHERE id=$1", [id]);
+    expect(row.rows[0].marker).toBeNull();
+  } finally {
+    clock.mockRestore();
+  }
 });

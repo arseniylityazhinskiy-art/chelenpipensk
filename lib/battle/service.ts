@@ -155,6 +155,7 @@ type SessionRow = {
   turnNo: number;
   outcome: BattleOutcomeKind | null;
   result: unknown;
+  firstDeadline: number | null;
   expiresAt: Date;
   createdAt: Date;
   finishedAt: Date | null;
@@ -177,6 +178,7 @@ const SESSION_COLUMNS = `id::text AS id,
          turn_no AS "turnNo",
          outcome,
          result,
+         team_b #> '{0,pvpFirstDeadline}' AS "firstDeadline",
          expires_at AS "expiresAt",
          created_at AS "createdAt",
          finished_at AS "finishedAt"`;
@@ -223,6 +225,9 @@ export function normalizeMode(value: unknown): BattleMode {
 export function normalizeIntent(value: unknown): BattleIntent {
   if (typeof value !== "object" || value === null) throw new BattleError("invalid-request", { reason: "action" });
   const record = value as Record<string, unknown>;
+  if ("clock" in record || "timeout" in record || "system" in record) {
+    throw new BattleError("invalid-request", { reason: "action" });
+  }
   const kind = record.kind;
   if (kind !== "attack" && kind !== "ability" && kind !== "defend" && kind !== "pass") {
     throw new BattleError("invalid-request", { reason: "action" });
@@ -412,11 +417,12 @@ async function insertAction(
   requestId: string,
   uid: string,
   action: BattleAction,
+  clock?: TurnClock,
 ): Promise<void> {
   await client.query(
     `INSERT INTO public.battle_actions (session_id, turn_no, side, request_id, decision)
      VALUES ($1, $2, $3, $4, $5::jsonb)`,
-    [sessionId, turnNo, side, requestId, JSON.stringify({ uid, action })],
+    [sessionId, turnNo, side, requestId, JSON.stringify({ uid, action, clock })],
   );
 }
 
@@ -520,7 +526,7 @@ function summaryView(state: BattleState, actions: number): BattleSummary {
 }
 
 /* ------------------------------------------------------------------ */
-/* XP (не менялся)                                                     */
+/* XP                                                                  */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -544,7 +550,7 @@ async function battleXpToday(client: Queryable, playerId: string): Promise<numbe
   return Number(result.rows[0]?.earned ?? 0);
 }
 
-async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutcomeKind): Promise<void> {
+async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutcomeKind, technical: boolean): Promise<void> {
   const participants: { playerId: string; side: 0 | 1 }[] =
     row.mode === "pve"
       ? [{ playerId: row.playerA, side: 0 }]
@@ -556,6 +562,7 @@ async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutco
         : [];
 
   for (const participant of participants) {
+    if (technical && participant.side !== (outcome === "win_a" ? 0 : 1)) continue;
     const base = xpForOutcome(outcome, participant.side);
     const amount = Math.min(base, BATTLE_XP.dailyCap - (await battleXpToday(client, participant.playerId)));
     if (amount <= 0) continue;
@@ -581,8 +588,14 @@ async function finishSession(
   row: SessionRow,
   turnNo: number,
   state: BattleState,
+  technicalWinner?: 0 | 1,
 ): Promise<void> {
-  const outcome = outcomeKind(state.winner);
+  const outcome = outcomeKind(technicalWinner ?? state.winner);
+  const result = summaryView(state, turnNo);
+  if (technicalWinner !== undefined) {
+    result.endedBy = "timeout";
+    result.winner = outcome;
+  }
   if (!outcome) throw new BattleIntegrityError("бой завершился без исхода");
   await client.query(
     `UPDATE public.battle_sessions
@@ -593,9 +606,9 @@ async function finishSession(
             finished_at = now(),
             updated_at = now()
       WHERE id = $1`,
-    [row.id, outcome, JSON.stringify(summaryView(state, turnNo)), turnNo],
+    [row.id, outcome, JSON.stringify(result), turnNo],
   );
-  await awardXp(client, { ...row, outcome }, outcome);
+  await awardXp(client, { ...row, outcome }, outcome, technicalWinner !== undefined);
 }
 
 async function touchSession(client: PoolClient, sessionId: string, turnNo: number, ttl: number): Promise<void> {
@@ -758,20 +771,90 @@ async function refreshStatus(queryable: Queryable, row: SessionRow): Promise<Ses
   return { ...row, status: "expired", finishedAt: row.finishedAt ?? new Date() };
 }
 
-export async function loadBattle(
-  queryable: Queryable,
-  playerId: string,
-  sessionId: string,
-): Promise<BattlePayload> {
-  const loaded = await loadSessionRow(queryable, sessionId);
-  if (!loaded) throw new BattleError("not-found");
+const TURN_MS = 60_000;
+type TurnClock = { deadline: number; streak: [number, number]; timeout?: boolean };
 
+function clockOf(action?: ActionRow): TurnClock | undefined {
+  return (action?.decision as { clock?: TurnClock } | undefined)?.clock;
+}
+
+// До первой записи с clock нужен устойчивый маркер даже при пустом журнале.
+// Состав хранится массивом JSON. Метка сессии в первом элементе не меняет
+// cardId, порядок, журнал или TTL. cardIdsOf передаёт движку только идентификаторы.
+// Вызываем под блокировкой строки при join или первом доступе к старой партии.
+async function activateClock(client: PoolClient, id: string, now: number): Promise<number> {
+  const deadline = now + TURN_MS;
+  await client.query(
+    `UPDATE public.battle_sessions
+        SET team_b = jsonb_set(team_b, '{0,pvpFirstDeadline}', to_jsonb($2::bigint))
+      WHERE id = $1`,
+    [id, deadline],
+  );
+  return deadline;
+}
+
+// После пропуска отсчитываем 60 секунд от дедлайна, даже если опрос сильно запоздал.
+async function advanceClock(client: PoolClient, row: SessionRow, actions: ActionRow[]) {
+  if (actions.length !== row.turnNo) throw new BattleIntegrityError("нарушена нумерация действий");
+  const now = Date.now();
+  const last = clockOf(actions.at(-1));
+  const streak: [number, number] = last ? [...last.streak] : [0, 0];
+  let deadline = last?.deadline ?? row.firstDeadline ?? await activateClock(client, row.id, now);
+  if (!Number.isSafeInteger(deadline)) throw new BattleIntegrityError("повреждён срок хода");
+  const state = restoreBattle(row.seed, cardIdsOf(row.teamA), cardIdsOf(row.teamB), actions);
+  while (now >= deadline) {
+    const uid = state.activeUid;
+    if (!uid) throw new BattleIntegrityError("нет активного бойца");
+    const side = state.fighters[uid]!.side;
+    streak[side]++;
+    deadline += TURN_MS;
+    const clock = { deadline, streak: [...streak] as [number, number], timeout: true };
+    const requestId = randomUUID();
+    const action = { kind: "pass" } as const;
+    const turnNo = actions.length + 1;
+    await insertAction(client, row.id, turnNo, side, requestId, uid, action, clock);
+    actions.push({ turnNo, side, requestId, decision: { uid, action, clock } });
+    // Третий таймаут завершает бой до эффектов конца хода и проверки лимита раундов.
+    const winner = streak[side] >= 3 ? (side === 0 ? 1 : 0) : undefined;
+    if (winner === undefined) applyAction(state, uid, action);
+    if (winner !== undefined || state.status === "finished") {
+      await finishSession(client, row, turnNo, state, winner);
+      return { deadline, streak, now, state };
+    }
+  }
+  if (actions.length !== row.turnNo) {
+    await client.query("UPDATE public.battle_sessions SET turn_no=$2, updated_at=clock_timestamp() WHERE id=$1",
+      [row.id, actions.length]);
+  }
+  return { deadline, streak, now, state };
+}
+
+export async function loadBattle(pool: Pool, playerId: string, sessionId: string): Promise<BattlePayload> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const payload = await readLocked(client, playerId, sessionId);
+    await client.query("COMMIT");
+    return payload;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function readLocked(queryable: PoolClient, playerId: string, sessionId: string): Promise<BattlePayload> {
+  const loaded = await lockSessionRow(queryable, sessionId);
+  if (!loaded) throw new BattleError("not-found");
   const side = sideOf(loaded, playerId);
   if (side === null) throw new BattleError("not-a-participant");
-
-  const row = await refreshStatus(queryable, loaded);
-  const [actions, players, reward] = await Promise.all([
-    loadActions(queryable, sessionId),
+  let row = await refreshStatus(queryable, loaded);
+  const actions = await loadActions(queryable, sessionId);
+  const timing = row.mode === "pvp" && row.status === "active"
+    ? await advanceClock(queryable, row, actions) : null;
+  if (timing && actions.length !== row.turnNo) row = (await loadSessionRow(queryable, sessionId))!;
+  const [players, reward] = await Promise.all([
     loadParticipants(queryable, row),
     loadReward(queryable, sessionId, playerId),
   ]);
@@ -791,17 +874,27 @@ export async function loadBattle(
     };
   }
 
-  const state = restoreBattle(row.seed, teamA, teamB, actions);
-
-  return {
-    battle: composeView(row, {
-      playerId,
-      side,
-      snapshot: snapshotOf(state, teamA, teamB),
-      players,
-      reward,
-    }),
-  };
+  const result = row.result as BattleSummary | null;
+  const technical = result?.endedBy === "timeout";
+  const state = timing?.state ?? restoreBattle(row.seed, teamA, teamB, technical ? actions.slice(0, -1) : actions);
+  let index = 0;
+  for (const entry of state.log) {
+    if (entry.type === "action" && clockOf(actions[index++])?.timeout) entry.note = "timeout";
+  }
+  if (technical) {
+    const actor = parseStoredAction(actions.at(-1)!.decision).uid;
+    const turn = state.turns;
+    const round = state.round;
+    state.log.push({ type: "action", actor, turn, round, note: "timeout" },
+      { type: "battle-end", actor, turn, round, note: "timeout" });
+  }
+  const snapshot = snapshotOf(state, teamA, teamB);
+  if (technical) snapshot.summary = result;
+  const battle = composeView(row, { playerId, side, snapshot, players, reward });
+  if (timing && row.status === "active") {
+    battle.clock = { deadline: timing.deadline, serverNow: Date.now(), streak: timing.streak };
+  }
+  return { battle };
 }
 
 export async function currentBattle(player: CurrentPlayer, pool: Pool = getPool()): Promise<BattlePayload | null> {
@@ -999,6 +1092,7 @@ export async function joinBattle(
 
     const sessionId = updated.rows[0]?.id;
     if (!sessionId) throw new BattleError(requested ? "not-found" : "no-waiting-battle");
+    await activateClock(client, sessionId, Date.now());
 
     await client.query("COMMIT");
     committed = true;
@@ -1031,6 +1125,7 @@ export async function submitMove(
 
   const client = await pool.connect();
   let committed = false;
+  let activationOnly = false;
   const commit = async (): Promise<void> => {
     await client.query("COMMIT");
     committed = true;
@@ -1055,6 +1150,13 @@ export async function submitMove(
     if (!row.teamB) throw new BattleError("not-started");
 
     const actions = await loadActions(client, sessionId);
+    const timing = row.mode === "pvp" ? await advanceClock(client, row, actions) : null;
+    if (actions.length !== row.turnNo) {
+      await commit();
+      throw new BattleError("stale-turn", { turnNo: actions.length });
+    }
+    // Ошибка проверки намерения не должна отменять первую активацию старого боя.
+    activationOnly = timing !== null && row.firstDeadline === null && !clockOf(actions.at(-1));
     const previous = actions.find(entry => entry.requestId === requestId && entry.side === side);
     if (previous) {
       const stored = parseStoredAction(previous.decision).action;
@@ -1068,7 +1170,7 @@ export async function submitMove(
 
     const teamA = cardIdsOf(row.teamA);
     const teamB = cardIdsOf(row.teamB);
-    const state = restoreBattle(row.seed, teamA, teamB, actions);
+    const state = timing?.state ?? restoreBattle(row.seed, teamA, teamB, actions);
 
     if (state.status !== "active" || !state.activeUid) throw new BattleError("finished", { outcome: row.outcome });
     const actor = state.fighters[state.activeUid];
@@ -1076,6 +1178,7 @@ export async function submitMove(
     if (actor.side !== side) throw new BattleError("not-your-turn", { side: actor.side });
     if (actions.length !== input.turn) throw new BattleError("stale-turn", { turnNo: actions.length });
 
+    const turnsBefore = state.turns;
     const uid = actor.uid;
     let action: BattleAction;
     if (intent.kind === "attack") {
@@ -1094,7 +1197,13 @@ export async function submitMove(
       throw error;
     }
 
-    await insertAction(client, sessionId, actions.length + 1, side, requestId, uid, action);
+    if (timing && state.turns !== turnsBefore) {
+      timing.streak[side] = 0;
+      timing.deadline = timing.now + TURN_MS;
+    }
+    const clock = timing ? { deadline: timing.deadline, streak: timing.streak } : undefined;
+    activationOnly = false;
+    await insertAction(client, sessionId, actions.length + 1, side, requestId, uid, action, clock);
 
     let final = state;
     let turnNo = actions.length + 1;
@@ -1114,6 +1223,7 @@ export async function submitMove(
     await commit();
     return loadBattle(pool, player.id, sessionId);
   } catch (error) {
+    if (!committed && activationOnly && error instanceof BattleError) await commit();
     if (!committed) await client.query("ROLLBACK").catch(() => {});
     throw error;
   } finally {
@@ -1138,6 +1248,21 @@ export async function resignBattle(
     if (sideOf(locked, player.id) === null) throw new BattleError("not-a-participant");
     if (locked.status !== "waiting" && locked.status !== "active") {
       throw new BattleError(locked.status === "finished" ? "finished" : "expired");
+    }
+
+    if (locked.mode === "pvp" && locked.status === "active") {
+      if ((await refreshStatus(client, locked)).status === "expired") {
+        await client.query("COMMIT");
+        committed = true;
+        throw new BattleError("expired");
+      }
+      const actions = await loadActions(client, sessionId);
+      await advanceClock(client, locked, actions);
+      if (actions.length !== locked.turnNo && (await loadSessionRow(client, sessionId))?.status === "finished") {
+        await client.query("COMMIT");
+        committed = true;
+        return loadBattle(pool, player.id, sessionId);
+      }
     }
 
     await client.query(
