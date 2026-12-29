@@ -40,6 +40,10 @@ const artIds = [
   "C046", "C047", "C048", "C049", "C050",
   "C051", "C052", "C053", "C054", "C055",
   "C056", "C057", "C058", "C059", "C060",
+  "C061", "C062", "C063", "C064", "C065",
+  "C066", "C067", "C068", "C069", "C070",
+  "C071", "C072", "C073", "C074", "C075",
+  "C076", "C077", "C078", "C079", "C080",
 ];
 
 const targets: Record<TargetKind, string> = {
@@ -74,7 +78,8 @@ function effects(card: Card) {
   const lines = steps.map(step => shortStep(step, card.id === "C005"));
   const timed = steps.filter(s => !["shield", "damage", "heal"].includes(s.kind));
   if (timed.length) {
-    const many = timed.some(s => s.target === "allies" || s.target === "enemies");
+    const many = timed.some(s => s.target === "allies" || s.target === "enemies")
+      || new Set(timed.map(s => s.target)).size > 1;
     const labels: Partial<Record<Step["kind"], string>> = {
       atkup: "ATK", spdup: "SPD", regen: "Регенерация", weaken: "Ослабление", slow: "Замедление",
     };
@@ -104,10 +109,10 @@ function face(card: Card, view: "detail" | "collection" | "arena") {
   }
   return `<article ${attrs} aria-labelledby="title-${id}">
     ${layers}
-    <span class="heading">${escapeHtml(card.characterName)}</span>
+    <span class="heading"${card.characterName.length > 21 ? ' data-wide="true"' : ""}>${escapeHtml(card.characterName)}</span>
     <span class="rarity">${escapeHtml(card.rarityName)}</span>
     <h1 class="title" data-long="${card.name.length > 19}" data-wrap="${card.name.length > 26}" id="title-${id}">${name}</h1>
-    <span class="cost">${escapeHtml(ability.category)}　${ability.cost} ОД　КД ${ability.cooldown}</span>
+    <span class="cost"${rarity === "legendary" && ability.category.length > 10 ? ' data-wide="true"' : ""}>${escapeHtml(ability.category)}　${ability.cost} ОД　КД ${ability.cooldown}</span>
     <span class="effects"${ability.steps.length > 2 ? ' data-dense="true"' : ""}>${effects(card)}</span>
   </article>`;
 }
@@ -208,7 +213,7 @@ export async function GET() {
   <section id="arena" hidden>
     <h1>Арена · 3 на 3</h1>
     <p>Пример расстановки. Нажмите на карту, чтобы открыть её.</p>
-    <label for="participant">Показать пары</label>
+    <label for="participant">Первый персонаж</label>
     <select id="participant"><option value="">Все пары · ${pairs.length}</option>${participants}</select>
     <label for="pair">Пара на арене</label>
     <select id="pair">${pairs.join("")}</select>

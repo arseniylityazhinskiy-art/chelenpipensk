@@ -67,8 +67,14 @@ for (const filter of filters) {
 const pair = document.querySelector("#pair");
 function showTeams() {
   const selected = pair.value.split(" ");
+  if (participant.value && selected[1] === participant.value) selected.reverse();
   for (const team of document.querySelectorAll("[data-team]")) {
     team.hidden = !selected.includes(team.dataset.team);
+  }
+  // Keep the chosen participant on top regardless of catalog order.
+  const arena = document.getElementById("arena");
+  for (const id of selected) {
+    arena.append(document.querySelector(`[data-team="${CSS.escape(id)}"]`));
   }
 }
 const participant = document.querySelector("#participant");

@@ -147,7 +147,7 @@ body { margin:0; background:#10131c; }
   #arena .grid { gap:4px; }
 }
 
-.filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
 .filters button:first-child { grid-column:1 / -1; }
 .lab:has(#collection:not([hidden])) nav {
   position:sticky; top:max(env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px));
@@ -156,7 +156,7 @@ body { margin:0; background:#10131c; }
 #collection button.card { scroll-margin-top:72px; }
 .filters button {
   min-height:44px; padding:0 4px; border-radius:10px;
-  background:#202635; font-size:clamp(13px,4vw,15px); font-weight:700;
+  background:#202635; font-size:14px; font-weight:700;
 }
 .card:is([data-rarity=rare],[data-rarity=uncommon]) .title[data-long=true] {
   font-size:5cqw;
@@ -180,6 +180,18 @@ body { margin:0; background:#10131c; }
   color:#ffe099; background:#202635; font:inherit; font-size:16px;
 }
 @media (max-width:315px) {
-  .filters { grid-template-columns:1fr 1fr; }
+  .filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
   #arena select { font-size:13px; padding-inline:5px; }
 }
+
+@media (min-width:316px) and (max-width:399px) {
+  .filters { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .filters button:first-child { grid-column:span 2; }
+  .filters button { font-size:13px; padding:2px; }
+}
+.card .heading[data-wide=true] { font-size:4.85cqw; }
+.card .cost[data-wide=true] { left:13%; width:74%; font-size:3.65cqw; }
+.card:is([data-rarity=common],[data-rarity=uncommon],[data-rarity=rare]) .title[data-wrap=true] {
+  font-size:4.65cqw; line-height:1.08;
+}
+.grid .caption { overflow-wrap:anywhere; }
