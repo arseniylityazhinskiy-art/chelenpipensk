@@ -4,6 +4,7 @@ import {
   abilityState,
   applyAction,
   cardOf,
+  chooseAiAction,
   replayBattle,
   type StoredAction,
   createBattle,
@@ -432,5 +433,95 @@ describe("движок v1.1: комбо после урона", () => {
     play({ kind: "ability", target: "1-2" });
     expect(fighter(state, "1-2").alive).toBe(false);
     expect(replayBattle({ ...input, actions })).toEqual({ state, applied: actions.length, problem: null });
+  });
+});
+
+describe("C065 — Ипотека одобрена", () => {
+  const teamA = ["C065", "C016", "C006"];
+  const pair = { kind: "ability", allyTarget: "0-1", target: "1-2" } as const;
+
+  it.each(["0-1", "1-2"])("отказ без изменений с одной целью %s", (target) => {
+    const state = battle(teamA, B);
+    const before = structuredClone(state);
+    expect(() => act(state, { kind: "ability", target })).toThrow(/союзник/);
+    expect(state).toEqual(before);
+  });
+
+  it("применяет оба эффекта по порядку и воспроизводит журнал", () => {
+    const state = battle(teamA, B);
+    const actor = fighter(state, "0-0");
+    const ready = actor.turnsTaken + 5;
+    act(state, pair);
+    expect(actor.cooldownReadyTurn).toBe(ready);
+    expect(state.log.filter(e => e.type === "effect").map(e => [e.target, e.effect, e.amount]))
+      .toEqual([["0-1", "spdup", 2], ["1-2", "slow", 2]]);
+    expect(replayBattle({ seed: "test-seed", teamA, teamB: B, actions: [{ uid: actor.uid, action: pair }] }).state).toEqual(state);
+  });
+
+  it.each([
+    {}, { allyTarget: "0-0" }, { ...pair, target: "1-9" }, { ...pair, allyTarget: "0-9" },
+    { ...pair, target: "0-1" }, { ...pair, target: "0-2" }, { ...pair, allyTarget: "1-0" },
+    { target: "0-0", allyTarget: "1-0" }, { ...pair, extraTarget: "1-1" },
+  ])("атомарно отвергает некорректный выбор %j", (targets) => {
+    const state = battle(teamA, B);
+    const before = structuredClone(state);
+    expect(() => act(state, { kind: "ability", ...targets })).toThrow(BattleRuleError);
+    expect(state).toEqual(before);
+  });
+
+  it.each(["0-1", "1-2"])("не перенаправляет шаг после гибели %s до отправки", uid => {
+    const state = battle(teamA, B);
+    fighter(state, uid).alive = false;
+    const before = structuredClone(state);
+    expect(() => act(state, pair)).toThrow(BattleRuleError);
+    expect(state).toEqual(before);
+  });
+
+  it("разрешает себя, тратит ровно 2 ОД и обновляет срок без суммирования", () => {
+    const state = battle(teamA, B);
+    state.od = 3;
+    const actor = fighter(state, "0-0");
+    const foe = fighter(state, pair.target);
+    const speed = effectiveSpd(foe);
+    actor.effects.push({ id: "spdup", value: 2, turns: 1, appliedOnOwnTurn: false });
+    foe.effects.push({ id: "slow", value: 2, turns: 1, appliedOnOwnTurn: false });
+    const action = { ...pair, allyTarget: actor.uid };
+    act(state, action);
+    expect(state.od).toBe(1);
+    expect(state.usedAbilities).toEqual(["C065"]);
+    expect(() => act(state, action)).toThrow(BattleRuleError);
+    expect(state.od).toBe(1);
+    expect(effectiveSpd(actor)).toBe(11);
+    expect(effectiveSpd(foe)).toBe(speed - 2);
+    pass(state);
+    for (const target of [actor, foe]) {
+      expect(target.effects).toHaveLength(1);
+      expect(target.effects[0]?.turns).toBe(2);
+    }
+    for (let remaining = 1; remaining >= 0; remaining--) {
+      for (const target of [foe, actor]) {
+        untilActive(state, target.uid);
+        pass(state);
+        expect(target.effects[0]?.turns ?? 0).toBe(remaining);
+      }
+    }
+  });
+
+  it("ИИ выбирает живых союзника с минимумом HP и врага с максимумом ATK", () => {
+    const state = battle(teamA, B);
+    fighter(state, "0-1").hp = 1;
+    const strongest = [0, 1, 2].map(i => fighter(state, "1-" + i))
+      .sort((a, b) => effectiveAtk(b) - effectiveAtk(a))[0]!;
+    const action = chooseAiAction(state, "0-0");
+    expect(action).toEqual({ ...pair, target: strongest.uid });
+    expect(chooseAiAction(state, "0-0")).toEqual(action);
+    act(state, action);
+  });
+
+  it("лишний союзник недопустим для обычной способности", () => {
+    const state = battle(A, B);
+    const before = structuredClone(state);
+    expect(() => act(state, pair)).toThrow(BattleRuleError);
+    expect(state).toEqual(before);
   });
 });

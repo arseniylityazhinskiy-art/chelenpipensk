@@ -8,7 +8,7 @@
  */
 import { battleErrorInfo, type BattleErrorDetails, type BattleErrorInfo } from "./errors";
 import type {
-  BattleActionKind,
+  BattleIntent,
   BattleHistoryEntry,
   BattleMode,
   BattlePayload,
@@ -102,13 +102,17 @@ export function findOpponent(cards: string[]): Promise<ApiResult<BattlePayload>>
 
 export function submitMove(
   battleId: string,
-  move: { turn: number; kind: BattleActionKind; target?: string; requestId?: string },
+  move: BattleIntent & { turn: number; requestId?: string },
 ): Promise<ApiResult<BattlePayload>> {
   return request<BattlePayload>(
     `/api/battle/${encodeURIComponent(battleId)}/move`,
     jsonPost({
       turn: move.turn,
-      action: { kind: move.kind, ...(move.target ? { target: move.target } : {}) },
+      action: {
+        kind: move.kind,
+        ...(move.target ? { target: move.target } : {}),
+        ...(move.allyTarget ? { allyTarget: move.allyTarget } : {}),
+      },
       requestId: move.requestId ?? newRequestId(),
     }),
   );

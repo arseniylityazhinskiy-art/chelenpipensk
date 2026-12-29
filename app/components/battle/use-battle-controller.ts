@@ -228,14 +228,14 @@ export function useBattleController() {
   }, [intent, selected, startBattle, finishTurn, refresh]);
 
   const move = useCallback(
-    async (kind: BattleActionKind, target?: string) => {
+    async (kind: BattleActionKind, target?: string, allyTarget?: string) => {
       if (!battle || busyRef.current) return;
       setBusy(true);
       setActionError(null);
       setHint(null);
 
       const requestId = api.newRequestId();
-      const attempt = () => api.submitMove(battle.id, { turn: battle.turnNo, kind, target, requestId });
+      const attempt = () => api.submitMove(battle.id, { turn: battle.turnNo, kind, target, allyTarget, requestId });
       let result = await attempt();
       // Повтор с тем же requestId безопасен: сервер вернёт текущее состояние.
       if (!result.ok && result.error.info.retryable) result = await attempt();

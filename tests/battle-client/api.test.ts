@@ -132,3 +132,12 @@ describe("запросы боевого API", () => {
     expect(newRequestId()).not.toBe(newRequestId());
   });
 });
+
+it("C065: передаёт обе цели одним запросом", async () => {
+  const spy = mockFetch(Response.json({ battle: { id: "b" } }));
+  const action = { kind: "ability", target: "1-2", allyTarget: "0-0" } as const;
+  await submitMove("b", { ...action, turn: 7, requestId: "req" });
+  expect(spy).toHaveBeenCalledTimes(1);
+  const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+  expect(JSON.parse(String(init.body))).toEqual({ turn: 7, requestId: "req", action });
+});

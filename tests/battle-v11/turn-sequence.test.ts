@@ -53,6 +53,7 @@ function enemyOf(state: BattleState, uid: string): string {
 
 function abilityAction(state: BattleState, uid: string): BattleAction {
   const kind = abilityTargetKind(cardOf(state.fighters[uid]!.cardId).ability);
+  if (kind === "pair") return { kind: "ability", allyTarget: uid, target: enemyOf(state, uid) };
   if (kind === null) return { kind: "ability" };
   const target = legalTargets(state, state.fighters[uid]!, kind)[0];
   if (!target) throw new Error("Нет цели для способности");

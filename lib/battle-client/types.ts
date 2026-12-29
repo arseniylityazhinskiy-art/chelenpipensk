@@ -154,6 +154,7 @@ export type BattleStats = {
 export type BattleIntent = {
   kind: BattleActionKind;
   target?: string;
+  allyTarget?: string;
 };
 
 /** Карта колоды так, как её отдаёт `GET /api/game/deck` (лишние поля игнорируем). */
