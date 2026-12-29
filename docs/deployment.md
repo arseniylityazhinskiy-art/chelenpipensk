@@ -24,13 +24,8 @@ Next.js, где взять PostgreSQL, откуда взять HTTPS-адрес 
 
 Домен, VPS, платные БД и мониторинги **не покупаются**.
 
-**Текущее состояние (декабрь 2026).** Проект Neon уже создан владельцем:
-PostgreSQL 16, регион `eu-central-1` (Франкфурт), база `neondb`, роль приложения
-`chelenpipensk_app`, миграции применены, права выданы. Аккаунт Vercel ещё не
-зарегистрирован, публичного развёртывания нет. Поэтому для этой базы шаги 1–4
-уже выполнены (повторять их не нужно), шаг 5 стоит прогнать как проверку, а
-дальше идут шаги 6–9 и 11. Если база разворачивается с нуля, шаги идут по
-порядку.
+**Для существующей базы 1.5** используйте [план перехода](catalog-transition.md).
+Следующие шаги создания ролей и схемы относятся только к новой установке.
 
 ## Варианты размещения (декабрь 2026)
 
@@ -129,40 +124,20 @@ Neon Free — PostgreSQL 16 (managed, без суперпользователя)
 Приложение никогда не работает под ролью-владельцем: ему нужна отдельная роль
 без прав на изменение схемы.
 
-1. Neon Console → **SQL Editor** (работает от роли-владельца).
-2. Выполните (пароль придумайте длинный и сохраните в надёжном месте):
-
-```sql
-CREATE ROLE chelenpipensk_app LOGIN PASSWORD '<длинный пароль>';
-```
-
-Никаких `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `BYPASSRLS` выдавать не нужно и
-нельзя: у новой роли этих прав нет по умолчанию. Тот же результат даёт
-`scripts/db/roles.sql` (или `npm run db:deploy`): роль создаётся сразу с этими
-ограничениями.
-
-> 🔁 **Если роль уже создана, повторять `CREATE ROLE` не нужно** — команда
-> завершится ошибкой `role "chelenpipensk_app" already exists`. Проверить
-> наличие роли можно в том же SQL Editor:
->
-> ```sql
-> select rolname, rolcanlogin from pg_roles where rolname = 'chelenpipensk_app';
-> ```
->
-> Если строка есть — этот шаг пропускается. В текущем проекте Neon роль уже
-> создана.
-
-Роль создаётся **до** миграций: вторая миграция выдаёт ей права. Если миграции
-уже применены (как в текущем проекте), шаги 2–3 пропускаются и остаётся только
-проверка из шага 5 и права из шага 4.
+Для новой установки создайте роль через SQL до миграций.
+Используйте `scripts/db/roles.sql` только для новой базы с незанятым именем роли.
+Проверку прав и установку пароля выполняйте по [плану](catalog-transition.md)
+с именем роли новой установки.
 
 ## Шаг 3. Применить миграции
 
-Нужны ровно три файла, в порядке имён:
+Нужны пять файлов, в порядке имён:
 
 1. `supabase/migrations/202612150001_initial_game_core.sql`
 2. `supabase/migrations/202612160001_auth_rate_limits.sql`
 3. `supabase/migrations/202612170001_battle_sessions.sql`
+4. `supabase/migrations/202612230001_catalog_1_6.sql`
+5. `supabase/migrations/202612290001_player_catalog_1_6.sql`
 
 Два равнозначных способа:
 
@@ -176,6 +151,8 @@ export NEON_DIRECT_URL='postgresql://neondb_owner:<пароль>@ep-…-eu-centr
 psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612150001_initial_game_core.sql
 psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612160001_auth_rate_limits.sql
 psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612170001_battle_sessions.sql
+psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612230001_catalog_1_6.sql
+psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612290001_player_catalog_1_6.sql
 ```
 
 Миграции не идемпотентны: каждый файл применяется ровно один раз. Если база уже
@@ -221,9 +198,9 @@ psql "$NEON_DIRECT_URL" -tA \
 sha256sum lib/catalog.json
 ```
 
-Ожидается: **13** таблиц, одна строка каталога `1.5`, а её `content_hash`
+Ожидается: **13** таблиц, строки каталога `1.5` и `1.6`. Для `1.6` `content_hash`
 совпадает с SHA-256 файла `lib/catalog.json`
-(`2f527f452061c19f603810bb43bece087780c1c4028237a20fcbec9be41c12d7`).
+(`27b5d3e396d08d6767be7f58901d608fc9db8ff33b217930014c9d33148ed8c7`).
 
 Права роли приложения можно привести командой `npm run db:apply-grants` (она
 работает и в Neon: под владельцем проекта, суперпользователь не нужен) или

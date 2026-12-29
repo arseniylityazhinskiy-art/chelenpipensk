@@ -88,7 +88,7 @@ describe("кеш состояния базы", () => {
     const recovered = await getDatabaseHealth({ now: HEALTH_CACHE_TTL_MS + 1 });
 
     expect(recovered.health.ok).toBe(true);
-    expect(recovered.health.checks).toEqual({ database: true, catalogVersion15: true });
+    expect(recovered.health.checks).toEqual({ database: true, catalogVersion16: true });
   });
 
   it("не выдаёт просроченный успешный результат как актуальный", async () => {
@@ -188,7 +188,7 @@ describe("GET /api/db-check", () => {
     expect(body).toMatchObject({
       ok: true,
       stale: false,
-      checks: { database: true, catalogVersion15: true },
+      checks: { database: true, catalogVersion16: true },
     });
     expect(body.error).toBeUndefined();
   });
@@ -203,7 +203,7 @@ describe("GET /api/db-check", () => {
     expect(response.status).toBe(503);
     expect(JSON.parse(raw)).toMatchObject({
       ok: false,
-      checks: { database: false, catalogVersion15: false },
+      checks: { database: false, catalogVersion16: false },
       error: "database_unreachable",
     });
     for (const leak of ["ECONNREFUSED", "10.0.0.5", "production", "hunter2", "at "]) {
@@ -243,7 +243,7 @@ describe("GET /api/db-check", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({
       ok: false,
-      checks: { database: true, catalogVersion15: false },
+      checks: { database: true, catalogVersion16: false },
       error: "catalog_version_missing",
     });
   });

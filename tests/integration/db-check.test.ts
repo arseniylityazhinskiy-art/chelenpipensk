@@ -23,7 +23,7 @@ describe("диагностика базы на реальной тестовой
       expect(detailedBody).toMatchObject({
         ok: true,
         stale: false,
-        checks: { database: true, catalogVersion15: true },
+        checks: { database: true, catalogVersion16: true },
       });
       expect(detailedBody.error).toBeUndefined();
     } finally {
