@@ -1,0 +1,197 @@
+@font-face {
+  font-family: "Card Lora";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/card-lab-assets/Lora-Bold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Card Manrope";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/card-lab-assets/Manrope-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Card Manrope";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/card-lab-assets/Manrope-Bold.ttf") format("truetype");
+}
+body { margin:0; background:#10131c; }
+.lab, .lab * { box-sizing:border-box; }
+.lab {
+  max-width: 436px;
+  margin: auto;
+  padding: calc(14px + max(env(safe-area-inset-top), var(--tg-content-safe-area-inset-top, 0px))) 10px calc(24px + env(safe-area-inset-bottom));
+  font: 15px/1.45 "Card Manrope",Arial,sans-serif;
+  color: #f7f4ec;
+}
+.lab header, .lab nav { display:flex; align-items:center; justify-content:space-between; margin:0 4px 14px; }
+.lab header strong { letter-spacing:.13em; }
+.lab header span, .lab p { color:#bcc2d2; }
+.lab nav { padding:4px; border-radius:14px; background:#0d101b; }
+.lab button { color:inherit; font:inherit; cursor:pointer; border:none; background:transparent; }
+.lab nav button, .lab .toggle { flex:1; min-height:44px; border-radius:10px; font-weight:bold; }
+.lab button[aria-pressed=true] { color:#ffe099; background:#322b28; box-shadow:inset 0 0 0 1px #977141; }
+
+.lab .card {
+  width:100%; aspect-ratio:2/3; position:relative; isolation:isolate; container-type:inline-size;
+  display:block; margin:auto; padding:0; overflow:hidden; text-align:center;
+  background:#14100c; color:white; text-shadow:0 1px 3px black;
+  box-shadow:0 14px 36px #0008, inset 0 0 0 2px #b78943;
+}
+.card > * { position:absolute; margin:0; }
+.card .art {
+  left:3%; top:11%; width:94%; height:39%; border-radius:12%;
+  background:#312a27 center/cover; z-index:-2;
+}
+.frame { inset:0; background:center/100% 100%; z-index:-1; }
+.heading, .title { font-family:"Card Lora",Georgia,serif; font-weight:700; letter-spacing:-.025em; }
+.heading {
+  top:4.1%; left:21%; width:74%; font-size:5.35cqw; line-height:1.24;
+  color:#fff9e8; white-space:nowrap;
+}
+.rarity {
+  top:10.65%; left:27%; width:48%; font-size:3.8cqw; line-height:1.25; font-weight:700;
+  text-transform:uppercase; letter-spacing:.075em; color:#211306; text-shadow:none;
+}
+.cardId { top:12.1%; left:81%; width:14%; font-size:3.55cqw; font-weight:700; line-height:1.25; }
+.title {
+  top:49.6%; left:10%; width:80%; font-size:6.5cqw; line-height:1.15;
+  color:#261407; text-shadow:none;
+}
+.cost {
+  top:57%; left:23%; width:54%; font-size:3.9cqw; line-height:1.2; font-weight:700;
+  color:#2a1609; text-shadow:none; white-space:nowrap; letter-spacing:.015em;
+}
+.effects {
+  top:63.75%; left:7%; width:86%; display:grid; gap:1.65cqw; font-size:4.2cqw;
+  line-height:1.45; color:#28180e; text-shadow:none;
+}
+.effects b { color:#5b391e; font-weight:400; font-size:3.7cqw; }
+.stats { top:85%; left:4%; width:92%; color:#fff7e3; display:flex; justify-content:space-evenly; }
+.stats > span { display:flex; align-items:center; gap:1cqw; }
+.stats svg { width:6cqw; fill:#f78075; }
+.stats span:nth-child(2) svg { fill:#ffca70; }
+.stats span:last-child svg { fill:#83dbea; }
+
+.stats strong { font-size:7.2cqw; line-height:1.2; order:1; font-variant-numeric:tabular-nums; }
+.stats small { font-size:3.3cqw; font-weight:700; line-height:1.2; order:2; }
+.lab .toggle { width:100%; margin:16px 0 8px; background:#252c3c; }
+.lab summary { padding:12px 4px; cursor:pointer; }
+
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+
+/* Individual frame openings and text panels. Legendary uses the original layout. */
+.card[data-rarity=common] {
+  --opening:40%; --title:54.15%; --cost:61%; --effects:65%; --stats:86%; --size:4.7cqw;
+}
+.card[data-rarity=uncommon] {
+  --opening:37.5%; --title:51.85%; --cost:59%; --effects:64%; --stats:86%; --size:6cqw;
+}
+.card[data-rarity=rare] {
+  --opening:37%; --title:51%; --cost:58.5%; --effects:63%; --stats:86%; --size:6cqw;
+}
+.card[data-rarity=epic] {
+  --opening:37%; --title:51%; --cost:58.2%; --effects:62%; --stats:84%; --size:4.9cqw;
+}
+.card:not([data-rarity=legendary]) .art { height:var(--opening); }
+.card:not([data-rarity=legendary]) .title {
+  top:var(--title); transform:translateY(-50%); font-size:var(--size);
+  left:7%; width:86%; text-wrap:balance;
+}
+.card:not([data-rarity=legendary]) .cost {
+  top:var(--cost); transform:translateY(-50%); left:12%; width:76%;
+}
+.card:not([data-rarity=legendary]) .effects { top:var(--effects); }
+.card:not([data-rarity=legendary]) .stats { top:var(--stats); }
+.card:is([data-rarity=uncommon],[data-rarity=rare],[data-rarity=epic]) .rarity {
+  color:#fff; text-shadow:0 1px 3px #000;
+}
+.card[data-rarity=epic] .effects { gap:1cqw; }
+.lab nav button { padding:0 3px; font-size:clamp(12px,4vw,15px); }
+.lab nav button:first-child { flex:1.2; }
+.lab nav button:last-child { flex:.8; }
+.lab section > h1 { font-size:18px; margin:18px 0 14px; }
+.lab h2 { font-size:14px; margin:18px 0 8px; color:#ffd792; }
+.lab button:focus-visible { outline:3px solid white; outline-offset:2px; }
+
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#arena .grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.grid .cardId {
+  top:3%; left:50%; transform:translateX(-50%); width:auto;
+  padding:1px 6px; border-radius:6px; background:#120d0bed; font-size:clamp(12px,8cqw,15px);
+}
+.grid .caption {
+  top:49%; left:5%; width:90%; height:32%; display:grid; place-items:center;
+  color:#261407; font:700 clamp(13px,7.5cqw,16px)/1.15 "Card Lora",Georgia,serif;
+  text-shadow:none; text-wrap:balance;
+}
+.grid .card .stats {
+  left:4%; width:92%; top:auto; bottom:4%; height:15%; border-radius:5px;
+  background:#170f0ef2; align-items:center;
+}
+.grid .stats small { display:none; }
+.grid .stats strong { font-size:clamp(13px,10cqw,18px); }
+.grid .stats svg { width:clamp(10px,8cqw,15px); }
+#arena .grid .stats {
+  height:46%; display:grid; grid-template-columns:1fr 1fr;
+  justify-items:center; align-content:space-evenly;
+}
+#arena .stats > span:first-child { grid-column:span 2; }
+#arena .stats > span:first-child strong { font-size:clamp(18px,18cqw,25px); }
+#arena .stats > span:first-child svg { width:clamp(14px,14cqw,20px); }
+@media (max-width:315px) {
+  .lab header { font-size:13px; }
+  #collection .grid { grid-template-columns:1fr; }
+  #collection .card { max-width:208px; }
+  #arena .grid { gap:4px; }
+}
+
+.filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.filters button:first-child { grid-column:1 / -1; }
+.lab:has(#collection:not([hidden])) nav {
+  position:sticky; top:max(env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px));
+  z-index:1; box-shadow:0 4px 14px #0005;
+}
+#collection button.card { scroll-margin-top:72px; }
+.filters button {
+  min-height:44px; padding:0 4px; border-radius:10px;
+  background:#202635; font-size:14px; font-weight:700;
+}
+.card:is([data-rarity=rare],[data-rarity=uncommon]) .title[data-long=true] {
+  font-size:5cqw;
+}
+.card[data-rarity=legendary] .title[data-long=true] {
+  top:52%; transform:translateY(-50%); font-size:5cqw; text-wrap:balance;
+}
+
+/* Leave room for two balanced lines above the ability cost. */
+.card[data-rarity=legendary] .title[data-wrap=true] {
+  top:52.25%; left:13%; width:74%; font-size:4.65cqw; line-height:1.08;
+}
+.card[data-rarity=epic] .title[data-wrap=true] {
+  width:74%; left:13%; font-size:4.65cqw; line-height:1.08;
+}
+.card .effects[data-dense=true] { gap:.55cqw; line-height:1.35; }
+#arena label { display:block; margin-top:12px; }
+#arena select {
+  display:block; width:100%; min-height:44px; padding:6px 10px; margin-top:6px;
+  border-radius:10px; border:1px solid #977141;
+  color:#ffe099; background:#202635; font:inherit; font-size:16px;
+}
+@media (max-width:315px) {
+  .filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #arena select { font-size:13px; padding-inline:5px; }
+}
+
+@media (min-width:316px) and (max-width:399px) {
+  .filters { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .filters button:first-child { grid-column:span 2; }
+  .filters button { font-size:13px; padding:2px; }
+}
+.card .heading[data-wide=true] { font-size:4.85cqw; }
+.card .cost[data-wide=true] { left:13%; width:74%; font-size:3.65cqw; }
+.card:is([data-rarity=common],[data-rarity=uncommon],[data-rarity=rare]) .title[data-wrap=true] {
+  font-size:4.65cqw; line-height:1.08;
+}
+.grid .caption { overflow-wrap:anywhere; }

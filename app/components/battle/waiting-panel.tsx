@@ -1,5 +1,7 @@
 "use client";
 
+import { CardFace } from "@/app/components/card-face";
+
 import { useEffect, useState } from "react";
 import { remainingLabel } from "@/lib/battle-client/view-model";
 import { buildBattleInviteLink, buildTelegramShareLink } from "@/lib/battle-client/invite";
@@ -87,9 +89,10 @@ export function WaitingPanel({ view, busy, error, onCancel, onRefresh }: Waiting
 
       <div className="bt-card tight">
         <div className="bt-kicker">Твой состав</div>
-        <div className="bt-row" style={{ marginTop: 8 }}>
+        <div className="bt-slots" style={{ marginTop: 8 }}>
           {[...view.teams.a, ...view.teams.b].map((fighter) => (
             <span className="bt-effect buff" key={fighter.uid}>
+              <CardFace id={fighter.cardId} mode="portrait" />
               {fighter.name}
             </span>
           ))}

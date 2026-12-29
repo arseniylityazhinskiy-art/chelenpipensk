@@ -1,0 +1,122 @@
+import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
+import Head from "next/head";
+import type { GetServerSideProps } from "next";
+import { useState } from "react";
+import { CardFace } from "@/app/components/card-face";
+import { TeamPicker } from "@/app/components/battle/team-picker";
+import { BattleArena } from "@/app/components/battle/battle-arena";
+import { battleStyles } from "@/app/components/battle/battle-styles";
+import { localView } from "@/app/components/preview/local-match";
+import { cards } from "@/lib/characters";
+import { createBattle, applyAction } from "@/lib/battle/v11/engine";
+import type { BattleState } from "@/lib/battle/v11/types";
+import type { DeckCard } from "@/lib/battle-client/types";
+import css from "@/app/components/preview/demo.module.css";
+
+// Pages Router deliberately avoids mounting the Telegram provider in app/layout.
+export const getServerSideProps: GetServerSideProps = async ({res}) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") {
+    return { notFound: true };
+  }
+  return { props: {} };
+};
+
+const pool = cards.filter(c => ["C005","C008","C011","C017","C022","C029","C034","C038"].includes(c.id));
+const deck = { cards: pool, count: pool.length, minimumSize: 6, maximumSize: 10, isReady: true };
+
+export default function GamePreview() {
+  const [team, setTeam] = useState<DeckCard[]>(pool.slice(0,3));
+  const [match, setMatch] = useState<BattleState | null>(null);
+  const [screen, setScreen] = useState<Screen>("home");
+  const [detail, setDetail] = useState<typeof cards[number] | null>(null);
+  const [person, setPerson] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const people = new Map(cards.map(c => [c.characterId,c.characterName]));
+  function navigate(next: Screen) {
+    setScreen(next);
+    setDetail(null);
+    setMatch(null);
+    setError(null);
+    window.scrollTo(0,0);
+  }
+  const collection = () => navigate("collection");
+  const roster = () => navigate("battle");
+  const notes = {
+    packs: ["Наборы", "Открытие наборов доступно в игре после входа. В демо можно посмотреть все карты в коллекции."],
+    team: ["Моя колода", "Личная колода доступна после входа в игру. Для пробного боя можно выбрать трёх бойцов из тестовой колоды."],
+    friends: ["Друзья", "Приглашения в демо недоступны. В локальном бою вы управляете обеими командами."],
+    profile: ["Профиль", "Это демо без аккаунта. Личные данные и награды здесь недоступны."],
+  };
+  const note = screen === "home" || screen === "collection" || screen === "battle" ? null : notes[screen];
+  return <main className={css.demo} lang="ru">
+    <Head>
+      <title>Карточки · Тестовая игра</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    </Head>
+    <style>{battleStyles}</style>
+    <GameHeader accountLabel="Профиль · демо" onOpen={navigate} />
+    <div className={css.banner}>Тестовый режим · Без аккаунта, сохранения и наград</div>
+    {screen === "home" ? <GameHome preview onOpen={navigate} /> : <>
+      <div className={css.tabs} role="group" aria-label="Режимы демо">
+        <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
+        <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
+      </div>
+    {note ? <section className={css.note}>
+      <h2>{note[0]}</h2>
+      <strong>Демо · Только просмотр</strong>
+      <p>{note[1]}</p>
+      <button onClick={() => navigate("home")}>На главную</button>
+    </section> : match ? match.status === "finished" ? <>
+      <h2>Бой завершён · {match.winner === "draw" ? "Ничья" : match.winner ? "Победил Б" : "Победил А"}</h2>
+      <button onClick={roster}>Новый бой</button>
+    </> : <>
+      <p aria-live="polite">Вы играете за обе стороны. Сейчас ходит состав {match.activeUid && match.fighters[match.activeUid].side ? "Б" : "А"}.</p>
+      <BattleArena view={localView(match)} busy={false} hint={null} error={error}
+        onMove={(kind,target,allyTarget) => {
+          if (!match.activeUid) return;
+          try {
+            const next = structuredClone(match);
+            applyAction(next, match.activeUid, kind === "attack" ? {kind,target:target!}
+              : kind === "ability" ? {kind,target,allyTarget} : {kind});
+            setMatch(next);
+            setError(null);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Ход недоступен");
+          }
+        }}
+        onRefresh={() => setError(null)} onResign={roster} />
+    </> : screen === "battle" ? <TeamPicker title="Локальный бой" subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
+      deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
+      confirmLabel="Начать бой" deckMinimum={deck.minimumSize}
+      onToggle={card => setTeam(current => current.some(c => c.id === card.id)
+        ? current.filter(c => c.id !== card.id) : [...current,card])}
+      onConfirm={() => setMatch(createBattle({
+        seed: "card-preview", teamA: team.map(c => c.id), teamB: ["C041","C054","C075"],
+      }))}
+      onCancel={collection} onReload={roster} onOpenDeck={collection} />
+    : detail ? <article>
+      <CardFace id={detail.id} mode="detail" />
+      <h2>{detail.name}</h2>
+      <p>{detail.characterName} · {detail.rarityName}</p>
+      <p>{detail.ability.category} · {detail.ability.cost} ОД · КД {detail.ability.cooldown}</p>
+      <p>{detail.ability.text}</p>
+      <button onClick={collection}>К коллекции</button>
+    </article> : <>
+      <select aria-label="Персонаж" value={person} onChange={e => setPerson(e.target.value)}>
+        <option value="">Все персонажи</option>
+        {[...people].map(([id,name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+      <section className={css.grid}>
+        {cards.filter(c => !person || person === c.characterId).map(c =>
+          <button key={c.id} onClick={() => {setDetail(c); window.scrollTo(0,0);}}>
+            <CardFace id={c.id} />
+            <strong>{c.name}</strong><br />{c.characterName} · {c.rarityName}
+          </button>)}
+      </section>
+    </>}
+    </>}
+    <GameNavigation screen={screen} onOpen={navigate} />
+  </main>;
+}

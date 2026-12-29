@@ -1,0 +1,153 @@
+@font-face {
+  font-family: "Card Lora";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/card-lab-assets/Lora-Bold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Card Manrope";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/card-lab-assets/Manrope-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Card Manrope";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/card-lab-assets/Manrope-Bold.ttf") format("truetype");
+}
+.card {
+  width:100%; aspect-ratio:2/3; position:relative; isolation:isolate; container-type:inline-size;
+  display:block; margin:auto; padding:0; overflow:hidden; text-align:center;
+  background:#14100c; color:white; text-shadow:0 1px 3px black;
+  box-shadow:0 14px 36px #0008, inset 0 0 0 2px #b78943;
+}
+.card > * { position:absolute; margin:0; }
+.card .art {
+  left:3%; top:11%; width:94%; height:39%; border-radius:12%;
+  background:#312a27 center/cover; z-index:-2;
+}
+.frame { inset:0; background:center/100% 100%; z-index:-1; }
+.heading, .title { font-family:"Card Lora",Georgia,serif; font-weight:700; letter-spacing:-.025em; }
+.heading {
+  top:4.1%; left:21%; width:74%; font-size:5.35cqw; line-height:1.24;
+  color:#fff9e8; white-space:nowrap;
+}
+.rarity {
+  top:10.65%; left:27%; width:48%; font-size:3.8cqw; line-height:1.25; font-weight:700;
+  text-transform:uppercase; letter-spacing:.075em; color:#211306; text-shadow:none;
+}
+.cardId { top:12.1%; left:81%; width:14%; font-size:3.55cqw; font-weight:700; line-height:1.25; }
+.title {
+  top:49.6%; left:10%; width:80%; font-size:6.5cqw; line-height:1.15;
+  color:#261407; text-shadow:none;
+}
+.cost {
+  top:57%; left:23%; width:54%; font-size:3.9cqw; line-height:1.2; font-weight:700;
+  color:#2a1609; text-shadow:none; white-space:nowrap; letter-spacing:.015em;
+}
+.effects {
+  top:63.75%; left:7%; width:86%; display:grid; gap:1.65cqw; font-size:4.2cqw;
+  line-height:1.45; color:#28180e; text-shadow:none;
+}
+.effects b { color:#5b391e; font-weight:400; font-size:3.7cqw; }
+.stats { top:85%; left:4%; width:92%; color:#fff7e3; display:flex; justify-content:space-evenly; }
+.stats > span { display:flex; align-items:center; gap:1cqw; }
+.stats svg { width:6cqw; fill:#f78075; }
+.stats span:nth-child(2) svg { fill:#ffca70; }
+.stats span:last-child svg { fill:#83dbea; }
+
+.stats strong { font-size:7.2cqw; line-height:1.2; order:1; font-variant-numeric:tabular-nums; }
+.stats small { font-size:3.3cqw; font-weight:700; line-height:1.2; order:2; }
+/* Individual frame openings and text panels. Legendary uses the original layout. */
+.card[data-rarity=common] {
+  --opening:40%; --title:54.15%; --cost:61%; --effects:65%; --stats:86%; --size:4.7cqw;
+}
+.card[data-rarity=uncommon] {
+  --opening:37.5%; --title:51.85%; --cost:59%; --effects:64%; --stats:86%; --size:6cqw;
+}
+.card[data-rarity=rare] {
+  --opening:37%; --title:51%; --cost:58.5%; --effects:63%; --stats:86%; --size:6cqw;
+}
+.card[data-rarity=epic] {
+  --opening:37%; --title:51%; --cost:58.2%; --effects:62%; --stats:84%; --size:4.9cqw;
+}
+.card:not([data-rarity=legendary]) .art { height:var(--opening); }
+.card:not([data-rarity=legendary]) .title {
+  top:var(--title); transform:translateY(-50%); font-size:var(--size);
+  left:7%; width:86%; text-wrap:balance;
+}
+.card:not([data-rarity=legendary]) .cost {
+  top:var(--cost); transform:translateY(-50%); left:12%; width:76%;
+}
+.card:not([data-rarity=legendary]) .effects { top:var(--effects); }
+.card:not([data-rarity=legendary]) .stats { top:var(--stats); }
+.card:is([data-rarity=uncommon],[data-rarity=rare],[data-rarity=epic]) .rarity {
+  color:#fff; text-shadow:0 1px 3px #000;
+}
+.card[data-rarity=epic] .effects { gap:1cqw; }
+.card.grid .cardId {
+  top:3%; left:50%; transform:translateX(-50%); width:auto;
+  padding:1px 6px; border-radius:6px; background:#120d0bed; font-size:clamp(12px,8cqw,15px);
+}
+.card.grid .caption {
+  /* Keep the caption between the frame ribbon and the stats panel at 81%. */
+  top:64%; bottom:20%; left:5%; width:90%;
+  display:flex; align-items:center; justify-content:center;
+  text-align:center; overflow-wrap:anywhere;
+  color:#261407; font:700 min(7.2cqw,16px)/1.06 "Card Lora",Georgia,serif;
+  text-shadow:none; text-wrap:balance;
+}
+.card.grid .stats {
+  left:4%; width:92%; top:auto; bottom:4%; height:15%; border-radius:5px;
+  background:#170f0ef2; align-items:center;
+}
+.card.grid .stats small { display:none; }
+.card.grid .stats strong { font-size:clamp(13px,10cqw,18px); }
+.card.grid .stats svg { width:clamp(10px,8cqw,15px); }
+.card:is([data-rarity=rare],[data-rarity=uncommon]) .title[data-long=true] {
+  font-size:5cqw;
+}
+.card[data-rarity=legendary] .title[data-long=true] {
+  top:52%; transform:translateY(-50%); font-size:5cqw; text-wrap:balance;
+}
+
+/* Leave room for two balanced lines above the ability cost. */
+.card[data-rarity=legendary] .title[data-wrap=true] {
+  top:52.25%; left:13%; width:74%; font-size:4.65cqw; line-height:1.08;
+}
+.card[data-rarity=epic] .title[data-wrap=true] {
+  width:74%; left:13%; font-size:4.65cqw; line-height:1.08;
+}
+.card .effects[data-dense=true] { gap:.55cqw; line-height:1.35; }
+.card .heading[data-wide=true] { font-size:4.85cqw; }
+.card .cost[data-wide=true] { left:13%; width:74%; font-size:3.65cqw; }
+.card:is([data-rarity=common],[data-rarity=uncommon],[data-rarity=rare]) .title[data-wrap=true] {
+  font-size:4.65cqw; line-height:1.08;
+}
+.card.grid[data-rarity=common] .caption { top:65.5%; }
+.card.grid[data-rarity=uncommon] .caption { top:65%; }
+.card.grid[data-rarity=legendary] .caption { top:64.5%; }
+
+.card {
+  font-family:"Card Manrope",Arial,sans-serif;
+  max-width:416px;
+  background:linear-gradient(#191421 48%,#f3dfb7 48% 83%,#191421 83%);
+  overflow-wrap:normal;
+}
+.card img { display:block; object-fit:cover; }
+.card .frame { width:100%; height:100%; }
+.card .art { color:white; font:700 12cqw/4 "Card Lora",serif; }
+.card .art img { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; }
+.card .rarity { background:#ead498; border-radius:6px; }
+.card:is([data-rarity=uncommon],[data-rarity=rare],[data-rarity=epic]) .rarity { background:#171a2c; }
+.card:has(.frame[data-ready=true]) .rarity { background:transparent; }
+.card .stats small { color:inherit; margin:0; }
+.grid { max-width:205px; margin:8px auto; box-shadow:none; }
+.crop { display:block; width:100%; aspect-ratio:1.85; overflow:hidden; border-radius:8px; }
+.crop .card { transform:translateY(-12%); box-shadow:none; }
+@container (width < 120px) {
+  .card.grid .stats strong { font-size:11cqw; }
+  .card.grid .stats svg { width:9cqw; }
+  .card.grid .cardId { font-size:9cqw; }
+}

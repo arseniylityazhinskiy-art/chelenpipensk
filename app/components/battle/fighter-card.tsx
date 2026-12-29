@@ -1,5 +1,8 @@
 "use client";
 
+import { useId } from "react";
+import { CardFace } from "@/app/components/card-face";
+
 import { effectText, effectTone, hpPct } from "@/lib/battle-client/view-model";
 import type { BattleFighter } from "@/lib/battle-client/types";
 
@@ -19,6 +22,7 @@ type FighterCardProps = {
  * Ничего не считает — показывает то, что пришло с сервера в `BattleView`.
  */
 export function FighterCard({ fighter, acting = false, targetable = false, chosen = false, onSelect }: FighterCardProps) {
+  const descriptionId = useId();
   const className = [
     "bt-fighter",
     acting ? "acting" : "",
@@ -31,6 +35,13 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
 
   const content = (
     <>
+      <span className="bt-portrait">
+        <CardFace id={fighter.cardId} mode="portrait" />
+        {acting && <span className="bt-turn-mark">Ход</span>}
+        {(targetable || chosen) && (
+          <span className="bt-aim" aria-hidden="true">{chosen ? "✓" : "◎"}</span>
+        )}
+      </span>
       <span className="bt-fighter-name">{fighter.name}</span>
       <span className="bt-fighter-role">{fighter.ability.category}</span>
       <div
@@ -81,9 +92,16 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
         className={className}
         onClick={() => onSelect(fighter.uid)}
         aria-pressed={chosen}
+        aria-describedby={descriptionId}
         aria-label={`Выбрать целью: ${fighter.name}`}
       >
         {content}
+        <span hidden id={descriptionId}>{[
+          `HP ${fighter.hp} из ${fighter.maxHp}, щит ${fighter.shield}, ATK ${fighter.atk}, SPD ${fighter.spd}`,
+          fighter.defending && "Защита",
+          fighter.ability.remaining > 0 && `КД ${fighter.ability.remaining}`,
+          ...fighter.effects.map(effectText),
+        ].filter(Boolean).join(", ")}</span>
       </button>
     );
   }

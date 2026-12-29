@@ -1,0 +1,16 @@
+:global(body):has(.demo) { margin:0; background:#101421; }
+.demo, .demo * { box-sizing:border-box; }
+.demo { margin:auto; max-width:680px; font:15px/1.4 Arial,sans-serif; color:#f4f5fa;
+  padding:10px 8px calc(95px + env(safe-area-inset-bottom)); overflow-wrap:anywhere; }
+.banner { padding:7px 10px; text-align:center; font-size:12px; margin-bottom:12px; color:#ffe1a3; background:#302820; border-radius:12px; }
+.tabs, .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.tabs button, .demo > button, .note button, .demo article button, .grid button, .demo select { cursor:pointer; color:inherit; border:1px solid #495474; border-radius:10px; background:#202840; padding:6px; min-height:44px; }
+.demo select { width:100%; font-size:16px; }
+.tabs button[aria-pressed=true] { border-color:#f2bc66; color:#ffe1a3; }
+.demo button:focus-visible { outline:3px solid white; }
+.demo :global(.bt-actions-bar) { position:static; }
+.demo article { max-width:416px; margin:auto; }
+@media(max-width:295px) { .grid { grid-template-columns:1fr; } }
+@media(min-width:560px) { .grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.note { padding:18px; border:1px solid #5c503c; border-radius:12px; background:#202125; }
+.note strong { color:#f3d299; }

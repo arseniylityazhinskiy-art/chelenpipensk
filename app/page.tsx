@@ -1,5 +1,7 @@
 "use client";
 
+import { CardFace } from "@/app/components/card-face";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { initialCharacters, rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
@@ -7,7 +9,8 @@ import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-la
 import { BattlePanel } from "@/app/components/battle/battle-panel";
 import { ProfileBattles } from "@/app/components/battle/profile-battles";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
-type Screen = "home" | "collection" | "packs" | "team" | "battle" | "friends" | "profile";
+import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
+
 type GameSnapshot = {
   packCount: number;
   collection: { totalCards: number; uniqueCards: number; progress: number; cards: (typeof cards[number] & { quantity: number })[] };
@@ -23,13 +26,6 @@ type DeckSnapshot = {
 };
 const EMPTY_OWNED_CARDS: GameSnapshot["collection"]["cards"] = [];
 
-const navItems: { id: Screen; label: string; icon: string }[] = [
-  { id: "home", label: "Главная", icon: "⌂" },
-  { id: "collection", label: "Карты", icon: "▤" },
-  { id: "battle", label: "Битва", icon: "⚔" },
-  { id: "friends", label: "Друзья", icon: "♧" },
-];
-
 const rarityColors: Record<string, string> = {
   "Обычная": "#A5ABB8",
   "Необычная": "#55B985",
@@ -43,33 +39,10 @@ const styles = `
 * { box-sizing: border-box; }
 .game { min-height:100vh; background:#111522; color:#f5f6fb; font-family:Inter,Arial,sans-serif; padding:24px 18px 100px; }
 .wrap { max-width:1100px; margin:0 auto; }
-.top { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 0 22px; border-bottom:1px solid #30364a; }
-.account-button { border:1px solid #41465a; border-radius:12px; padding:9px 13px; background:#252b40; color:#f5f6fb; cursor:pointer; font-weight:650; }
-.account-button:hover,.account-button:focus-visible { border-color:#e5b33d; outline:none; }
-.brand { display:flex; align-items:center; gap:12px; }
-.logo { width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#e5b33d,#b65ceb);display:grid;place-items:center;color:#151827;font-weight:900; }
-.brand b { display:block;letter-spacing:.08em;font-size:14px; }
-.brand small,.muted { color:#aab2c5; }
-.balance { border:1px solid #41465a;border-radius:12px;padding:9px 13px;color:#aab2c5;font-size:12px; }
-.balance strong { color:#e5b33d;margin-left:9px;font-size:16px; }
-.hero { display:grid;grid-template-columns:1.2fr .8fr;gap:26px;align-items:center;padding:42px 12px 38px;border-bottom:1px solid #30364a; }
-.pill { display:inline-block;border:1px solid #41465a;border-radius:30px;padding:7px 11px;color:#aab2c5;font-size:10px;letter-spacing:.12em; }
-.hero h1 { font-size:clamp(34px,6vw,64px);line-height:1.02;letter-spacing:-.05em;margin:18px 0; }
-.gold { color:#e5b33d; }
-.hero p { max-width:480px;color:#aab2c5;line-height:1.6; }
-.hero-art { min-height:210px;display:grid;place-items:center;position:relative; }
-.sample { width:155px;height:210px;border:1px solid #9273b5;border-radius:18px;background:linear-gradient(145deg,#28233e,#151827);transform:rotate(9deg);box-shadow:0 20px 60px #0008;display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:18px; }
-.sample .sample-question { width:76px;height:76px;border:1px solid #9273b5;border-radius:50%;display:grid;place-items:center;color:#e5b33d;font-size:42px; }
-.sample small { color:#c7a6e8;letter-spacing:.15em;font-size:9px; }
+.muted { color:#aab2c5; }
 .section-head { display:flex;justify-content:space-between;align-items:end;gap:12px;margin:28px 0 14px; }
 .kicker { color:#aab2c5;font-size:10px;letter-spacing:.18em;text-transform:uppercase; }
 h2 { font-size:23px;margin:6px 0 0; }
-.grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px; }
-.tile { text-align:left;min-height:120px;padding:17px;border-radius:16px;border:1px solid #353b50;background:#252b40;color:#f5f6fb;cursor:pointer;transition:.15s; }
-.tile:hover,.tile:focus-visible { border-color:#e5b33d;transform:translateY(-2px);outline:none; }
-.tile-icon { color:#e5b33d;font-size:22px;margin-bottom:16px; }
-.tile b { display:block;margin-bottom:5px; }
-.tile small { color:#aab2c5; }
 .panel { background:#1b2132;border:1px solid #353b50;border-radius:18px;padding:20px;margin-top:18px; }
 .panel-head { display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap; }
 .btn { border:1px solid #515970;background:#252b40;color:#f5f6fb;border-radius:11px;padding:10px 14px;cursor:pointer;font-weight:650; }
@@ -85,14 +58,9 @@ h2 { font-size:23px;margin:6px 0 0; }
 .person small { display:block;color:#aab2c5;margin-top:4px; }
 .empty { text-align:center;padding:34px 16px;color:#aab2c5; }
 .empty strong { display:block;color:#f5f6fb;font-size:18px;margin-bottom:8px; }
-.bottom { position:fixed;bottom:0;left:0;right:0;background:#171d2bF2;border-top:1px solid #353b50;backdrop-filter:blur(12px);padding:10px 12px;z-index:5; }
-.bottom-inner { max-width:620px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px; }
-.nav { background:transparent;border:0;color:#aab2c5;padding:8px 4px;border-radius:10px;cursor:pointer;font-size:12px; }
-.nav span { display:block;font-size:20px;margin-bottom:4px; }
-.nav.active { color:#e5b33d;background:#282d40; }
 .detail-title { display:flex;align-items:center;gap:12px; }
 .rarity-dot { width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px; }
-.btn,.nav,.tile,.game-card,.account-button,.chip { touch-action:manipulation; }
+.btn,.game-card,.chip { touch-action:manipulation; }
 
 .card-grid {
   display: grid;
@@ -145,6 +113,7 @@ h2 { font-size:23px;margin:6px 0 0; }
 }
 
 .game-card {
+  min-width:0; overflow-wrap:anywhere;
   background: #252b40;
   border: 1px solid var(--rarity-color);
   border-radius: 15px;
@@ -171,16 +140,13 @@ h2 { font-size:23px;margin:6px 0 0; }
   text-transform: uppercase;
 }
 
-.game-card .art {
-  height: 130px;
-  margin: 12px 0;
-  border-radius: 10px;
-  background: linear-gradient(145deg, #343b54, #171d2b);
-  display: grid;
-  place-items: center;
-  font-size: 42px;
-  color: var(--rarity-color);
+@media(max-width:380px) {
+  .card-grid { gap:6px; }
+  .game-card, .game .card-ability { padding:6px; }
+  .game-card .btn { max-width:100%; padding-inline:4px; white-space:normal; }
 }
+@media(max-width:315px) { .game .card-grid { grid-template-columns:1fr; } }
+.card-ability { scroll-margin-top:100px; overflow-wrap:anywhere; }
 
 .game-card h3 {
   font-size: 14px;
@@ -231,21 +197,11 @@ h2 { font-size:23px;margin:6px 0 0; }
   }
 }
 
-@media(max-width:760px){.hero{grid-template-columns:1fr;padding-top:30px}.hero-art{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.people{grid-template-columns:1fr}.section-head{align-items:start}.game{padding-left:13px;padding-right:13px}}
+@media(max-width:760px){.people{grid-template-columns:1fr}.section-head{align-items:start}.game{padding-left:13px;padding-right:13px}}
 
 @media(max-width:600px){
   .game{min-height:var(--tg-viewport-stable-height,100dvh);width:100%;min-width:0;padding:14px 12px calc(88px + var(--tg-safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
   .wrap{width:100%;min-width:0}
-  .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:8px;padding:8px 0 14px}
-  .brand{grid-column:1/-1;min-width:0}
-  .brand>div{min-width:0}
-  .brand small{display:block;max-width:100%;overflow-wrap:anywhere}
-  .balance,.account-button{width:100%;min-width:0;min-height:44px;padding:8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:clamp(10px,2.7vw,12px);line-height:1.2;overflow-wrap:anywhere}
-  .balance strong{min-width:0;margin-left:0;font-size:12px;text-align:right;overflow-wrap:anywhere}
-  .account-button{text-align:center}
-  .bottom{padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px));padding-bottom:calc(10px + var(--tg-safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
-  .bottom-inner{width:100%;min-width:0;gap:4px}
-  .nav{min-width:0;padding:8px 2px;font-size:11px}
 }
 `;
 
@@ -419,7 +375,7 @@ const handleOpenPack = async () => {
     setScreen(next);
     setSelectedCharacter(null);
     if (next === "team") { setDeckSnapshot(null); setDeckError(null); setDeckReloadKey((key) => key + 1); }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
 
   const title: Record<Screen, string> = {
@@ -443,45 +399,8 @@ const handleOpenPack = async () => {
     <main className="game">
       <style>{styles}</style>
       <div className="wrap">
-        <header className="top">
-          <div className="brand">
-            <div className="logo">НЛ</div>
-            <div><b>ЧЛЕНПИПЕНСК</b><small>Карточная вселенная вашей компании</small></div>
-          </div>
-          <div className="balance">ЖЕТОНЫ <strong>не заведены</strong></div>
-          <button
-            className="account-button"
-            type="button"
-            onClick={() => openScreen("profile")}
-            aria-label={accountLabel}
-          >
-            {accountLabel}
-          </button>
-        </header>
-
-        {screen === "home" && (
-          <>
-            <section className="hero">
-              <div>
-                <h1>Собери своих.<br /><span className="gold">Победи всех.</span></h1>
-                <p>Открывай карточки друзей, собирай команду и докажи, кто здесь настоящая легенда.</p>
-                <button className="btn primary" onClick={() => openScreen("packs")}>Открыть наборы ↗</button>
-              </div>
-              <div className="hero-art"><div className="sample"><small>✦ ЭПИЧЕСКАЯ</small><div className="sample-question">?</div><b>ТВОЙ ДРУГ</b><small>КОЛЛЕКЦИОННАЯ КАРТА</small></div></div>
-            </section>
-            <div className="section-head"><div><div className="kicker">ТВОЯ ИГРА</div><h2>Игровое меню</h2></div></div>
-            <section className="grid">
-              <button className="tile" onClick={() => openScreen("collection")}><div className="tile-icon">▤</div><b>Коллекция</b><small>Все твои карточки</small></button>
-              <button className="tile" onClick={() => openScreen("packs")}><div className="tile-icon">✦</div><b>Открыть набор</b><small>Новые персонажи</small></button>
-              <button className="tile" onClick={() => openScreen("battle")}><div className="tile-icon">⚔</div><b>Дуэли</b><small>Вызвать друга на бой</small></button>
-              <button className="tile" onClick={() => openScreen("team")}><div className="tile-icon">♜</div><b>Моя колода</b><small>Собрать состав</small></button>
-            </section>
-            <div className="section-head"><div><div className="kicker">СТАРТОВЫЙ СОСТАВ</div><h2>Персонажи игры · {initialCharacters.length}</h2></div><button className="btn" onClick={() => openScreen("collection")}>К карточкам</button></div>
-            <section className="people">
-              {initialCharacters.map((name) => <div className="person" key={name}><div className="player-avatar">{name.split(" ").map(p => p[0]).slice(0,2).join("")}</div><div><b>{name}</b><small>Персонаж игры</small></div></div>)}
-            </section>
-          </>
-        )}
+        <GameHeader accountLabel={accountLabel} onOpen={openScreen} />
+        {screen === "home" && <GameHome onOpen={openScreen} />}
 
         {screen !== "home" && (
           <>
@@ -591,10 +510,14 @@ const handleOpenPack = async () => {
                     key={card.id}
                     className={`game-card ${selectedCardId === card.id ? "selected" : ""}`}
                     style={{ borderColor: color }}
-                    onClick={() => setSelectedCardId(card.id)}
+                    aria-pressed={selectedCardId === card.id}
+                    onClick={() => {
+                      setSelectedCardId(card.id);
+                      requestAnimationFrame(() => document.getElementById("card-detail")?.focus());
+                    }}
                   >
                     <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-                    <div className="art" style={{ color }}>✦</div>
+                    <CardFace id={card.id} />
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
                     <p><b>Количество: {card.quantity}</b></p>
@@ -640,10 +563,14 @@ const handleOpenPack = async () => {
                     key={card.id}
                     className={`game-card ${selectedCardId === card.id ? "selected" : ""}`}
                     style={{ borderColor: color }}
-                    onClick={() => setSelectedCardId(card.id)}
+                    aria-pressed={selectedCardId === card.id}
+                    onClick={() => {
+                      setSelectedCardId(card.id);
+                      requestAnimationFrame(() => document.getElementById("card-detail")?.focus());
+                    }}
                   >
                     <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-                    <div className="art" style={{ color }}>✦</div>
+                    <CardFace id={card.id} />
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
                   </button>
@@ -693,7 +620,8 @@ const handleOpenPack = async () => {
     )}
 
     {selectedCard && (
-      <div className="card-ability">
+      <div className="card-ability" id="card-detail" tabIndex={-1}>
+        <CardFace id={selectedCard.id} mode="detail" />
         <div className="panel-head">
           <h2>{selectedCard.name}</h2>
           <span>{selectedCard.rarityName}</span>
@@ -767,10 +695,12 @@ const handleOpenPack = async () => {
         position: "fixed",
         inset: 0,
         zIndex: 1000,
+        overflowY: "auto",
+        paddingBlock: "calc(20px + max(env(safe-area-inset-top), var(--tg-content-safe-area-inset-top, 0px))) calc(20px + max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)))",
         background: "#080b13eF",
         display: "grid",
         placeItems: "center",
-        padding: 20,
+        paddingInline: 20,
       }}
     >
       <div
@@ -802,7 +732,7 @@ const handleOpenPack = async () => {
 }}
         >
           <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-          <div className="art" style={{ color }}>✦</div>
+          <CardFace id={card.id} mode="detail" />
           <h3>{card.name}</h3>
           <small>{card.characterName}</small>
         </div>
@@ -841,7 +771,7 @@ const handleOpenPack = async () => {
                         {deckSnapshot.cards.map((card) => (
                           <article className="game-card" key={card.id} style={{ borderColor: getRarityColor(card.rarity), ["--rarity-color" as any]: getRarityColor(card.rarity) }}>
                             <CardRarityLabel rarityId={card.rarity} label={card.rarityName} suffix={` · #${card.position}`} />
-                            <div className="art">✦</div><h3>{card.name}</h3><small>{card.characterName}</small>
+                            <CardFace id={card.id} /><h3>{card.name}</h3><small>{card.characterName}</small>
                             <button className="btn" disabled={deckBusyCardId !== null} onClick={() => void changeDeckCard("DELETE", card.id)}>Удалить</button>
                           </article>
                         ))}
@@ -857,7 +787,7 @@ const handleOpenPack = async () => {
                           return (
                             <article className="game-card" key={card.id} style={{ borderColor: getRarityColor(card.rarity), ["--rarity-color" as any]: getRarityColor(card.rarity) }}>
                               <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-                              <div className="art">✦</div><h3>{card.name}</h3><small>{card.characterName}</small>
+                              <CardFace id={card.id} /><h3>{card.name}</h3><small>{card.characterName}</small>
                               <p className="muted">В коллекции: {card.quantity}</p>
                               {sameCharacterRarity && <small className="muted">Персонаж этой редкости уже добавлен.</small>}
                               <button className="btn" disabled={disabled} onClick={() => void changeDeckCard("POST", card.id)}>
@@ -903,9 +833,7 @@ const handleOpenPack = async () => {
         </section>
       </div>
 
-      <nav className="bottom"><div className="bottom-inner">
-        {navItems.map(item => <button key={item.id} type="button" className={`nav ${screen === item.id ? "active" : ""}`} aria-current={screen === item.id ? "page" : undefined} onClick={() => openScreen(item.id)}><span>{item.icon}</span>{item.label}</button>)}
-      </div></nav>
+      <GameNavigation screen={screen} onOpen={openScreen} />
     </main>
   );
 }
