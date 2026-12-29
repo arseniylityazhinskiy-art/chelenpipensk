@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { cards, initialCharacters } from "@/lib/characters";
 import { CardFace } from "./card-face";
 import css from "./game-menu.module.css";
@@ -31,7 +32,7 @@ function Icon({ id }: { id: Screen }) {
 export function GameHeader({ accountLabel, onOpen }: MenuProps & { accountLabel: string }) {
   return <header className={css.mast}>
     <div className={css.brand}>
-      <span className={css.seal}>НЛ</span>
+      <Image className={css.seal} src="/card-lab-assets/game-logo.webp" alt="" width={44} height={44} unoptimized />
       <div><strong>ЧЛЕНПИПЕНСК</strong><small>Жетоны · не заведены</small></div>
     </div>
     <button className={`account-button ${css.account}`} type="button" onClick={() => onOpen("profile")}>
