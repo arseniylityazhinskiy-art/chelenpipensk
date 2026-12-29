@@ -101,12 +101,20 @@ export const battleStyles = `
 .bt-actions-bar { position:sticky; bottom:calc(78px + var(--tg-safe-area-inset-bottom,env(safe-area-inset-bottom,0px))); background:#171d2bf2; backdrop-filter:blur(10px); border:1px solid #353b50; border-radius:14px; padding:10px; }
 @media(max-width:600px){
   .bt-modes { grid-template-columns:1fr; }
-  .bt-fighters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bt-fighters, .bt-slots { gap:4px; }
+  .bt-card { padding:8px; }
+  .bt-slot, .bt-fighter, .bt-deck-card { padding:4px; }
+  .bt-effect { padding:2px; font-size:11px; }
+  .bt-nums { flex-wrap:wrap; gap:2px; }
+  .bt-slot-exit { padding-inline:0; min-height:36px; }
   .bt-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .bt-deck { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .bt-title h2 { font-size:19px; }
   .bt-log { max-height:200px; }
 }
+.bt :is(.bt-fighter,.bt-effect,.bt-slot,.bt-deck-card,.bt-card,.bt-row > *) { min-width:0; overflow-wrap:anywhere; }
+.bt :is(.bt-fighter,.bt-slot,.bt-deck-card) { grid-template-columns:minmax(0,1fr); }
+.bt button:focus-visible { outline:2px solid white; outline-offset:2px; }
 @media(prefers-reduced-motion:reduce){
   .bt * { transition:none !important; animation:none !important; }
 }

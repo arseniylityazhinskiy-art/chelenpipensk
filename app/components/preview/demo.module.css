@@ -1,0 +1,14 @@
+:global(body):has(.demo) { margin:0; background:#101421; }
+.demo, .demo * { box-sizing:border-box; }
+.demo { margin:auto; max-width:680px; font:15px/1.4 Arial,sans-serif; color:#f4f5fa;
+  padding:calc(10px + env(safe-area-inset-top)) 8px calc(25px + env(safe-area-inset-bottom)); overflow-wrap:anywhere; }
+.demo header { padding:10px; color:#ffe1a3; background:#302820; border-radius:12px; }
+.demo nav, .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.demo nav button, .demo > button, .demo article button, .grid button, .demo select { cursor:pointer; color:inherit; border:1px solid #495474; border-radius:10px; background:#202840; padding:6px; min-height:44px; }
+.demo select { width:100%; font-size:16px; }
+.demo nav button[aria-pressed=true] { border-color:#f2bc66; color:#ffe1a3; }
+.demo button:focus-visible { outline:3px solid white; }
+.demo :global(.bt-actions-bar) { position:static; }
+.demo article { max-width:416px; margin:auto; }
+@media(max-width:295px) { .grid { grid-template-columns:1fr; } }
+@media(min-width:560px) { .grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }

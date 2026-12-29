@@ -1,5 +1,7 @@
 "use client";
 
+import { CardFace } from "@/app/components/card-face";
+
 import { useMemo } from "react";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
 import { addToRosterProblem, emptySlots, rosterProblem, TEAM_SIZE } from "@/lib/battle-client/roster";
@@ -74,6 +76,7 @@ export function TeamPicker({
         <div className="bt-slots" style={{ marginTop: 12 }}>
           {selected.map((card) => (
             <div className="bt-slot filled" key={card.id} style={{ ["--rarity-color" as string]: getRarityColor(card.rarity) }}>
+              <CardFace id={card.id} mode="portrait" />
               <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
               <b>{card.name}</b>
               <small>{card.characterName}</small>
@@ -183,6 +186,7 @@ export function TeamPicker({
                   title={reason ?? undefined}
                   aria-pressed={isSelected}
                 >
+                  <CardFace id={card.id} />
                   <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
                   <b>{card.name}</b>
                   <small>{card.characterName}</small>

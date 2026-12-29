@@ -1,5 +1,7 @@
 "use client";
 
+import { CardFace } from "@/app/components/card-face";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { initialCharacters, rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
@@ -145,6 +147,7 @@ h2 { font-size:23px;margin:6px 0 0; }
 }
 
 .game-card {
+  min-width:0; overflow-wrap:anywhere;
   background: #252b40;
   border: 1px solid var(--rarity-color);
   border-radius: 15px;
@@ -171,16 +174,13 @@ h2 { font-size:23px;margin:6px 0 0; }
   text-transform: uppercase;
 }
 
-.game-card .art {
-  height: 130px;
-  margin: 12px 0;
-  border-radius: 10px;
-  background: linear-gradient(145deg, #343b54, #171d2b);
-  display: grid;
-  place-items: center;
-  font-size: 42px;
-  color: var(--rarity-color);
+@media(max-width:380px) {
+  .card-grid { gap:6px; }
+  .game-card, .game .card-ability { padding:6px; }
+  .game-card .btn { max-width:100%; padding-inline:4px; white-space:normal; }
 }
+@media(max-width:315px) { .game .card-grid { grid-template-columns:1fr; } }
+.card-ability { scroll-margin-top:100px; overflow-wrap:anywhere; }
 
 .game-card h3 {
   font-size: 14px;
@@ -591,10 +591,14 @@ const handleOpenPack = async () => {
                     key={card.id}
                     className={`game-card ${selectedCardId === card.id ? "selected" : ""}`}
                     style={{ borderColor: color }}
-                    onClick={() => setSelectedCardId(card.id)}
+                    aria-pressed={selectedCardId === card.id}
+                    onClick={() => {
+                      setSelectedCardId(card.id);
+                      requestAnimationFrame(() => document.getElementById("card-detail")?.focus());
+                    }}
                   >
                     <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-                    <div className="art" style={{ color }}>✦</div>
+                    <CardFace id={card.id} />
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
                     <p><b>Количество: {card.quantity}</b></p>
@@ -640,10 +644,14 @@ const handleOpenPack = async () => {
                     key={card.id}
                     className={`game-card ${selectedCardId === card.id ? "selected" : ""}`}
                     style={{ borderColor: color }}
-                    onClick={() => setSelectedCardId(card.id)}
+                    aria-pressed={selectedCardId === card.id}
+                    onClick={() => {
+                      setSelectedCardId(card.id);
+                      requestAnimationFrame(() => document.getElementById("card-detail")?.focus());
+                    }}
                   >
                     <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-                    <div className="art" style={{ color }}>✦</div>
+                    <CardFace id={card.id} />
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
                   </button>
@@ -693,7 +701,8 @@ const handleOpenPack = async () => {
     )}
 
     {selectedCard && (
-      <div className="card-ability">
+      <div className="card-ability" id="card-detail" tabIndex={-1}>
+        <CardFace id={selectedCard.id} mode="detail" />
         <div className="panel-head">
           <h2>{selectedCard.name}</h2>
           <span>{selectedCard.rarityName}</span>
@@ -767,10 +776,12 @@ const handleOpenPack = async () => {
         position: "fixed",
         inset: 0,
         zIndex: 1000,
+        overflowY: "auto",
+        paddingBlock: "calc(20px + max(env(safe-area-inset-top), var(--tg-content-safe-area-inset-top, 0px))) calc(20px + max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)))",
         background: "#080b13eF",
         display: "grid",
         placeItems: "center",
-        padding: 20,
+        paddingInline: 20,
       }}
     >
       <div
@@ -802,7 +813,7 @@ const handleOpenPack = async () => {
 }}
         >
           <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-          <div className="art" style={{ color }}>✦</div>
+          <CardFace id={card.id} mode="detail" />
           <h3>{card.name}</h3>
           <small>{card.characterName}</small>
         </div>
@@ -841,7 +852,7 @@ const handleOpenPack = async () => {
                         {deckSnapshot.cards.map((card) => (
                           <article className="game-card" key={card.id} style={{ borderColor: getRarityColor(card.rarity), ["--rarity-color" as any]: getRarityColor(card.rarity) }}>
                             <CardRarityLabel rarityId={card.rarity} label={card.rarityName} suffix={` · #${card.position}`} />
-                            <div className="art">✦</div><h3>{card.name}</h3><small>{card.characterName}</small>
+                            <CardFace id={card.id} /><h3>{card.name}</h3><small>{card.characterName}</small>
                             <button className="btn" disabled={deckBusyCardId !== null} onClick={() => void changeDeckCard("DELETE", card.id)}>Удалить</button>
                           </article>
                         ))}
@@ -857,7 +868,7 @@ const handleOpenPack = async () => {
                           return (
                             <article className="game-card" key={card.id} style={{ borderColor: getRarityColor(card.rarity), ["--rarity-color" as any]: getRarityColor(card.rarity) }}>
                               <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-                              <div className="art">✦</div><h3>{card.name}</h3><small>{card.characterName}</small>
+                              <CardFace id={card.id} /><h3>{card.name}</h3><small>{card.characterName}</small>
                               <p className="muted">В коллекции: {card.quantity}</p>
                               {sameCharacterRarity && <small className="muted">Персонаж этой редкости уже добавлен.</small>}
                               <button className="btn" disabled={disabled} onClick={() => void changeDeckCard("POST", card.id)}>
