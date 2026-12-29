@@ -8,6 +8,7 @@
  */
 import {
   abilityState,
+  abilityTargetKind,
   applyAction,
   aliveFighters,
   cardOf,
@@ -61,6 +62,11 @@ export function chooseAiAction(state: BattleState, uid: string): BattleAction {
   const card = cardOf(fighter.cardId);
 
   if (info.usable) {
+    if (abilityTargetKind(card.ability) === "pair") {
+      const ally = lowestHp(allies);
+      const enemy = strongest(enemies);
+      if (ally && enemy) return { kind: "ability", allyTarget: ally.uid, target: enemy.uid };
+    }
     const damage = damageValue(card.ability.steps);
     const support = allySupportValue(card.ability.steps);
     const debuff = enemyEffectValue(card.ability.steps);

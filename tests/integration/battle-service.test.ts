@@ -385,3 +385,31 @@ describe("боевая служба v1.1", () => {
     expect(BATTLE_TTL_SECONDS.pvpWaiting).toBe(600);
   });
 });
+
+it("C065: сохраняет пару, воспроизводит один раз и отвергает подмену при повторе", async () => {
+  const player = await createPlayer(pool);
+  const team = (...ids: string[]) => JSON.stringify(ids.map(cardId => ({ cardId })));
+  const created = await pool.query<{ id: string }>(
+    `INSERT INTO public.battle_sessions
+       (mode, status, catalog_version, player_a, team_a, team_b, seed, expires_at)
+     VALUES ('pve', 'active', $1, $2, $3::jsonb, $4::jsonb, $5, now() + interval '1 hour')
+     RETURNING id::text AS id`,
+    [catalog.version, player.id, team("C065", "C005", "C006"), team("C012", "C031", "C011"), "e".repeat(64)],
+  );
+  const id = created.rows[0]!.id;
+  const action = { kind: "ability", target: "1-2", allyTarget: "0-1" };
+  const input = { turn: 0, requestId: randomUUID(), action };
+  const send = (change: Partial<typeof action>) =>
+    submitMove(player, id, { ...input, action: { ...action, ...change } }, pool);
+  await expect(send({ allyTarget: "1-2", target: "0-1" })).rejects.toMatchObject({ code: "invalid-move" });
+  const result = await send({});
+  expect(result.battle.teams.a[1]?.effects).toContainEqual({ id: "spdup", value: 2, turns: 2 });
+  expect(result.battle.teams.b[2]?.effects).toContainEqual({ id: "slow", value: 2, turns: 2 });
+  expect((await send({})).replayed).toBe(true);
+  for (const change of [{ allyTarget: "0-0" }, { target: "1-0" }]) {
+    await expect(send(change)).rejects.toMatchObject({ code: "invalid-request" });
+  }
+  const rows = await pool.query("SELECT decision FROM public.battle_actions WHERE session_id = $1 AND side = 0", [id]);
+  expect(rows.rows).toEqual([{ decision: { uid: "0-0", action } }]);
+  expect((await loadBattle(pool, player.id, id)).battle.log).toEqual(result.battle.log);
+});

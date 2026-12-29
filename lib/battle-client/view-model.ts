@@ -94,13 +94,13 @@ export function fighterNames(view: BattleView): Record<string, string> {
 
 export type ActionAvailability = { enabled: boolean; reason: string | null };
 
-type AbilityTargetSide = "enemy" | "ally" | "self";
+type AbilityTargetSide = "enemy" | "ally" | "pair" | "self";
 
 /**
  * Сторона цели конкретной способности по данным движка v1.1.
  *
  * `abilityTargetKind` возвращает `enemy`/`ally` для способностей с выбором
- * одной цели и `null` для массовых и self-способностей. Массовые шаги
+ * одной цели, `pair` для союзника и врага, `null` для массовых и self. Шаги
  * (`enemies`/`allies`) не требуют выбора, а способность, все шаги которой
  * направлены на `self`, должна показать только активного бойца.
  */
@@ -115,6 +115,7 @@ function abilityTargetSide(cardId: string | undefined): AbilityTargetSide | null
 }
 
 export type ArenaModel = {
+  selectionKey: string;
   modeLabel: string;
   round: number;
   turnNo: number;
@@ -130,6 +131,7 @@ export type ArenaModel = {
     cooldown: number;
     remaining: number;
     requiresTarget: boolean;
+    pairEnemies: string[] | null;
     enabled: boolean;
     reason: string | null;
   };
@@ -169,15 +171,26 @@ export function arenaModel(view: BattleView): ArenaModel {
   const attackTargets = turn ? turn.targets.enemy : [];
   const targetSide = active ? abilityTargetSide(active.cardId) : null;
   const requiresTarget = targetSide !== null;
-  const abilityTargets = !turn || !targetSide
-    ? []
-    : targetSide === "enemy"
-      ? turn.targets.enemy
-      : targetSide === "ally"
-        ? turn.targets.ally
-        : [turn.actorUid];
+  const pairEnemies = targetSide === "pair"
+    ? (turn?.targets.enemy ?? []).filter(uid => foe.some(f => f.uid === uid && f.alive))
+    : null;
+  let abilityTargets: string[] = [];
+  if (targetSide === "pair") {
+    abilityTargets = (turn?.targets.ally ?? []).filter(uid => mine.some(f => f.uid === uid && f.alive));
+  } else if (turn && targetSide) {
+    abilityTargets = targetSide === "self" ? [turn.actorUid] : turn.targets[targetSide];
+  }
+
+  const missingPair = pairEnemies !== null && (!pairEnemies.length || !abilityTargets.length);
+  const availability = {
+    enabled: myTurn && ability.usable && !missingPair,
+    reason: !myTurn ? notMyTurn : ability.reason ?? (missingPair ? "Нет пары целей" : null),
+  };
 
   return {
+    // При изменении хода или доступной пары React сбрасывает незавершённый выбор.
+    selectionKey: JSON.stringify([view.id, view.turnNo, turn?.actorUid, myTurn,
+      pairEnemies && [availability.enabled, abilityTargets, pairEnemies]]),
     modeLabel: modeLabel(view.mode),
     round: view.round,
     turnNo: view.turnNo,
@@ -193,18 +206,15 @@ export function arenaModel(view: BattleView): ArenaModel {
       cooldown: ability.cooldown,
       remaining: ability.remaining,
       requiresTarget: requiresTarget,
-      enabled: myTurn && ability.usable,
-      reason: myTurn ? ability.reason : notMyTurn,
+      pairEnemies,
+      ...availability,
     },
     actionsEnabled: {
       attack: {
         enabled: myTurn && (turn?.canAttack ?? false),
         reason: myTurn ? (turn?.canAttack ? null : "Нет цели или не хватает ОД") : notMyTurn,
       },
-      ability: {
-        enabled: myTurn && ability.usable,
-        reason: myTurn ? ability.reason : notMyTurn,
-      },
+      ability: availability,
       defend: { enabled: myTurn, reason: myTurn ? null : notMyTurn },
       pass: { enabled: myTurn, reason: myTurn ? null : notMyTurn },
     },

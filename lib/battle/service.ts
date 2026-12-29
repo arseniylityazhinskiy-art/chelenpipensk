@@ -138,7 +138,7 @@ export type JoinBattleInput = { cards: string[]; sessionId?: string };
 export type SubmitMoveInput = {
   /** Номер последнего действия, который видел клиент. */
   turn: number;
-  action: { kind: BattleIntent["kind"]; target?: string };
+  action: BattleIntent;
   requestId: string;
 };
 
@@ -161,7 +161,7 @@ type SessionRow = {
 };
 
 type ActionRow = { turnNo: number; side: number; requestId: string; decision: unknown };
-type StoredActionRow = { uid: string; action: { kind: BattleIntent["kind"]; target?: string } };
+type StoredActionRow = { uid: string; action: BattleIntent };
 type RewardRow = { amount: number; xp: number };
 type PlayerRow = { id: string; displayName: string };
 
@@ -227,12 +227,23 @@ export function normalizeIntent(value: unknown): BattleIntent {
   if (kind !== "attack" && kind !== "ability" && kind !== "defend" && kind !== "pass") {
     throw new BattleError("invalid-request", { reason: "action" });
   }
+  if (record.allyTarget !== undefined && Object.keys(record).some(key => !["kind", "target", "allyTarget"].includes(key))) {
+    throw new BattleError("invalid-request", { reason: "target" });
+  }
   const target = record.target;
   if (target !== undefined && (typeof target !== "string" || !UID_PATTERN.test(target))) {
     throw new BattleError("invalid-request", { reason: "target" });
   }
   if (target !== undefined && (kind === "defend" || kind === "pass")) {
     throw new BattleError("invalid-request", { reason: "target" });
+  }
+  const allyTarget = record.allyTarget;
+  if (allyTarget !== undefined) {
+    if (kind !== "ability" || typeof allyTarget !== "string" || !UID_PATTERN.test(allyTarget) ||
+        target === undefined || allyTarget[0] === target[0]) {
+      throw new BattleError("invalid-request", { reason: "target" });
+    }
+    return { kind, target, allyTarget };
   }
   return target === undefined ? { kind } : { kind, target };
 }
@@ -379,15 +390,11 @@ function parseStoredAction(value: unknown): StoredActionRow {
   const action = record.action;
   if (typeof uid !== "string" || !UID_PATTERN.test(uid)) throw new BattleIntegrityError("действие испорчено");
   if (typeof action !== "object" || action === null) throw new BattleIntegrityError("действие испорчено");
-  const kind = (action as Record<string, unknown>).kind;
-  const target = (action as Record<string, unknown>).target;
-  if (kind !== "attack" && kind !== "ability" && kind !== "defend" && kind !== "pass") {
+  try {
+    return { uid, action: normalizeIntent(action) };
+  } catch {
     throw new BattleIntegrityError("действие испорчено");
   }
-  if (target !== undefined && (typeof target !== "string" || !UID_PATTERN.test(target))) {
-    throw new BattleIntegrityError("действие испорчено");
-  }
-  return { uid, action: target === undefined ? { kind } : { kind, target } };
 }
 
 function storedActions(rows: readonly ActionRow[]): StoredAction[] {
@@ -1048,7 +1055,13 @@ export async function submitMove(
     if (!row.teamB) throw new BattleError("not-started");
 
     const actions = await loadActions(client, sessionId);
-    if (actions.some((entry) => entry.requestId === requestId && entry.side === side)) {
+    const previous = actions.find(entry => entry.requestId === requestId && entry.side === side);
+    if (previous) {
+      const stored = parseStoredAction(previous.decision).action;
+      if ((stored.allyTarget !== undefined || intent.allyTarget !== undefined) &&
+          (stored.allyTarget !== intent.allyTarget || stored.target !== intent.target || previous.turnNo !== input.turn + 1)) {
+        throw new BattleError("invalid-request", { reason: "requestId" });
+      }
       await commit();
       return { ...(await loadBattle(pool, player.id, sessionId)), replayed: true };
     }
@@ -1069,7 +1082,7 @@ export async function submitMove(
       if (!intent.target) throw new BattleError("invalid-request", { reason: "target" });
       action = { kind: "attack", target: intent.target };
     } else if (intent.kind === "ability") {
-      action = intent.target === undefined ? { kind: "ability" } : { kind: "ability", target: intent.target };
+      action = { ...intent, kind: "ability" };
     } else {
       action = { kind: intent.kind };
     }
