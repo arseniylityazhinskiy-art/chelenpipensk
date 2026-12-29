@@ -1,0 +1,85 @@
+@font-face {
+  font-family: "Card Lora";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/card-lab-assets/Lora-Bold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Card Manrope";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/card-lab-assets/Manrope-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Card Manrope";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/card-lab-assets/Manrope-Bold.ttf") format("truetype");
+}
+body { margin:0; background:#10131c; }
+.lab, .lab * { box-sizing:border-box; }
+.lab {
+  max-width: 436px;
+  margin: auto;
+  padding: calc(14px + max(env(safe-area-inset-top), var(--tg-content-safe-area-inset-top, 0px))) 10px calc(24px + env(safe-area-inset-bottom));
+  font: 15px/1.45 "Card Manrope",Arial,sans-serif;
+  color: #f7f4ec;
+}
+.lab header, .lab nav { display:flex; align-items:center; justify-content:space-between; margin:0 4px 14px; }
+.lab header strong { letter-spacing:.13em; }
+.lab header span, .lab p { color:#bcc2d2; }
+.lab nav { padding:4px; border-radius:14px; background:#0d101b; }
+.lab button { color:inherit; font:inherit; cursor:pointer; border:none; background:transparent; }
+.lab nav button, .lab .toggle { flex:1; min-height:44px; border-radius:10px; font-weight:bold; }
+.lab button[aria-pressed=true] { color:#ffe099; background:#322b28; box-shadow:inset 0 0 0 1px #977141; }
+
+.lab .card {
+  width:100%; aspect-ratio:2/3; position:relative; isolation:isolate; container-type:inline-size;
+  display:block; margin:auto; padding:0; overflow:hidden; text-align:center;
+  background:#14100c; color:white; text-shadow:0 1px 3px black;
+  box-shadow:0 14px 36px #0008, inset 0 0 0 2px #b78943;
+}
+.card > * { position:absolute; margin:0; }
+.card button { inset:0; width:100%; height:100%; }
+.card button:focus-visible { outline:3px solid white; outline-offset:-5px; }
+.card .art {
+  left:3%; top:11%; width:94%; height:39%; border-radius:12%;
+  background:#312a27 center/cover; z-index:-2;
+}
+.frame { inset:0; background:center/100% 100%; z-index:-1; }
+.heading, .title { font-family:"Card Lora",Georgia,serif; font-weight:700; letter-spacing:-.025em; }
+.heading {
+  top:4.1%; left:21%; width:74%; font-size:5.35cqw; line-height:1.24;
+  color:#fff9e8; white-space:nowrap;
+}
+.rarity {
+  top:10.65%; left:27%; width:48%; font-size:3.8cqw; line-height:1.25; font-weight:700;
+  text-transform:uppercase; letter-spacing:.075em; color:#211306; text-shadow:none;
+}
+.cardId { top:12.1%; left:81%; width:14%; font-size:3.55cqw; font-weight:700; line-height:1.25; }
+.title {
+  top:49.6%; left:10%; width:80%; font-size:6.5cqw; line-height:1.15;
+  color:#261407; text-shadow:none;
+}
+.cost {
+  top:57%; left:23%; width:54%; font-size:3.9cqw; line-height:1.2; font-weight:700;
+  color:#2a1609; text-shadow:none; white-space:nowrap; letter-spacing:.015em;
+}
+.effects {
+  top:63.75%; left:7%; width:86%; display:grid; gap:1.65cqw; font-size:4.2cqw;
+  line-height:1.45; color:#28180e; text-shadow:none;
+}
+.effects b { color:#5b391e; font-weight:400; font-size:3.7cqw; }
+.stats { top:85%; left:4%; width:92%; color:#fff7e3; display:flex; justify-content:space-evenly; }
+.stats > span { display:flex; align-items:center; gap:1cqw; }
+.stats svg { width:6cqw; fill:#f78075; }
+.stats span:nth-child(2) svg { fill:#ffca70; }
+.stats span:last-child svg { fill:#83dbea; }
+
+.stats strong { font-size:7.2cqw; line-height:1.2; order:1; font-variant-numeric:tabular-nums; }
+.stats small { font-size:3.3cqw; font-weight:700; line-height:1.2; order:2; }
+.lab .toggle { width:100%; margin:16px 0 8px; background:#252c3c; }
+.lab summary { padding:12px 4px; cursor:pointer; }
+
+.lab[data-mini=true] .card { max-width:244px; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
