@@ -158,3 +158,16 @@ body { margin:0; background:#10131c; }
 .card[data-rarity=legendary] .title[data-long=true] {
   top:52%; transform:translateY(-50%); font-size:5cqw; text-wrap:balance;
 }
+
+/* Leave room for two balanced lines above the ability cost. */
+.card[data-rarity=legendary] .title[data-wrap=true] {
+  top:52.25%; left:13%; width:74%; font-size:4.65cqw; line-height:1.08;
+}
+#pair {
+  display:block; width:100%; min-height:44px; padding:6px 10px; margin-top:6px;
+  border-radius:10px; border:1px solid #977141;
+  color:#ffe099; background:#202635; font:inherit;
+}
+@media (max-width:315px) {
+  .filters { display:grid; grid-template-columns:1fr 1fr; }
+}

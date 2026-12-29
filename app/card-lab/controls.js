@@ -55,3 +55,13 @@ for (const filter of filters) {
     }
   };
 }
+
+const pair = document.querySelector("#pair");
+function showTeams() {
+  const selected = pair.value.split(" ");
+  for (const team of document.querySelectorAll("[data-team]")) {
+    team.hidden = !selected.includes(team.dataset.team);
+  }
+}
+pair.addEventListener("change", showTeams);
+showTeams();

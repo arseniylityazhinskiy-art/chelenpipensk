@@ -30,6 +30,7 @@ type Card = (typeof cards)[number];
 const artIds = [
   "C001", "C002", "C003", "C004", "C005",
   "C006", "C007", "C008", "C009", "C010",
+  "C011", "C012", "C013", "C014", "C015",
 ];
 
 const targets: Record<TargetKind, string> = {
@@ -94,7 +95,7 @@ function face(card: Card, view: "detail" | "collection" | "arena") {
     ${layers}
     <span class="heading">${escapeHtml(card.characterName)}</span>
     <span class="rarity">${escapeHtml(card.rarityName)}</span>
-    <h1 class="title" data-long="${card.name.length > 19}" id="title-${id}">${name}</h1>
+    <h1 class="title" data-long="${card.name.length > 19}" data-wrap="${card.name.length > 27}" id="title-${id}">${name}</h1>
     <span class="cost">${escapeHtml(ability.category)}　${ability.cost} ОД　КД ${ability.cooldown}</span>
     <span class="effects">${effects(card)}</span>
   </article>`;
@@ -143,9 +144,18 @@ export async function GET() {
       <h2>${escapeHtml(members[0].characterName)}</h2>
       <div class="grid">${members.map(c => face(c, "collection")).join("")}</div>
     </section>`).join("");
-  const arena = groups.slice(0, 2).map(members => `
-    <h2>${escapeHtml(members[0].characterName)}</h2>
-    <div class="grid">${members.slice(-3).map(c => face(c, "arena")).join("")}</div>`).join("");
+  const pairs = groups.flatMap(([first], index) =>
+    groups.slice(index + 1).map(([second]) => {
+      const ids = [first.characterId, second.characterId].join(" ");
+      const names = [first, second].map(c => c.characterName.split(" ")[0]).join(" и ");
+      return `<option value="${escapeHtml(ids)}">${escapeHtml(names)}</option>`;
+    })
+  );
+  const arena = groups.map((members, index) => `
+    <section data-team="${escapeHtml(members[0].characterId)}" ${index >= 2 ? "hidden" : ""}>
+      <h2>${escapeHtml(members[0].characterName)}</h2>
+      <div class="grid">${members.slice(-3).map(c => face(c, "arena")).join("")}</div>
+    </section>`).join("");
   const [css, script] = await Promise.all([
     readFile(join(process.cwd(), "app/card-lab/lab.module.css"), "utf8"),
     readFile(join(process.cwd(), "app/card-lab/controls.js"), "utf8"),
@@ -177,6 +187,8 @@ export async function GET() {
   <section id="arena" hidden>
     <h1>Арена · 3 на 3</h1>
     <p>Пример расстановки. Нажмите на карту, чтобы открыть её.</p>
+    <label for="pair">Персонажи на арене</label>
+    <select id="pair">${pairs.join("")}</select>
     ${arena}
   </section>
 </main>
