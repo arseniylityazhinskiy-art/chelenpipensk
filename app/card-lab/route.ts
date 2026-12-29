@@ -31,6 +31,9 @@ const artIds = [
   "C001", "C002", "C003", "C004", "C005",
   "C006", "C007", "C008", "C009", "C010",
   "C011", "C012", "C013", "C014", "C015",
+  "C016", "C017", "C018", "C019", "C020",
+  "C021", "C022", "C023", "C024", "C025",
+  "C026", "C027", "C028", "C029", "C030",
 ];
 
 const targets: Record<TargetKind, string> = {
@@ -64,11 +67,13 @@ function effects(card: Card) {
   const steps = card.ability.steps;
   const lines = steps.map(step => shortStep(step, card.id === "C005"));
   const timed = steps.filter(s => !["shield", "damage", "heal"].includes(s.kind));
-  if (timed.length === 1 && timed[0].kind === "atkup") {
-    lines.push(`<b>ATK на ${EFFECT_TURNS} своих хода цели</b>`);
-  } else if (timed.length) {
+  if (timed.length) {
     const many = timed.some(s => s.target === "allies" || s.target === "enemies");
-    lines.push(`<b>На ${EFFECT_TURNS} своих хода ${many ? "каждой цели" : "цели"}</b>`);
+    const labels: Partial<Record<Step["kind"], string>> = {
+      atkup: "ATK", spdup: "SPD", regen: "Регенерация", weaken: "Ослабление",
+    };
+    const label = timed.length === 1 ? labels[timed[0].kind] : undefined;
+    lines.push(`<b>${label ? label + " на" : "На"} ${EFFECT_TURNS} своих хода ${many ? "каждой цели" : "цели"}</b>`);
   }
   return lines.join("");
 }
@@ -86,7 +91,7 @@ function face(card: Card, view: "detail" | "collection" | "arena") {
     </span>`;
   const attrs = `class="card" data-id="${escapeHtml(id)}" data-rarity="${escapeHtml(rarity)}"`;
   if (!detail) {
-    return `<button ${attrs} aria-label="Открыть ${id} · ${name} · HP ${stats.hp}, ATK ${stats.attack}, SPD ${stats.speed}">
+    return `<button ${attrs} aria-label="Открыть ${id} · ${escapeHtml(card.characterName)} · ${name} · HP ${stats.hp}, ATK ${stats.attack}, SPD ${stats.speed}">
       ${layers}
       ${view === "collection" ? `<span class="caption">${name}</span>` : ""}
     </button>`;
@@ -95,7 +100,7 @@ function face(card: Card, view: "detail" | "collection" | "arena") {
     ${layers}
     <span class="heading">${escapeHtml(card.characterName)}</span>
     <span class="rarity">${escapeHtml(card.rarityName)}</span>
-    <h1 class="title" data-long="${card.name.length > 19}" data-wrap="${card.name.length > 27}" id="title-${id}">${name}</h1>
+    <h1 class="title" data-long="${card.name.length > 19}" data-wrap="${card.name.length > 26}" id="title-${id}">${name}</h1>
     <span class="cost">${escapeHtml(ability.category)}　${ability.cost} ОД　КД ${ability.cooldown}</span>
     <span class="effects">${effects(card)}</span>
   </article>`;
@@ -177,7 +182,7 @@ export async function GET() {
     <button aria-controls="arena" aria-pressed="false">Арена</button>
   </nav>
   <section id="collection" hidden>
-    <h1>Коллекция · ${group.length}</h1>
+    <h1>Коллекция · <span id="count" aria-live="polite">${group.length}</span></h1>
     <div class="filters" role="group" aria-label="Персонаж">
       <button data-filter="" aria-pressed="true">Все</button>${filters}
     </div>

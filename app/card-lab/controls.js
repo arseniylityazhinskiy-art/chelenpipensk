@@ -1,12 +1,18 @@
 const tabs = document.querySelectorAll("nav button");
 const profiles = document.querySelectorAll("#detail section");
 
+let collectionScroll = 0;
 function show(view) {
+  const collection = document.getElementById("collection");
+  if (!collection.hidden) {
+    collectionScroll = view === "collection" ? 0 : window.scrollY;
+  }
   for (const tab of tabs) {
     const id = tab.getAttribute("aria-controls");
     document.getElementById(id).hidden = id !== view;
     tab.setAttribute("aria-pressed", String(id === view));
   }
+  window.scrollTo(0, view === "collection" ? collectionScroll : 0);
   // Test values never carry over into the collection or arena.
   if (view !== "detail") {
     document.querySelector('.toggle[aria-pressed="true"]')?.click();
@@ -22,7 +28,6 @@ for (const card of document.querySelectorAll(".grid button")) {
     for (const profile of profiles) profile.hidden = profile.id !== card.dataset.id;
     show("detail");
     document.querySelector('[aria-controls="detail"]').focus();
-    window.scrollTo(0, 0);
   };
 }
 
@@ -50,9 +55,12 @@ for (const filter of filters) {
     for (const button of filters) {
       button.setAttribute("aria-pressed", String(button === filter));
     }
+    collectionScroll = 0;
     for (const group of document.querySelectorAll("[data-character]")) {
       group.hidden = Boolean(selected && selected !== group.dataset.character);
     }
+    document.getElementById("count").textContent =
+      document.querySelectorAll("[data-character]:not([hidden]) .card").length;
   };
 }
 
