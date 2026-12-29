@@ -1,3 +1,4 @@
+import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 import Head from "next/head";
 import type { GetServerSideProps } from "next";
 import { useState } from "react";
@@ -28,32 +29,46 @@ const deck = { cards: pool, count: pool.length, minimumSize: 6, maximumSize: 10,
 export default function GamePreview() {
   const [team, setTeam] = useState<DeckCard[]>(pool.slice(0,3));
   const [match, setMatch] = useState<BattleState | null>(null);
-  const [picker, setPicker] = useState(false);
+  const [screen, setScreen] = useState<Screen>("home");
   const [detail, setDetail] = useState<typeof cards[number] | null>(null);
   const [person, setPerson] = useState("");
   const [error, setError] = useState<string | null>(null);
   const people = new Map(cards.map(c => [c.characterId,c.characterName]));
-  function navigate(toTeam: boolean) {
-    setPicker(toTeam);
+  function navigate(next: Screen) {
+    setScreen(next);
     setDetail(null);
     setMatch(null);
     setError(null);
     window.scrollTo(0,0);
   }
-  const collection = () => navigate(false);
-  const roster = () => navigate(true);
+  const collection = () => navigate("collection");
+  const roster = () => navigate("battle");
+  const notes = {
+    packs: ["Наборы", "Открытие наборов доступно в игре после входа. В демо можно посмотреть все карты в коллекции."],
+    team: ["Моя колода", "Личная колода доступна после входа в игру. Для пробного боя можно выбрать трёх бойцов из тестовой колоды."],
+    friends: ["Друзья", "Приглашения в демо недоступны. В локальном бою вы управляете обеими командами."],
+    profile: ["Профиль", "Это демо без аккаунта. Личные данные и награды здесь недоступны."],
+  };
+  const note = screen === "home" || screen === "collection" || screen === "battle" ? null : notes[screen];
   return <main className={css.demo} lang="ru">
     <Head>
       <title>Карточки · Тестовая игра</title>
       <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     </Head>
     <style>{battleStyles}</style>
-    <header>Тестовый режим · Без аккаунта, сохранения и наград</header>
-    <nav>
-      <button aria-pressed={!picker} onClick={collection}>Коллекция</button>
-      <button aria-pressed={picker} onClick={roster}>Состав и бой</button>
-    </nav>
-    {match ? match.status === "finished" ? <>
+    <GameHeader accountLabel="Профиль · демо" onOpen={navigate} />
+    <div className={css.banner}>Тестовый режим · Без аккаунта, сохранения и наград</div>
+    {screen === "home" ? <GameHome preview onOpen={navigate} /> : <>
+      <div className={css.tabs} role="group" aria-label="Режимы демо">
+        <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
+        <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
+      </div>
+    {note ? <section className={css.note}>
+      <h2>{note[0]}</h2>
+      <strong>Демо · Только просмотр</strong>
+      <p>{note[1]}</p>
+      <button onClick={() => navigate("home")}>На главную</button>
+    </section> : match ? match.status === "finished" ? <>
       <h2>Бой завершён · {match.winner === "draw" ? "Ничья" : match.winner ? "Победил Б" : "Победил А"}</h2>
       <button onClick={roster}>Новый бой</button>
     </> : <>
@@ -72,7 +87,7 @@ export default function GamePreview() {
           }
         }}
         onRefresh={() => setError(null)} onResign={roster} />
-    </> : picker ? <TeamPicker title="Локальный бой" subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
+    </> : screen === "battle" ? <TeamPicker title="Локальный бой" subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
       deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
       confirmLabel="Начать бой" deckMinimum={deck.minimumSize}
       onToggle={card => setTeam(current => current.some(c => c.id === card.id)
@@ -101,5 +116,7 @@ export default function GamePreview() {
           </button>)}
       </section>
     </>}
+    </>}
+    <GameNavigation screen={screen} onOpen={navigate} />
   </main>;
 }
