@@ -36,3 +36,12 @@ describe("валидация входа боевого сервиса", () => {
     expect(() => normalizeMode("training")).toThrow(BattleError);
   });
 });
+
+it("C065: принимает два UID разных сторон только для способности", () => {
+  const pair = { kind: "ability", target: "1-1", allyTarget: "0-2" };
+  expect(normalizeIntent(pair)).toEqual(pair);
+  for (const override of [
+    { kind: "attack" }, { allyTarget: null }, { allyTarget: ["0-1"] }, { allyTarget: "0-3" },
+    { allyTarget: "1-1" }, { allyTarget: "1-0" }, { target: undefined }, { third: "1-0" },
+  ]) expect(() => normalizeIntent({ ...pair, ...override })).toThrow(BattleError);
+});

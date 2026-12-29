@@ -126,6 +126,7 @@ describe("развёртывание схемы на чистой базе", () 
       "202612160001_auth_rate_limits.sql",
       "202612170001_battle_sessions.sql",
       "202612230001_catalog_1_6.sql",
+      "202612290001_player_catalog_1_6.sql",
     ]);
   });
 

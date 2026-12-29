@@ -68,7 +68,7 @@ export type BattleSummary = {
   winner: BattleOutcomeKind | null;
   rounds: number;
   actions: number;
-  endedBy: "wipe" | "rounds" | null;
+  endedBy: "wipe" | "rounds" | "timeout" | null;
   deaths: number;
   /** Суммарное HP живых бойцов каждой стороны. */
   hpLeft: [number, number];
@@ -100,6 +100,7 @@ export type BattleReward = { kind: "xp"; amount: number; xp: number };
 export type BattlePlayer = { id: string; displayName: string };
 
 export type BattleView = {
+  clock?: { deadline: number; serverNow: number; streak: [number, number] };
   id: string;
   mode: BattleMode;
   status: BattleStatus;
@@ -154,6 +155,7 @@ export type BattleStats = {
 export type BattleIntent = {
   kind: BattleActionKind;
   target?: string;
+  allyTarget?: string;
 };
 
 /** Карта колоды так, как её отдаёт `GET /api/game/deck` (лишние поля игнорируем). */

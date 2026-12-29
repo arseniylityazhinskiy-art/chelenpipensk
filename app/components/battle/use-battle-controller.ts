@@ -75,7 +75,12 @@ export function useBattleController() {
     // Новый бой (другой id) всегда показываем, даже если итог прошлого был закрыт.
     const isNew = !knownIds.current.has(next.id);
     knownIds.current.add(next.id);
-    setBattle(next);
+    setBattle(previous => {
+      if (previous?.id === next.id && (previous.turnNo > next.turnNo ||
+          (previous.status === "finished" && next.status !== "finished") ||
+          (previous.clock && next.clock && previous.clock.serverNow > next.clock.serverNow))) return previous;
+      return next;
+    });
     if (options.resetDismiss || isNew) setDismissed(false);
   }, []);
 
@@ -228,14 +233,14 @@ export function useBattleController() {
   }, [intent, selected, startBattle, finishTurn, refresh]);
 
   const move = useCallback(
-    async (kind: BattleActionKind, target?: string) => {
+    async (kind: BattleActionKind, target?: string, allyTarget?: string) => {
       if (!battle || busyRef.current) return;
       setBusy(true);
       setActionError(null);
       setHint(null);
 
       const requestId = api.newRequestId();
-      const attempt = () => api.submitMove(battle.id, { turn: battle.turnNo, kind, target, requestId });
+      const attempt = () => api.submitMove(battle.id, { turn: battle.turnNo, kind, target, allyTarget, requestId });
       let result = await attempt();
       // Повтор с тем же requestId безопасен: сервер вернёт текущее состояние.
       if (!result.ok && result.error.info.retryable) result = await attempt();
@@ -248,11 +253,11 @@ export function useBattleController() {
       setActionError(result.error.info.message);
       if (result.error.info.hint) setHint(result.error.info.hint);
       if (result.error.info.refresh) {
-        const fresh = await api.fetchCurrentBattle();
-        if (fresh.ok && fresh.data.battle) applyBattle(fresh.data.battle);
+        const fresh = await api.fetchBattle(battle.id);
+        if (fresh.ok) await finishTurn(fresh.data.battle);
       }
     },
-    [battle, finishTurn, applyBattle],
+    [battle, finishTurn],
   );
 
   const resign = useCallback(async () => {
@@ -302,7 +307,8 @@ export function useBattleController() {
       if (result.ok) {
         failures = 0;
         const next = result.data.battle;
-        if (next) applyBattle(next);
+        if (next?.status === "finished") await finishTurn(next);
+        else if (next) applyBattle(next);
         schedule(nextPollDelay(next?.status ?? null, 0, document.hidden));
       } else {
         failures += 1;
@@ -323,7 +329,7 @@ export function useBattleController() {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [pollKey, pollStatus, applyBattle]);
+  }, [pollKey, pollStatus, applyBattle, finishTurn]);
 
   const toggleCard = useCallback((card: DeckCard) => {
     setSelected((previous) => toggleRosterCard(previous, card));

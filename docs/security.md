@@ -35,7 +35,7 @@ Authorization: Bearer <DB_CHECK_TOKEN>
   "ok": true,
   "checkedAt": "2026-12-19T07:20:00.000Z",
   "stale": false,
-  "checks": { "database": true, "catalogVersion15": true }
+  "checks": { "database": true, "catalogVersion16": true }
 }
 ```
 
@@ -45,7 +45,7 @@ Authorization: Bearer <DB_CHECK_TOKEN>
 | `error` | Смысл | HTTP |
 |---|---|---|
 | `database_unreachable` | запрос к PostgreSQL не выполнен | 503 |
-| `catalog_version_missing` | база доступна, но версия каталога `1.5` не найдена | 503 |
+| `catalog_version_missing` | база доступна, но версия `1.6` отсутствует или content_hash не совпадает с SHA-256 из [плана перехода](catalog-transition.md) | 503 |
 
 Если `DB_CHECK_TOKEN` не задан или пуст, подробный режим **полностью отключён**:
 даже верный заголовок вернёт публичный ответ. Токен сравнивается через

@@ -13,7 +13,7 @@ export const DB_CHECK_TOKEN_ENV = "DB_CHECK_TOKEN";
 
 export type DatabaseHealthChecks = {
   database: boolean;
-  catalogVersion15: boolean;
+  catalogVersion16: boolean;
 };
 
 export type DatabaseHealthErrorCode = "database_unreachable" | "catalog_version_missing";
@@ -50,7 +50,7 @@ function failure(checkedAt: string, errorCode: DatabaseHealthErrorCode): Databas
   return {
     ok: false,
     checkedAt,
-    checks: { database: false, catalogVersion15: false },
+    checks: { database: false, catalogVersion16: false },
     errorCode,
   };
 }
@@ -68,15 +68,15 @@ async function probeDatabase(now: number): Promise<DatabaseHealth> {
     if (database.rows[0]?.result !== 1) return failure(checkedAt, "database_unreachable");
 
     const catalog = await pool.query<{ found: boolean }>(
-      `SELECT EXISTS (SELECT 1 FROM public.catalog_releases WHERE version = $1) AS found`,
-      ["1.5"],
+      `SELECT EXISTS (SELECT 1 FROM public.catalog_releases WHERE version = $1 AND content_hash = $2) AS found`,
+      ["1.6", "27b5d3e396d08d6767be7f58901d608fc9db8ff33b217930014c9d33148ed8c7"],
     );
     const found = catalog.rows[0]?.found === true;
 
     return {
       ok: found,
       checkedAt,
-      checks: { database: true, catalogVersion15: found },
+      checks: { database: true, catalogVersion16: found },
       ...(found ? {} : { errorCode: "catalog_version_missing" as const }),
     };
   } catch {

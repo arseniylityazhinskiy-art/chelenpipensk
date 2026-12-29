@@ -169,3 +169,27 @@ describe("журнал и история", () => {
     expect(effectText({ id: "regen", value: 3, turns: 2 })).toContain("Регенерация");
   });
 });
+
+it("C065: предлагает живых союзников, включая себя, затем живых врагов", () => {
+  const view = viewWithCard("C065");
+  view.teams.a[1]!.alive = false;
+  view.teams.b[0]!.alive = false;
+  const model = arenaModel(view);
+  expect(model.targets.ability).toEqual(["0-0", "0-2"]);
+  expect(model.ability.pairEnemies).toEqual(["1-1", "1-2"]);
+  expect(model.actionsEnabled.ability.enabled).toBe(true);
+  view.turn!.targets.enemy = [];
+  expect(arenaModel(view).actionsEnabled.ability.enabled).toBe(false);
+});
+
+it("C065: обновление того же хода сохраняет выбор, гибель и смена хода сбрасывают", () => {
+  const view = viewWithCard("C065");
+  const key = arenaModel(view).selectionKey;
+  expect(arenaModel(structuredClone(view)).selectionKey).toBe(key);
+  expect(arenaModel({ ...view, turnNo: view.turnNo + 1 }).selectionKey).not.toBe(key);
+  for (const team of ["a", "b"] as const) {
+    const changed = structuredClone(view);
+    changed.teams[team][1]!.alive = false;
+    expect(arenaModel(changed).selectionKey).not.toBe(key);
+  }
+});

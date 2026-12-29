@@ -148,7 +148,7 @@ export type BattleState = {
 
 export type BattleAction =
   | { kind: "attack"; target: string }
-  | { kind: "ability"; target?: string }
+  | { kind: "ability"; target?: string; allyTarget?: string }
   | { kind: "defend" }
   | { kind: "pass" };
 

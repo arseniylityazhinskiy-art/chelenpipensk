@@ -1,5 +1,7 @@
 # Развёртывание базы данных «ЧленПипенск»
 
+> Для действующей базы 1.5 используйте [отдельный план](catalog-transition.md). Не запускайте здесь скрипты изменения старой роли.
+
 Документ описывает два сценария работы с PostgreSQL и модель привилегий,
 действующую на этом этапе (модель A):
 
@@ -27,11 +29,13 @@
 | 2 | `supabase/migrations/202612150001_initial_game_core.sql` | **нет** (выполняется ровно один раз) |
 | 3 | `supabase/migrations/202612160001_auth_rate_limits.sql` | **нет** (выполняется ровно один раз) |
 | 4 | `supabase/migrations/202612170001_battle_sessions.sql` | **нет** (выполняется ровно один раз) |
-| 5 | `scripts/db/grants.sql` | идемпотентно (права роли приложения) |
-| 6 | проверка каталога | сравнивает `catalog_releases` с SHA-256 `lib/catalog.json` |
+| 5 | `supabase/migrations/202612230001_catalog_1_6.sql` | регистрация 1.6 |
+| 6 | `supabase/migrations/202612290001_player_catalog_1_6.sql` | повторяемый перенос текущих данных |
+| 7 | `scripts/db/grants.sql` | идемпотентно (права роли приложения) |
+| 8 | проверка каталога | сравнивает `catalog_releases` с SHA-256 `lib/catalog.json` |
 
 Порядок миграций задаётся именами файлов (`202612150001_…`, `202612160001_…`,
-`202612170001_…`) и
+`202612170001_…`, `202612230001_…`, `202612290001_…`) и
 фиксированным шаблоном `^\d{12}_[a-z0-9_]+\.sql$`. Любой файл, не подходящий под
 шаблон, автоматическим развёртыванием **не применяется**.
 
@@ -68,6 +72,8 @@ psql -v ON_ERROR_STOP=1 -d chelenpipensk -f scripts/db/roles.sql
 psql -v ON_ERROR_STOP=1 -d chelenpipensk -f supabase/migrations/202612150001_initial_game_core.sql
 psql -v ON_ERROR_STOP=1 -d chelenpipensk -f supabase/migrations/202612160001_auth_rate_limits.sql
 psql -v ON_ERROR_STOP=1 -d chelenpipensk -f supabase/migrations/202612170001_battle_sessions.sql
+psql -v ON_ERROR_STOP=1 -d chelenpipensk -f supabase/migrations/202612230001_catalog_1_6.sql
+psql -v ON_ERROR_STOP=1 -d chelenpipensk -f supabase/migrations/202612290001_player_catalog_1_6.sql
 psql -v ON_ERROR_STOP=1 -d chelenpipensk -f scripts/db/grants.sql
 ```
 
@@ -145,7 +151,7 @@ ALTER ROLE chelenpipensk_app WITH PASSWORD '<значение из хранил�
 SELECT table_name FROM information_schema.tables
  WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1;
 
--- Версия и хеш каталога (должны совпасть с sha256sum lib/catalog.json)
+-- Версия 1.6 и хеш каталога (должны совпасть с sha256sum lib/catalog.json)
 SELECT version, source, content_hash FROM public.catalog_releases;
 
 -- Атрибуты роли приложения: superuser/createdb/createrole/bypassrls должны быть false

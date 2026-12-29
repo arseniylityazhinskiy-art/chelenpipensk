@@ -517,16 +517,10 @@ function singleTargetKind(step: Step): "enemy" | "ally" | null {
   return null;
 }
 
-export function abilityTargetKind(ability: AbilityData): "enemy" | "ally" | null {
-  for (const step of ability.steps) {
-    const kind = singleTargetKind(step);
-    if (kind === "enemy") return "enemy";
-  }
-  for (const step of ability.steps) {
-    const kind = singleTargetKind(step);
-    if (kind === "ally") return "ally";
-  }
-  return null;
+export function abilityTargetKind(ability: AbilityData): "enemy" | "ally" | "pair" | null {
+  const ally = ability.steps.some(step => step.target === "ally");
+  if (ability.steps.some(step => step.target === "enemy")) return ally ? "pair" : "enemy";
+  return ally ? "ally" : null;
 }
 
 function resolveTargets(
@@ -570,10 +564,13 @@ function executeSteps(
   state: BattleState,
   actor: FighterState,
   steps: readonly Step[],
-  targetUid: string | undefined,
+  action: Extract<BattleAction, { kind: "ability" }>,
 ): void {
   for (const step of steps) {
+    const targetUid = step.target === "ally" ? action.allyTarget ?? action.target : action.target;
     if (state.status === "finished") return;
+    // applyAction уже проверил цель. После её гибели пропускаем только адресованные ей шаги.
+    if (singleTargetKind(step) && targetUid && state.fighters[targetUid]?.alive === false) continue;
     if (step.kind === "damage") {
       const targets = resolveTargets(state, actor, step.target, targetUid);
       applyMassDamage(state, actor, targets, step.value);
@@ -645,7 +642,7 @@ export function abilityState(state: BattleState, fighter: FighterState): Availab
   else if (used) reason = "уже использована в этом ходу";
   else if (!ready) reason = `перезарядка до хода ${fighter.cooldownReadyTurn}`;
   else if (!odEnough) reason = "недостаточно ОД";
-  else if (kind === "enemy" && aliveFighters(state, opponentSide(fighter.side)).length === 0) reason = "нет живых противников";
+  else if ((kind === "enemy" || kind === "pair") && aliveFighters(state, opponentSide(fighter.side)).length === 0) reason = "нет живых противников";
   else if (kind === "ally" && aliveFighters(state, fighter.side).length === 0) reason = "нет живых союзников";
   return {
     cardId: card.id,
@@ -687,6 +684,9 @@ function assertCanAct(state: BattleState, uid: string): FighterState {
 
 export function applyAction(state: BattleState, uid: string, action: BattleAction): BattleState {
   const actor = assertCanAct(state, uid);
+  if ("allyTarget" in action && action.kind !== "ability") {
+    throw new BattleRuleError("invalid-target", "Лишняя цель");
+  }
 
   switch (action.kind) {
     case "attack": {
@@ -710,14 +710,24 @@ export function applyAction(state: BattleState, uid: string, action: BattleActio
       if (!stateInfo.ready) throw new BattleRuleError("on-cooldown", stateInfo.reason ?? "перезарядка");
       if (state.od < ability.cost) throw new BattleRuleError("insufficient-od", "Недостаточно ОД");
       const kind = abilityTargetKind(ability);
-      if (kind === "enemy" && aliveFighters(state, opponentSide(actor.side)).length === 0) {
+      if ((kind === "enemy" || kind === "pair") && aliveFighters(state, opponentSide(actor.side)).length === 0) {
         throw new BattleRuleError("no-targets", "Нет живых противников");
       }
       if (kind === "ally" && aliveFighters(state, actor.side).length === 0) {
         throw new BattleRuleError("no-targets", "Нет живых союзников");
       }
       // Цель проверяется до списания ОД и запуска КД: недоступная цель не стоит хода.
-      if (kind !== null) resolveTargets(state, actor, kind, action.target);
+      if (kind === "pair") {
+        if (typeof action.allyTarget !== "string" || typeof action.target !== "string" ||
+            Object.keys(action).some(key => !["kind", "target", "allyTarget"].includes(key))) {
+          throw new BattleRuleError("invalid-target", "Нужны союзник и противник");
+        }
+        resolveTargets(state, actor, "ally", action.allyTarget);
+        resolveTargets(state, actor, "enemy", action.target);
+      } else {
+        if (action.allyTarget !== undefined) throw new BattleRuleError("invalid-target", "Лишняя цель");
+        if (kind !== null) resolveTargets(state, actor, kind, action.target);
+      }
       state.od -= ability.cost;
       state.usedAbilities.push(card.id);
       actor.cooldownReadyTurn = actor.turnsTaken + ability.cooldown + 1;
@@ -726,7 +736,7 @@ export function applyAction(state: BattleState, uid: string, action: BattleActio
         actor: uid,
         note: `ability:${card.id}${action.target ? `:${action.target}` : ""}`,
       });
-      executeSteps(state, actor, ability.steps, action.target);
+      executeSteps(state, actor, ability.steps, action);
       break;
     }
     case "defend": {

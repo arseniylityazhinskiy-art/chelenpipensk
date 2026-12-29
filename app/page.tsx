@@ -193,7 +193,7 @@ h2 { font-size:23px;margin:6px 0 0; }
 
 .card-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-top: 16px;
 }
@@ -702,7 +702,6 @@ const handleOpenPack = async () => {
         <div className="card-stats">
           <div><b>{selectedCard.stats.hp}</b><small>HP</small></div>
           <div><b>{selectedCard.stats.attack}</b><small>Атака</small></div>
-          <div><b>{selectedCard.stats.defense}</b><small>Защита</small></div>
           <div><b>{selectedCard.stats.speed}</b><small>Скорость</small></div>
         </div>
 
@@ -713,10 +712,10 @@ const handleOpenPack = async () => {
         </div>
 
         <div style={{ marginTop: 18 }}>
-          <b>Способность</b>
+          <b>Способность · {selectedCard.ability.category}</b>
           <p>{selectedCard.ability.text}</p>
           <small className="muted">
-            Перезарядка: {selectedCard.ability.cooldown} раунда
+            {selectedCard.ability.cost} ОД · КД {selectedCard.ability.cooldown} собственных хода
           </small>
         </div>
       </div>

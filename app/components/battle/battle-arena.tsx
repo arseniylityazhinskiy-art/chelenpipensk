@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { actionLabel, arenaModel, fighterNames } from "@/lib/battle-client/view-model";
 import type { BattleActionKind, BattleView } from "@/lib/battle-client/types";
+import { cards } from "@/lib/characters";
 import { FighterCard } from "./fighter-card";
 import { BattleLog } from "./battle-log";
 
@@ -11,41 +12,67 @@ type BattleArenaProps = {
   busy: boolean;
   error: string | null;
   hint: string | null;
-  onMove: (kind: BattleActionKind, target?: string) => void;
+  onMove: (kind: BattleActionKind, target?: string, allyTarget?: string) => void;
   onResign: () => void;
   onRefresh: () => void;
 };
 
-type Pending = { turnNo: number; kind: BattleActionKind; target: string | null };
+type Pending = { kind: BattleActionKind; target: string | null };
+const initial: Pending = { kind: "attack", target: null };
 
-/**
- * Арена v1.1: шесть бойцов, очередь, ОД, доступные действия и допустимые цели.
- *
- * Клиент ничего не считает: ОД, КД, готовность способности и список целей
- * приходят в `view.turn`, ход уходит как намерение (`kind` + `target`).
- * Несколько действий за ход — это несколько запросов с одним и тем же `turnNo`,
- * пока сервер не передаст очередь.
- */
-export function BattleArena({ view, busy, error, hint, onMove, onResign, onRefresh }: BattleArenaProps) {
+function Countdown({ clock, side }: { clock: NonNullable<BattleView["clock"]>; side: 0 | 1 }) {
+  const [seconds, setSeconds] = useState(() => Math.max(0, Math.ceil((clock.deadline - clock.serverNow) / 1000)));
+  useEffect(() => {
+    const end = performance.now() + clock.deadline - clock.serverNow;
+    const tick = () => setSeconds(Math.max(0, Math.ceil((end - performance.now()) / 1000)));
+    const timer = window.setInterval(tick, 200);
+    return () => window.clearInterval(timer);
+  }, [clock.deadline, clock.serverNow]);
+  return (
+    <div>
+      <strong role="timer">{seconds ? `Осталось ${seconds} с` : "Время вышло · обновляем ход…"}</strong>
+      <div>Таймауты подряд · ты {clock.streak[side]}/3 · соперник {clock.streak[side === 0 ? 1 : 0]}/3</div>
+      <small>Три таймаута подряд — техническое поражение. Добровольный пропуск сбрасывает счётчик.</small>
+    </div>
+  );
+}
+
+export function BattleArena(props: BattleArenaProps) {
+  const { view } = props;
   const model = useMemo(() => arenaModel(view), [view]);
-  const names = useMemo(() => fighterNames(view), [view]);
-  const [selection, setSelection] = useState<Pending>({ turnNo: view.turnNo, kind: "attack", target: null });
+  return <ArenaTurn key={model.selectionKey} {...props} model={model} />;
+}
 
-  const active: Pending = selection.turnNo === view.turnNo ? selection : { turnNo: view.turnNo, kind: "attack", target: null };
-  const targets = active.kind === "ability" ? model.targets.ability : model.targets.attack;
+function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model }:
+  BattleArenaProps & { model: ReturnType<typeof arenaModel> }) {
+  const names = useMemo(() => fighterNames(view), [view]);
+  const [active, setSelection] = useState<Pending>(initial);
+  const pair = active.kind === "ability" ? model.ability.pairEnemies : null;
+  const targets = pair && active.target ? pair
+    : active.kind === "ability" ? model.targets.ability : model.targets.attack;
   const targetable = model.myTurn && !busy && (active.kind === "attack" || active.kind === "ability");
 
   const send = (kind: BattleActionKind, target?: string) => {
     if (busy || !model.myTurn) return;
-    setSelection({ turnNo: view.turnNo, kind, target: target ?? null });
+    if (kind === "ability" && pair) {
+      if (!model.ability.enabled || !target || !targets.includes(target)) return;
+      if (!active.target) {
+        setSelection({ kind, target });
+        return;
+      }
+      setSelection(initial);
+      onMove(kind, target, active.target);
+      return;
+    }
+    setSelection({ kind, target: target ?? null });
     onMove(kind, target);
   };
 
   const choose = (kind: BattleActionKind) => {
     if (busy || !model.myTurn) return;
-    setSelection({ turnNo: view.turnNo, kind, target: null });
+    setSelection({ kind, target: null });
+    if (kind === "ability" && model.ability.pairEnemies) return;
     const list = kind === "ability" ? model.targets.ability : model.targets.attack;
-    // Если цель одна, лишний тап не нужен; способность без цели отправляем сразу.
     if (kind === "ability" && !model.ability.requiresTarget) {
       send("ability");
       return;
@@ -53,9 +80,8 @@ export function BattleArena({ view, busy, error, hint, onMove, onResign, onRefre
     if (list.length === 1) send(kind, list[0]);
   };
 
-  const abilityLabel = model.ability.label
-    ? `${model.ability.label} · ${model.ability.cost} ОД`
-    : "Способность";
+  const actor = model.mine.find(fighter => fighter.uid === model.activeUid);
+  const ability = cards.find(card => card.id === actor?.cardId)?.ability;
 
   return (
     <div className="bt">
@@ -66,6 +92,7 @@ export function BattleArena({ view, busy, error, hint, onMove, onResign, onRefre
             <h2 style={{ margin: "2px 0 0", fontSize: 19 }}>
               Раунд {model.round} · {model.myTurn ? `твой ход · ОД ${model.od}` : "ход соперника"}
             </h2>
+            {view.clock && <Countdown clock={view.clock} side={view.you.side} />}
           </div>
           <div className="bt-row">
             <span className={`bt-effect ${model.myTurn ? "buff" : ""}`}>
@@ -130,6 +157,11 @@ export function BattleArena({ view, busy, error, hint, onMove, onResign, onRefre
           </p>
         )}
 
+        {model.myTurn && ability && (
+          <p className="bt-muted">
+            {ability.category} · КД {ability.cooldown} собственных хода. {ability.text}
+          </p>
+        )}
         <div className="bt-actions">
           <div className="bt-row">
             <button
@@ -148,7 +180,7 @@ export function BattleArena({ view, busy, error, hint, onMove, onResign, onRefre
               onClick={() => choose("ability")}
               title={model.actionsEnabled.ability.reason ?? undefined}
             >
-              {abilityLabel}
+              Способность · {model.ability.cost} ОД
             </button>
             <button
               type="button"
@@ -177,9 +209,18 @@ export function BattleArena({ view, busy, error, hint, onMove, onResign, onRefre
           ) : active.kind === "defend" || active.kind === "pass" ? null : targets.length > 0 ? (
             <div>
               <div className="bt-kicker" style={{ marginBottom: 6 }}>
-                {actionLabel(active.kind)}: выбери цель
+                {pair
+                  ? active.target
+                    ? `2/2 · Выбери противника (SPD −2). Союзник: ${names[active.target] ?? active.target}`
+                    : "1/2 · Выбери союзника (SPD +2), можно себя"
+                  : `${actionLabel(active.kind)}: выбери цель`}
               </div>
               <div className="bt-targets">
+                {pair && (
+                  <button type="button" className="bt-target" disabled={busy} onClick={() => setSelection(initial)}>
+                    Отменить выбор
+                  </button>
+                )}
                 {targets.map((uid) => (
                   <button
                     key={uid}

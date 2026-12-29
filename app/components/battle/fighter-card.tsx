@@ -32,7 +32,7 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
   const content = (
     <>
       <span className="bt-fighter-name">{fighter.name}</span>
-      <span className="bt-fighter-role">{fighter.ability.name}</span>
+      <span className="bt-fighter-role">{fighter.ability.category}</span>
       <div
         className={`bt-hp${hpPct(fighter) <= 30 ? " low" : ""}`}
         role="progressbar"
