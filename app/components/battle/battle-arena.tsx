@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { actionLabel, arenaModel, fighterNames } from "@/lib/battle-client/view-model";
 import type { BattleActionKind, BattleView } from "@/lib/battle-client/types";
+import { cards } from "@/lib/characters";
 import { FighterCard } from "./fighter-card";
 import { BattleLog } from "./battle-log";
 
@@ -62,9 +63,8 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
     if (list.length === 1) send(kind, list[0]);
   };
 
-  const abilityLabel = model.ability.label
-    ? `${model.ability.label} · ${model.ability.cost} ОД`
-    : "Способность";
+  const actor = model.mine.find(fighter => fighter.uid === model.activeUid);
+  const ability = cards.find(card => card.id === actor?.cardId)?.ability;
 
   return (
     <div className="bt">
@@ -139,6 +139,11 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
           </p>
         )}
 
+        {model.myTurn && ability && (
+          <p className="bt-muted">
+            {ability.category} · КД {ability.cooldown} собственных хода. {ability.text}
+          </p>
+        )}
         <div className="bt-actions">
           <div className="bt-row">
             <button
@@ -157,7 +162,7 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
               onClick={() => choose("ability")}
               title={model.actionsEnabled.ability.reason ?? undefined}
             >
-              {abilityLabel}
+              Способность · {model.ability.cost} ОД
             </button>
             <button
               type="button"
