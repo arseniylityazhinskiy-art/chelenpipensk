@@ -3,6 +3,9 @@ import {
   BattleRuleError,
   abilityState,
   applyAction,
+  cardOf,
+  replayBattle,
+  type StoredAction,
   createBattle,
   effectiveAtk,
   effectiveSpd,
@@ -345,5 +348,89 @@ describe("движок v1.1: завершение боя", () => {
     }
     expect(state.status).toBe("finished");
     expect(state.winner).toBe(0);
+  });
+});
+
+describe("движок v1.1: комбо после урона", () => {
+  function setup(card: string) {
+    const state = battle([card, "C005", "C016"], B);
+    untilActive(state, "0-0");
+    return { state, actor: fighter(state, "0-0"), target: fighter(state, "1-2") };
+  }
+
+  describe.each([
+    ["C009", 7, "burn"],
+    ["C023", 5, "weaken"],
+    ["C040", 9, "slow"],
+    ["C076", 4, "weaken"],
+    ["C077", 8, "weaken"],
+  ] as const)("%s", (card, damage, effect) => {
+    it("пропускает эффект без смены цели после убийства", () => {
+      const { state, actor, target } = setup(card);
+      target.hp = damage;
+      const turn = actor.turnsTaken;
+      // Оставляем запас ОД, чтобы начало следующего хода не скрыло двойное списание.
+      state.od = cardOf(card).ability.cost + 1;
+      act(state, { kind: "ability", target: target.uid });
+      expect(target.alive).toBe(false);
+      expect(state.status).toBe("active");
+      expect(state.od).toBe(1);
+      expect(state.usedAbilities).toEqual([card]);
+      expect(actor.cooldownReadyTurn).toBe(turn + cardOf(card).ability.cooldown + 1);
+      expect(state.log.filter((e) => e.type === "action" && e.actor === actor.uid)).toHaveLength(1);
+      expect(state.log.some((e) => e.type === "effect")).toBe(false);
+    });
+
+    it("накладывает эффект на выжившую цель", () => {
+      const { state, target } = setup(card);
+      act(state, { kind: "ability", target: target.uid });
+      expect(target.effects).toContainEqual(expect.objectContaining({ id: effect, value: 2 }));
+    });
+
+    it("завершает бой после убийства последнего врага", () => {
+      const { state, target } = setup(card);
+      for (const uid of ["1-0", "1-1"]) Object.assign(fighter(state, uid), { alive: false, hp: 0 });
+      target.hp = damage;
+      act(state, { kind: "ability", target: target.uid });
+      expect(state).toMatchObject({ status: "finished", winner: 0 });
+      expect(state.log.some((e) => e.type === "effect")).toBe(false);
+    });
+  });
+
+  it("отвергает мёртвую цель и союзника до списания ОД и запуска КД", () => {
+    const { state, actor, target } = setup("C009");
+    Object.assign(target, { alive: false, hp: 0 });
+    const before = structuredClone(state);
+    for (const uid of [target.uid, actor.uid]) {
+      expect(() => act(state, { kind: "ability", target: uid })).toThrow(/живым противником/);
+      expect(state).toEqual(before);
+    }
+  });
+
+  it.each(["C014", "C015", "C018"])("%s сохраняет самоэффект после убийства", (card) => {
+    const { state, actor, target } = setup(card);
+    target.hp = 1;
+    act(state, { kind: "ability", target: target.uid });
+    expect(target.alive).toBe(false);
+    if (card === "C015") expect(actor.shield).toBe(8);
+    else expect(actor.effects).toContainEqual(expect.objectContaining({ id: "atkup", value: 2 }));
+  });
+
+  it("воспроизводит добивание C009 из журнала действий", () => {
+    const input = { teamA: ["C005", "C009", "C016"], teamB: B, seed: "combo" };
+    const state = createBattle(input);
+    const actions: StoredAction[] = [];
+    function play(action: BattleAction) {
+      actions.push({ uid: state.activeUid as string, action });
+      act(state, action);
+    }
+    expect(state.activeUid).toBe("0-0");
+    play({ kind: "attack", target: "1-2" });
+    play({ kind: "attack", target: "1-2" });
+    while (state.activeUid !== "0-1" && actions.length < 8) play({ kind: "pass" });
+    expect(state.activeUid).toBe("0-1");
+    play({ kind: "ability", target: "1-2" });
+    expect(fighter(state, "1-2").alive).toBe(false);
+    expect(replayBattle({ ...input, actions })).toEqual({ state, applied: actions.length, problem: null });
   });
 });

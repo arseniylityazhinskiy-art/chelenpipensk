@@ -574,6 +574,8 @@ function executeSteps(
 ): void {
   for (const step of steps) {
     if (state.status === "finished") return;
+    // applyAction уже проверил цель. После её гибели пропускаем только адресованные ей шаги.
+    if (singleTargetKind(step) && targetUid && state.fighters[targetUid]?.alive === false) continue;
     if (step.kind === "damage") {
       const targets = resolveTargets(state, actor, step.target, targetUid);
       applyMassDamage(state, actor, targets, step.value);
