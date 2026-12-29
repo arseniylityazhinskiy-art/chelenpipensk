@@ -35,7 +35,13 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
 
   const content = (
     <>
-      <CardFace id={fighter.cardId} mode="portrait" />
+      <span className="bt-portrait">
+        <CardFace id={fighter.cardId} mode="portrait" />
+        {acting && <span className="bt-turn-mark">Ход</span>}
+        {(targetable || chosen) && (
+          <span className="bt-aim" aria-hidden="true">{chosen ? "✓" : "◎"}</span>
+        )}
+      </span>
       <span className="bt-fighter-name">{fighter.name}</span>
       <span className="bt-fighter-role">{fighter.ability.category}</span>
       <div

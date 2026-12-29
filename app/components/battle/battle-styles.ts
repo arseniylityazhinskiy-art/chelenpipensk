@@ -115,6 +115,145 @@ export const battleStyles = `
 .bt :is(.bt-fighter,.bt-effect,.bt-slot,.bt-deck-card,.bt-card,.bt-row > *) { min-width:0; overflow-wrap:anywhere; }
 .bt :is(.bt-fighter,.bt-slot,.bt-deck-card) { grid-template-columns:minmax(0,1fr); }
 .bt button:focus-visible { outline:2px solid white; outline-offset:2px; }
+
+/* Active match only. Keep the playfield and controls in normal scroll flow. */
+.bt-arena {
+  --brass:#a38351; --gold:#f4d392; --ivory:#f7efdf; --rule:#564934;
+  --display:"Card Lora",Georgia,serif;
+  color:var(--ivory); font:14px/1.35 "Card Manrope",Arial,sans-serif;
+  font-variant-numeric:tabular-nums; gap:8px; min-width:0; grid-template-columns:minmax(0,1fr);
+  padding:0 0 max(env(safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));
+}
+.bt-arena * { min-width:0; overflow-wrap:anywhere; box-sizing:border-box; }
+.bt-arena svg { flex:none; }
+.bt-arena .bt-card {
+  padding:10px; border:1px solid var(--rule); border-radius:12px;
+  background:linear-gradient(130deg,#26272b,#17191e 65%);
+  box-shadow:inset 0 1px #ffffff0d,0 4px 10px #0003;
+}
+.bt-arena .bt-kicker, .bt-current span {
+  color:var(--gold); font:700 11px/1.4 "Card Manrope",Arial,sans-serif;
+  text-transform:uppercase; letter-spacing:.07em;
+}
+.bt-arena .bt-arena-head {
+  display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px;
+  border-top-color:var(--brass); background:linear-gradient(115deg,#393025,#202125 48%,#191b21);
+}
+.bt-round { max-width:110px; }
+.bt-round h2 { margin:2px 0 0; font:700 19px/1.2 var(--display); }
+.bt-current { padding-left:10px; border-left:1px solid #796749; }
+.bt-current strong { display:block; font-size:13px; }
+.bt-od {
+  width:54px; aspect-ratio:1; display:grid; place-items:center; border:1px solid #cead71;
+  border-radius:50%; background:radial-gradient(circle at 50% 25%,#57402a,#221b16 76%);
+  box-shadow:inset 0 0 0 3px #16171a,inset 0 0 0 4px #8b704a,0 0 14px #d89b421f;
+  color:#ffe3aa; font-size:14px; white-space:nowrap;
+}
+.bt-clock { grid-column:1/-1; border-top:1px solid var(--rule); padding-top:6px; font-size:12px; }
+.bt-clock strong { color:var(--gold); }
+.bt-clock small { font-size:12px; color:#c7c4bd; }
+
+.bt-arena .bt-field {
+  padding:8px; background:
+    radial-gradient(ellipse at 50% 0%,#693a302b,transparent 47%),
+    radial-gradient(ellipse at 50% 100%,#375a6c38,transparent 48%),
+    repeating-linear-gradient(120deg,#ffffff03 0 1px,transparent 1px 5px),#141518;
+  box-shadow:inset 0 0 0 3px #101114,inset 0 0 0 4px #b591532b;
+}
+.bt-arena .bt-team-label { font-size:11px; font-weight:700; letter-spacing:.065em; color:#b7dade; margin:2px 3px 8px; }
+.bt-arena .bt-team-label:first-child { color:#efbdaa; }
+.bt-arena .bt-team-label span:last-child { letter-spacing:0; text-transform:none; color:#d4c9b5; flex:none; }
+.bt-crossing { display:flex; align-items:center; justify-content:center; gap:10px; margin:7px 0 1px; color:var(--gold); }
+.bt-crossing::before, .bt-crossing::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,transparent,var(--brass)); }
+.bt-crossing::after { transform:scaleX(-1); }
+.bt-arena .bt-fighters { gap:6px; }
+.bt-arena .bt-fighter {
+  background:linear-gradient(#303135,#1d2025); border:1px solid #615849; border-radius:9px;
+  padding:4px; gap:4px; text-align:center; color:var(--ivory); font:inherit;
+  box-shadow:0 3px 6px #0006,inset 0 1px #ffffff12;
+}
+.bt-portrait { position:relative; display:block; }
+.bt-portrait > span:first-child { border-radius:5px; }
+.bt-turn-mark,.bt-aim {
+  position:absolute; top:2px; background:#141417ed; line-height:18px; border-radius:5px;
+  box-shadow:0 1px 4px #0008; font-weight:bold;
+}
+.bt-turn-mark { left:2px; padding:0 4px; background:var(--gold); color:#2c2110; font-size:11px; }
+.bt-aim { right:2px; width:19px; font-size:18px; color:#ffccb2; }
+.bt-arena .bt-fighter.target { cursor:pointer; border-color:#de977b; background:linear-gradient(#452d29,#242125 72%); }
+.bt-arena .bt-fighter.target:hover, .bt-arena .bt-fighter.target:focus-visible { border-color:white; box-shadow:0 0 0 1px white; }
+.bt-arena .bt-fighter.acting {
+  border-color:#ffda86; background:linear-gradient(#534227,#2a241e);
+  box-shadow:inset 0 0 0 1px #be934e,0 0 12px #ffbd4c55;
+}
+.bt-arena .bt-fighter.chosen { border-color:#a7ecdc; box-shadow:inset 0 0 0 2px #79d6c0; }
+.bt-fighter.chosen .bt-aim { color:#a7ecdc; }
+.bt-arena .bt-fighter.dead { opacity:1; filter:none; color:#c2beb7; background:#18181b; border-color:#474749; }
+.bt-arena .dead .bt-portrait { filter:grayscale(1); opacity:.48; }
+.bt-arena .bt-fighter-name {
+  font:700 13px/1.2 var(--display); display:grid; place-items:center;
+  min-height:2.4em; text-wrap:balance; hyphens:auto;
+}
+.bt-arena .bt-fighter-role { color:#d8c4a3; letter-spacing:0; font-size:11px; text-transform:none; }
+.bt-arena .bt-hp { height:6px; background:#0d0e10; }
+.bt-arena .bt-hp i { background:linear-gradient(#a3dfb9,#5ba47e); }
+.bt-arena .bt-hp.low i { background:linear-gradient(#ffba93,#da6051); }
+.bt-arena .bt-nums { font-size:12px; color:#f7edda; font-weight:700; flex-wrap:wrap; gap:2px; }
+.bt-arena .bt-nums + .bt-nums { color:#d0ced0; font-size:11px; }
+.bt-arena .bt-shield { color:#a8d9ff; }
+.bt-arena .bt-effect { font-size:11px; line-height:1.25; padding:3px; border-radius:5px; }
+.bt-arena .bt-effects { justify-content:center; }
+
+.bt-arena .bt-actions-bar { position:static; backdrop-filter:none; display:grid; gap:9px; }
+.bt-arena .bt-commands { display:grid; grid-template-columns:1fr 1.25fr; gap:6px; align-items:stretch; }
+.bt-arena .bt-btn, .bt-arena .bt-target {
+  display:flex; justify-content:center; align-items:center; gap:6px; padding:7px;
+  border-radius:8px; min-height:44px; font:700 13px/1.3 "Card Manrope",Arial,sans-serif;
+  background:linear-gradient(#34353a,#24252a); border:1px solid #66605a; color:#f5eedf;
+  box-shadow:inset 0 1px #ffffff10; text-align:center; white-space:normal;
+}
+.bt-arena .bt-btn svg { color:var(--gold); }
+.bt-arena .bt-btn.primary {
+  color:#2c1a09; background:linear-gradient(#ffe5ad,#d5a85f); border-color:#ffe2a1;
+  box-shadow:inset 0 0 0 2px #62472038,0 2px 8px #0005;
+}
+.bt-arena .primary svg { color:inherit; }
+.bt-arena button:disabled { opacity:1; color:#b3b0a9; background:#202125; border-color:#464548; }
+.bt-arena button:disabled svg { color:inherit; }
+.bt-arena button:enabled:active { box-shadow:inset 0 2px 6px #0007; }
+.bt-arena .bt-targets { gap:5px; }
+.bt-arena .bt-target { flex:1 1 85px; font-size:12px; color:#ffdbbe; border-color:#986953; }
+.bt-arena .bt-target.on { border-color:#a7ecdc; color:#a7ecdc; }
+.bt-arena .bt-description { margin:0; padding-top:9px; border-top:1px solid var(--rule); line-height:1.5; font-size:13px; }
+.bt-arena .bt-muted { color:#d3cfca; }
+.bt-reason { color:#f2c79e; font-size:12px; }
+.bt-utilities { justify-content:space-between; }
+.bt-utilities .bt-btn { background:transparent; padding-inline:14px; }
+.bt-utilities .danger { color:#ffbfae; border-color:#885347; }
+.bt-arena .bt-log { margin-top:7px; }
+.bt-arena .bt-log-row { color:#d6d4ce; }
+.bt-arena .bt-log-row .n { color:#c9ad80; }
+@media(max-width:380px) {
+  .bt-arena .bt-field { padding:6px; }
+  .bt-arena .bt-fighters { gap:4px; }
+  .bt-arena .bt-fighter { padding:3px; }
+  .bt-arena .bt-fighter-name { font-size:12px; }
+  .bt-arena .bt-commands button { flex-direction:column; font-size:12px; gap:3px; padding:5px; }
+  .bt-arena .bt-btn svg { width:17px; height:17px; }
+  .bt-arena .bt-arena-head { gap:6px; padding:7px; }
+  .bt-round { max-width:91px; }
+  .bt-round h2 { font-size:16px; }
+}
+@media(max-width:315px) {
+  .bt-arena .bt-arena-head { grid-template-columns:1fr auto; }
+  .bt-round { max-width:none; }
+  .bt-current { grid-column:1/-1; grid-row:2; }
+  .bt-arena .bt-commands { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bt-arena .bt-nums { justify-content:center; }
+  .bt-arena .bt-btn { padding-inline:3px; }
+  .bt-arena .bt-team-label { letter-spacing:0; }
+  .bt-arena .bt-fighter-role { hyphens:auto; }
+}
 @media(prefers-reduced-motion:reduce){
   .bt * { transition:none !important; animation:none !important; }
 }

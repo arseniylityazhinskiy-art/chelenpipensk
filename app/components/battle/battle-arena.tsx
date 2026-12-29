@@ -20,6 +20,21 @@ type BattleArenaProps = {
 type Pending = { kind: BattleActionKind; target: string | null };
 const initial: Pending = { kind: "attack", target: null };
 
+const symbols = {
+  attack: "M8 14 18 4l3-1-1 4L10 17M5 12l7 7M8 16l-5 5M2 19l3 3",
+  ability: "M12 2c0 6 4 10 10 10-6 0-10 4-10 10 0-6-4-10-10-10C8 12 12 8 12 2ZM4 3v4M2 5h4M19 17v4M17 19h4",
+  defend: "M12 2 3 6v5q0 6 9 11 9-5 9-11V6ZM12 6v12",
+  pass: "M4 5l10 7-10 7ZM19 5v14",
+  duel: "M3 3l4 1 12 14-2 2L4 7ZM14 20l6-6M18 19l3 3M14 8l4-4 3-1-1 4-4 4M8 14l-5 7 7-5M4 14l6 6",
+};
+
+function Sigil({ icon }: { icon: keyof typeof symbols }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={symbols[icon]} />
+  </svg>;
+}
+
 function Countdown({ clock, side }: { clock: NonNullable<BattleView["clock"]>; side: 0 | 1 }) {
   const [seconds, setSeconds] = useState(() => Math.max(0, Math.ceil((clock.deadline - clock.serverNow) / 1000)));
   useEffect(() => {
@@ -29,7 +44,7 @@ function Countdown({ clock, side }: { clock: NonNullable<BattleView["clock"]>; s
     return () => window.clearInterval(timer);
   }, [clock.deadline, clock.serverNow]);
   return (
-    <div>
+    <div className="bt-clock">
       <strong role="timer">{seconds ? `Осталось ${seconds} с` : "Время вышло · обновляем ход…"}</strong>
       <div>Таймауты подряд · ты {clock.streak[side]}/3 · соперник {clock.streak[side === 0 ? 1 : 0]}/3</div>
       <small>Три таймаута подряд — техническое поражение. Добровольный пропуск сбрасывает счётчик.</small>
@@ -84,33 +99,23 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
   const ability = cards.find(card => card.id === actor?.cardId)?.ability;
 
   return (
-    <div className="bt">
-      <div className="bt-card">
-        <div className="bt-arena-head">
-          <div>
-            <div className="bt-kicker">{model.modeLabel}</div>
-            <h2 style={{ margin: "2px 0 0", fontSize: 19 }}>
-              Раунд {model.round} · {model.myTurn ? `твой ход · ОД ${model.od}` : "ход соперника"}
-            </h2>
-            {view.clock && <Countdown clock={view.clock} side={view.you.side} />}
-          </div>
-          <div className="bt-row">
-            <span className={`bt-effect ${model.myTurn ? "buff" : ""}`}>
-              {model.myTurn ? "Твой ход" : "Ход соперника"}
-            </span>
-            <button type="button" className="bt-btn ghost" onClick={onRefresh} disabled={busy}>
-              Обновить
-            </button>
-            <button type="button" className="bt-btn danger" onClick={onResign} disabled={busy}>
-              Сдаться
-            </button>
-          </div>
+    <div className="bt bt-arena">
+      <div className="bt-card bt-arena-head">
+        <div className="bt-round">
+          <div className="bt-kicker">{model.modeLabel}</div>
+          <h2>Раунд {model.round}</h2>
         </div>
+        <div className="bt-current" aria-live="polite">
+          <span>{model.myTurn ? "Твой ход" : "Ход соперника"}</span>
+          <strong>{model.activeUid && names[model.activeUid]}</strong>
+        </div>
+        <strong className="bt-od">ОД {model.od}</strong>
+        {view.clock && <Countdown clock={view.clock} side={view.you.side} />}
       </div>
 
-      <div className="bt-card">
+      <div className="bt-card bt-field">
         <div className="bt-team-label">
-          <span>Соперник · {view.mode === "pve" ? "ИИ" : (view.players.b?.displayName ?? "Игрок")}</span>
+          <span>Соперник · {view.mode === "pve" ? "ИИ" : ((view.you.side === 0 ? view.players.b : view.players.a)?.displayName ?? "Игрок")}</span>
           <span>{model.foe.filter((fighter) => fighter.alive).length} в строю</span>
         </div>
         <div className="bt-fighters">
@@ -126,7 +131,8 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
           ))}
         </div>
 
-        <div className="bt-team-label" style={{ marginTop: 14 }}>
+        <div className="bt-crossing" aria-hidden="true"><Sigil icon="duel" /></div>
+        <div className="bt-team-label">
           <span>Твоя команда</span>
           <span>{model.mine.filter((fighter) => fighter.alive).length} в строю</span>
         </div>
@@ -157,30 +163,27 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
           </p>
         )}
 
-        {model.myTurn && ability && (
-          <p className="bt-muted">
-            {ability.category} · КД {ability.cooldown} собственных хода. {ability.text}
-          </p>
-        )}
         <div className="bt-actions">
-          <div className="bt-row">
+          <div className="bt-row bt-commands" role="group" aria-label="Действия бойца">
             <button
               type="button"
               className={`bt-btn ${active.kind === "attack" ? "primary" : ""}`}
               disabled={busy || !model.actionsEnabled.attack.enabled}
+              aria-pressed={active.kind === "attack"}
               onClick={() => choose("attack")}
               title={model.actionsEnabled.attack.reason ?? "Стоимость 1 ОД"}
             >
-              Атака · 1 ОД
+              <Sigil icon="attack" /><span>Атака · 1 ОД</span>
             </button>
             <button
               type="button"
               className={`bt-btn ${active.kind === "ability" ? "primary" : ""}`}
               disabled={busy || !model.actionsEnabled.ability.enabled}
+              aria-pressed={active.kind === "ability"}
               onClick={() => choose("ability")}
               title={model.actionsEnabled.ability.reason ?? undefined}
             >
-              Способность · {model.ability.cost} ОД
+              <Sigil icon="ability" /><span>Способность · {model.ability.cost} ОД</span>
             </button>
             <button
               type="button"
@@ -189,7 +192,7 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
               onClick={() => send("defend")}
               title="Стоимость 1 ОД, −30% от следующего попадания"
             >
-              Защита · 1 ОД
+              <Sigil icon="defend" /><span>Защита · 1 ОД</span>
             </button>
             <button
               type="button"
@@ -198,10 +201,13 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
               onClick={() => send("pass")}
               title="Пропуск бесплатный и завершает ход"
             >
-              Пропустить
+              <Sigil icon="pass" /><span>Пропустить</span>
             </button>
           </div>
 
+          {model.myTurn && !model.actionsEnabled.ability.enabled && model.actionsEnabled.ability.reason && (
+            <small className="bt-reason">Способность недоступна: {model.actionsEnabled.ability.reason}</small>
+          )}
           {!model.myTurn ? (
             <p className="bt-muted" style={{ margin: 0, fontSize: 12 }}>
               Ждём хода соперника — экран обновится сам.
@@ -242,8 +248,21 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
             </p>
           )}
         </div>
+        {model.myTurn && ability && (
+          <p className="bt-muted bt-description">
+            {ability.category} · КД {ability.cooldown} собственных хода. {ability.text}
+          </p>
+        )}
       </div>
 
+      <div className="bt-row bt-utilities">
+        <button type="button" className="bt-btn ghost" onClick={onRefresh} disabled={busy}>
+          Обновить
+        </button>
+        <button type="button" className="bt-btn danger" onClick={onResign} disabled={busy}>
+          Сдаться
+        </button>
+      </div>
       <BattleLog entries={model.log} names={names} />
     </div>
   );
