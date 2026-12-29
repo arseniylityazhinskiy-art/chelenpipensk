@@ -3,7 +3,10 @@
 import { useId } from "react";
 import { CardFace } from "@/app/components/card-face";
 
-import { effectText, effectTone, hpPct } from "@/lib/battle-client/view-model";
+import { Mark } from "./feedback-view";
+import { statusLabel } from "./feedback";
+import fx from "./feedback.module.css";
+import { effectTone, hpPct } from "@/lib/battle-client/view-model";
 import type { BattleFighter } from "@/lib/battle-client/types";
 
 type FighterCardProps = {
@@ -25,6 +28,7 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
   const descriptionId = useId();
   const className = [
     "bt-fighter",
+    fx.unit,
     acting ? "acting" : "",
     fighter.alive ? "" : "dead",
     targetable ? "target" : "",
@@ -42,6 +46,8 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
           <span className="bt-aim" aria-hidden="true">{chosen ? "✓" : "◎"}</span>
         )}
       </span>
+      <span className={fx.sparks} data-sparks="" aria-hidden="true"/>
+      <span className={fx.flash} data-flash="" aria-hidden="true" />
       <span className="bt-fighter-name">{fighter.name}</span>
       <span className="bt-fighter-role">{fighter.ability.category}</span>
       <div
@@ -58,13 +64,13 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
         <span>
           {fighter.hp}/{fighter.maxHp}
         </span>
-        <span className="bt-shield">🛡 {fighter.shield}</span>
+        <span className="bt-shield" role="img" aria-label={`Щит: ${fighter.shield}`}><Mark tone="shield"/> {fighter.shield}</span>
       </div>
       <div className="bt-nums">
         <span>ATK {fighter.atk}</span>
         <span>SPD {fighter.spd}</span>
       </div>
-      {fighter.defending && <span className="bt-effect buff">Защита −30%</span>}
+      {fighter.defending && <span className="bt-effect buff"><Mark tone="guard"/> Защита −30%</span>}
       {fighter.ability.remaining > 0 && (
         <span className="bt-effect">КД способности {fighter.ability.remaining}</span>
       )}
@@ -75,9 +81,9 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
             <span
               key={effect.id}
               className={`bt-effect ${effectTone(effect)}`}
-              title={`${effect.id}: осталось ходов ${effect.turns}`}
+              title={statusLabel(effect)}
             >
-              {effectText(effect)}
+              <Mark tone={effect.id}/> {statusLabel(effect)}
             </span>
           ))}
         </div>
@@ -89,7 +95,7 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
     return (
       <button
         type="button"
-        className={className}
+        data-fighter={fighter.uid} className={className}
         onClick={() => onSelect(fighter.uid)}
         aria-pressed={chosen}
         aria-describedby={descriptionId}
@@ -100,14 +106,14 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
           `HP ${fighter.hp} из ${fighter.maxHp}, щит ${fighter.shield}, ATK ${fighter.atk}, SPD ${fighter.spd}`,
           fighter.defending && "Защита",
           fighter.ability.remaining > 0 && `КД ${fighter.ability.remaining}`,
-          ...fighter.effects.map(effectText),
+          ...fighter.effects.map(statusLabel),
         ].filter(Boolean).join(", ")}</span>
       </button>
     );
   }
 
   return (
-    <div className={className} aria-label={`${fighter.name}: ${fighter.hp} из ${fighter.maxHp} HP`}>
+    <div data-fighter={fighter.uid} className={className} aria-label={`${fighter.name}: ${fighter.hp} из ${fighter.maxHp} HP`}>
       {content}
     </div>
   );

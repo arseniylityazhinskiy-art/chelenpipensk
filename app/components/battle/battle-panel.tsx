@@ -170,6 +170,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           />
         ) : (
           <BattleArena
+            stale={!!loadError}
             view={battle}
             busy={busy}
             error={actionError}

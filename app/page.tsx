@@ -1,5 +1,7 @@
 "use client";
 
+import { Reveal, SealedPack, useSectionMotion } from "./components/pack-stage";
+import pack from "./components/pack-stage.module.css";
 import { CardFace } from "@/app/components/card-face";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -62,50 +64,6 @@ h2 { font-size:23px;margin:6px 0 0; }
   gap: 12px;
   margin-top: 20px;
 }
-  @keyframes revealAppear {
-  from {
-    opacity: 0;
-    transform: scale(0.65) rotateY(25deg);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) rotateY(0);
-  }
-}
-
-@keyframes cardGlow {
-  0%, 100% {
-    box-shadow: 0 0 12px var(--rarity-color);
-  }
-  50% {
-    box-shadow: 0 0 32px var(--rarity-color);
-  }
-}
-
-.reveal-card {
-  animation: revealAppear 0.65s ease-out both,
-             cardGlow 2s ease-in-out infinite;
-  transform-style: preserve-3d;
-}
-
-.reveal-epic {
-  animation: revealAppear 0.65s ease-out both,
-             cardGlow 1.5s ease-in-out infinite;
-}
-
-.reveal-legendary {
-  animation: revealAppear 0.9s ease-out both,
-             cardGlow 1s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reveal-card,
-  .reveal-epic,
-  .reveal-legendary {
-    animation: none;
-  }
-}
-
 .game-card {
   min-width:0; overflow-wrap:anywhere;
   background: #252b40;
@@ -202,6 +160,7 @@ h2 { font-size:23px;margin:6px 0 0; }
 export default function Home() {
   const { status: authStatus, player } = useTelegramAuth();
   const [screen, setScreen] = useState<Screen>("home");
+  const content = useSectionMotion(screen);
   const [rarityFilter, setRarityFilter] = useState("Все");
   const [search, setSearch] = useState("");
   const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
@@ -389,11 +348,12 @@ const handleOpenPack = async () => {
       <style>{styles}</style>
       <div className="wrap">
         <GameHeader accountLabel={accountLabel} onOpen={openScreen} />
+        <div ref={content}>
         {screen === "home" && <GameHome onOpen={openScreen} />}
 
         {screen !== "home" && (
           <>
-            <div className={screen === "collection" || screen === "battle" ? sections.heading : "section-head"}>
+            <div className={screen === "collection" || screen === "battle" || screen === "packs" ? sections.heading : "section-head"}>
               <div><div className="kicker">ЧЛЕНПИПЕНСК</div><h2>{title[screen]}</h2></div>
               <button className="btn" onClick={() => openScreen("home")}>← На главную</button>
             </div>
@@ -583,7 +543,7 @@ const handleOpenPack = async () => {
 
 
             {screen === "packs" && (
-  <section className="panel">
+  <section className={pack.stock}>
     <div className="panel-head">
       <div>
         <h2>Наборы карточек</h2>
@@ -594,14 +554,14 @@ const handleOpenPack = async () => {
 
     <p className="muted">Наборы и коллекция хранятся на сервере. Результат выбирается сервером и сохраняется в истории.</p>
 
-    <div className="empty">
+    <SealedPack/>
+    <div>
       <strong>{authStatus !== "authenticated" ? "Войди через Telegram, чтобы получить игровые данные" : visibleSnapshot ? `У тебя ${packCount} наборов` : "Загружаем серверный баланс…"}</strong>
       Наборы позволяют получать случайные карточки пяти уровней редкости.
       {gameError && <p role="status" className="muted">{gameError}</p>}
 
       <div style={{ marginTop: 10 }}>
         <button
-          className="btn"
           disabled={authStatus !== "authenticated" || !visibleSnapshot || packCount <= 0 || isOpeningPack}
           onClick={() => void handleOpenPack()}
         >
@@ -612,71 +572,7 @@ const handleOpenPack = async () => {
   </section>
 )}
 
-{revealedCardId && (() => {
-  const card = cards.find(item => item.id === revealedCardId);
-
-  if (!card) return null;
-
-  const color = getRarityColor(card.rarity);
-
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 1000,
-        overflowY: "auto",
-        paddingBlock: "calc(20px + max(env(safe-area-inset-top), var(--tg-content-safe-area-inset-top, 0px))) calc(20px + max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)))",
-        background: "#080b13eF",
-        display: "grid",
-        placeItems: "center",
-        paddingInline: 20,
-      }}
-    >
-      <div
-        className="panel"
-        style={{
-          width: "100%",
-          maxWidth: 420,
-          textAlign: "center",
-          borderColor: color,
-        }}
-      >
-        <div className="kicker">НАБОР ОТКРЫТ</div>
-        <h2>Новая карточка!</h2>
-
-        <div
-          className={`game-card reveal-card ${
-  card.rarity === "epic"
-    ? "reveal-epic"
-    : card.rarity === "legendary"
-      ? "reveal-legendary"
-      : ""
-}`}
-          style={{
-  borderColor: color,
-  margin: "20px auto",
-  maxWidth: 280,
-  cursor: "default",
-  ["--rarity-color" as any]: color,
-}}
-        >
-          <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-          <CardFace id={card.id} mode="detail" />
-          <h3>{card.name}</h3>
-          <small>{card.characterName}</small>
-        </div>
-
-        <button
-          className="btn"
-          onClick={() => setRevealedCardId(null)}
-        >
-          Забрать карточку
-        </button>
-      </div>
-    </div>
-  );
-})()}
+{revealedCardId && <Reveal id={revealedCardId} onClose={()=>setRevealedCardId(null)}/>}
 
             {screen === "team" && (
               <section className="panel">
@@ -755,6 +651,7 @@ const handleOpenPack = async () => {
         )}
 
         {screen === "home" && <RarityGuide />}
+        </div>
       </div>
 
       <GameNavigation screen={screen} onOpen={openScreen} />

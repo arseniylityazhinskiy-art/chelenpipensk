@@ -1,3 +1,5 @@
+import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
+import pack from "@/app/components/pack-stage.module.css";
 import { CollectionHeader, CharacterList, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
@@ -28,10 +30,29 @@ export const getServerSideProps: GetServerSideProps = async ({res}) => {
 const pool = cards.filter(c => ["C005","C008","C011","C017","C022","C029","C034","C038"].includes(c.id));
 const deck = { cards: pool, count: pool.length, minimumSize: 6, maximumSize: 10, isReady: true };
 
+const scenes = [
+  {name:"Огонь и скорость", teamA:["C005","C010","C026"]},
+  {name:"Яд и ослабление", teamA:["C043","C002","C021"]},
+  {name:"Лечение и щит", teamA:["C074","C002","C026"], wounded:true},
+];
+
+function practice(scene:typeof scenes[number]) {
+  const state = createBattle({
+    seed:"practice", teamA:scene.teamA, teamB:[scene.wounded?"C065":"C011","C006","C036"],
+  });
+  if (scene.wounded) {
+    const actor = state.activeUid!;
+    applyAction(state,actor,{kind:"attack",target:"0-1"});
+    if (state.activeUid===actor) applyAction(state,actor,{kind:"pass"});
+  }
+  return state;
+}
+
 export default function GamePreview() {
   const [team, setTeam] = useState<DeckCard[]>(pool.slice(0,3));
   const [match, setMatch] = useState<BattleState | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
+  const content = useSectionMotion(screen);
   const [detail, setDetail] = useState<typeof cards[number] | null>(null);
   const [person, setPerson] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,12 +70,11 @@ export default function GamePreview() {
   const collection = () => navigate("collection");
   const roster = () => navigate("battle");
   const notes = {
-    packs: ["Наборы", "Открытие наборов доступно в игре после входа. В демо можно посмотреть все карты в коллекции."],
     team: ["Моя колода", "Личная колода доступна после входа в игру. Для пробного боя можно выбрать трёх бойцов из тестовой колоды."],
     friends: ["Друзья", "Приглашения в демо недоступны. В локальном бою вы управляете обеими командами."],
     profile: ["Профиль", "Это демо без аккаунта. Личные данные и награды здесь недоступны."],
   };
-  const note = screen === "home" || screen === "collection" || screen === "battle" ? null : notes[screen];
+  const note = screen === "packs" || screen === "home" || screen === "collection" || screen === "battle" ? null : notes[screen];
   return <main className={css.demo} lang="ru">
     <Head>
       <title>Карточки · Тестовая игра</title>
@@ -63,12 +83,13 @@ export default function GamePreview() {
     <style>{battleStyles}</style>
     <GameHeader accountLabel="Профиль · демо" onOpen={navigate} />
     <div className={css.banner}>Тестовый режим · Без аккаунта, сохранения и наград</div>
+    <div ref={content}>
     {screen === "home" ? <><GameHome preview onOpen={navigate} /><RarityGuide /></> : <>
       <div className={css.tabs} role="group" aria-label="Режимы демо">
         <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
         <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
       </div>
-    {note ? <section className={css.note}>
+    {screen==="packs" ? <DemoPacks/> : note ? <section className={css.note}>
       <h2>{note[0]}</h2>
       <strong>Демо · Только просмотр</strong>
       <p>{note[1]}</p>
@@ -95,6 +116,14 @@ export default function GamePreview() {
     </> : screen === "battle" ? !mode ?
       <section className={sections.hall}>
         <BattleHall preview busy={false} onChoose={setMode} />
+        <div className={pack.stock}>
+          <h3>Практика эффектов</h3>
+          <p>Выбери сцену и нажми «Способность». Для лечения выбери раненого союзника.</p>
+          {scenes.map(scene=><button key={scene.name} onClick={()=>{
+            setMatch(practice(scene));
+            window.scrollTo(0,0);
+          }}>{scene.name}</button>)}
+        </div>
       </section>
     : <TeamPicker title={mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
       deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
@@ -129,6 +158,7 @@ export default function GamePreview() {
         </>}
     </section>}
     </>}
+    </div>
     <GameNavigation screen={screen} onOpen={navigate} />
   </main>;
 }
