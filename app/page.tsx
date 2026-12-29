@@ -3,7 +3,9 @@
 import { CardFace } from "@/app/components/card-face";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { initialCharacters, rarities, cards } from "@/lib/characters";
+import { CollectionHeader, CharacterList, RarityGuide } from "@/app/components/game-sections";
+import sections from "@/app/components/game-sections.module.css";
+import { rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
 import { BattlePanel } from "@/app/components/battle/battle-panel";
@@ -25,14 +27,6 @@ type DeckSnapshot = {
   collection: ((typeof cards[number]) & { quantity: number })[];
 };
 const EMPTY_OWNED_CARDS: GameSnapshot["collection"]["cards"] = [];
-
-const rarityColors: Record<string, string> = {
-  "Обычная": "#A5ABB8",
-  "Необычная": "#55B985",
-  "Редкая": "#438FE8",
-  "Эпическая": "#B65CEB",
-  "Легендарная": "#E5B33D",
-};
 
 const styles = `
 :root { color-scheme: dark; }
@@ -257,11 +251,6 @@ export default function Home() {
       .catch(() => { if (active) setDeckError("Колода сейчас недоступна. Попробуй загрузить раздел ещё раз."); });
     return () => { active = false; };
   }, [authStatus, screen, deckReloadKey]);
-  const filteredCharacters = useMemo(() => {
-    return initialCharacters.filter((name) =>
-      name.toLowerCase().includes(search.toLowerCase())
-    );
-  }, [search]);
   const selectedCharacterCards = useMemo(() => {
   if (!selectedCharacter) return [];
 
@@ -404,47 +393,20 @@ const handleOpenPack = async () => {
 
         {screen !== "home" && (
           <>
-            <div className="section-head">
+            <div className={screen === "collection" || screen === "battle" ? sections.heading : "section-head"}>
               <div><div className="kicker">ЧЛЕНПИПЕНСК</div><h2>{title[screen]}</h2></div>
               <button className="btn" onClick={() => openScreen("home")}>← На главную</button>
             </div>
 
             
 {screen === "collection" && (
-  <section className="panel">
-    <div className="panel-head">
-      <div>
-        <h2>Коллекция</h2>
-        <span className="muted">
-          {visibleSnapshot ? `Карточек: ${visibleSnapshot.collection.totalCards} · уникальных: ${visibleSnapshot.collection.progress}/80` : "Данные загружаются с сервера"}
-        </span>
-        {gameError && <p className="muted" role="status">{gameError}</p>}
-      </div>
-    </div>
-
-    <div className="filters">
-      <button
-        className={`chip ${collectionTab === "owned" ? "active" : ""}`}
-        onClick={() => {
-          setCollectionTab("owned");
-          setSelectedCharacter(null);
-          setSelectedCardId(null);
-        }}
-      >
-        Мои карточки
-      </button>
-
-      <button
-        className={`chip ${collectionTab === "catalog" ? "active" : ""}`}
-        onClick={() => {
-          setCollectionTab("catalog");
-          setSelectedCharacter(null);
-          setSelectedCardId(null);
-        }}
-      >
-        Каталог
-      </button>
-    </div>
+  <section className={sections.collection}>
+    <CollectionHeader stats={visibleSnapshot?.collection} tab={collectionTab} error={gameError}
+      onTab={tab => {
+        setCollectionTab(tab);
+        setSelectedCharacter(null);
+        setSelectedCardId(null);
+      }} />
 
     {collectionTab === "owned" ? (
       <>
@@ -579,42 +541,10 @@ const handleOpenPack = async () => {
             </div>
           </>
         ) : (
-          <>
-            <div className="panel-head">
-              <div>
-                <b>Персонажи</b>
-                <div className="muted">Список героев игрового мира</div>
-              </div>
-              <input
-                className="search"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Найти персонажа..."
-              />
-            </div>
-
-            <div className="people">
-              {filteredCharacters.map(name => (
-                <button
-                  className="person"
-                  key={name}
-                  onClick={() => {
-                    setSelectedCharacter(name);
-                    setSelectedCardId(null);
-                  }}
-                  style={{ textAlign: "left", color: "inherit", cursor: "pointer" }}
-                >
-                  <div className="player-avatar">
-                    {name.split(" ").map(p => p[0]).slice(0, 2).join("")}
-                  </div>
-                  <div>
-                    <b>{name}</b>
-                    <small>Открыть карточки персонажа →</small>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </>
+          <CharacterList search={search} onSearch={setSearch} onPick={name => {
+            setSelectedCharacter(name);
+            setSelectedCardId(null);
+          }}/>
         )}
       </>
     )}
@@ -824,13 +754,7 @@ const handleOpenPack = async () => {
           </>
         )}
 
-        <section className="panel" style={{marginTop:28}}>
-          <div className="kicker">СИСТЕМА РЕДКОСТИ</div><h2>Охота за легендами</h2>
-          <div className="filters">
-            {rarities.map((r: any) => <span className="chip" key={r.name}><i className="rarity-dot" style={{background:rarityColors[r.name] || r.color}} />{r.name} · {r.dropChance}%</span>)}
-          </div>
-          <small className="muted">Шансы выпадения по утверждённым правилам.</small>
-        </section>
+        {screen === "home" && <RarityGuide />}
       </div>
 
       <GameNavigation screen={screen} onOpen={openScreen} />

@@ -1,3 +1,5 @@
+import { CollectionHeader, CharacterList, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
+import sections from "@/app/components/game-sections.module.css";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 import Head from "next/head";
 import type { GetServerSideProps } from "next";
@@ -33,9 +35,12 @@ export default function GamePreview() {
   const [detail, setDetail] = useState<typeof cards[number] | null>(null);
   const [person, setPerson] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const people = new Map(cards.map(c => [c.characterId,c.characterName]));
+  const [tab,setTab] = useState<"owned"|"catalog">("owned");
+  const [query,setQuery] = useState("");
+  const [mode,setMode] = useState<Mode | null>(null);
   function navigate(next: Screen) {
     setScreen(next);
+    setMode(null);
     setDetail(null);
     setMatch(null);
     setError(null);
@@ -58,7 +63,7 @@ export default function GamePreview() {
     <style>{battleStyles}</style>
     <GameHeader accountLabel="Профиль · демо" onOpen={navigate} />
     <div className={css.banner}>Тестовый режим · Без аккаунта, сохранения и наград</div>
-    {screen === "home" ? <GameHome preview onOpen={navigate} /> : <>
+    {screen === "home" ? <><GameHome preview onOpen={navigate} /><RarityGuide /></> : <>
       <div className={css.tabs} role="group" aria-label="Режимы демо">
         <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
         <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
@@ -87,7 +92,11 @@ export default function GamePreview() {
           }
         }}
         onRefresh={() => setError(null)} onResign={roster} />
-    </> : screen === "battle" ? <TeamPicker title="Локальный бой" subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
+    </> : screen === "battle" ? !mode ?
+      <section className={sections.hall}>
+        <BattleHall preview busy={false} onChoose={setMode} />
+      </section>
+    : <TeamPicker title={mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
       deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
       confirmLabel="Начать бой" deckMinimum={deck.minimumSize}
       onToggle={card => setTeam(current => current.some(c => c.id === card.id)
@@ -95,7 +104,7 @@ export default function GamePreview() {
       onConfirm={() => setMatch(createBattle({
         seed: "card-preview", teamA: team.map(c => c.id), teamB: ["C041","C054","C075"],
       }))}
-      onCancel={collection} onReload={roster} onOpenDeck={collection} />
+      onCancel={roster} onReload={roster} onOpenDeck={collection} />
     : detail ? <article>
       <CardFace id={detail.id} mode="detail" />
       <h2>{detail.name}</h2>
@@ -103,19 +112,22 @@ export default function GamePreview() {
       <p>{detail.ability.category} · {detail.ability.cost} ОД · КД {detail.ability.cooldown}</p>
       <p>{detail.ability.text}</p>
       <button onClick={collection}>К коллекции</button>
-    </article> : <>
-      <select aria-label="Персонаж" value={person} onChange={e => setPerson(e.target.value)}>
-        <option value="">Все персонажи</option>
-        {[...people].map(([id,name]) => <option key={id} value={id}>{name}</option>)}
-      </select>
-      <section className={css.grid}>
-        {cards.filter(c => !person || person === c.characterId).map(c =>
+    </article> : <section className={sections.collection}>
+      <CollectionHeader stats={{totalCards:pool.length,uniqueCards:pool.length}} tab={tab}
+        onTab={next=>{setTab(next);setPerson("");}} />
+      {tab==="catalog" && !person ?
+        <CharacterList search={query} onSearch={setQuery} onPick={setPerson}/> :
+        <>
+        {person && <button className={sections.back} onClick={()=>setPerson("")}>← Персонажи</button>}
+        <section className={css.grid}>
+        {(tab==="owned" ? pool : cards.filter(c=>c.characterName===person)).map(c =>
           <button key={c.id} onClick={() => {setDetail(c); window.scrollTo(0,0);}}>
             <CardFace id={c.id} />
             <strong>{c.name}</strong><br />{c.characterName} · {c.rarityName}
           </button>)}
-      </section>
-    </>}
+        </section>
+        </>}
+    </section>}
     </>}
     <GameNavigation screen={screen} onOpen={navigate} />
   </main>;
