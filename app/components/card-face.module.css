@@ -91,8 +91,11 @@
   padding:1px 6px; border-radius:6px; background:#120d0bed; font-size:clamp(12px,8cqw,15px);
 }
 .card.grid .caption {
-  top:49%; left:5%; width:90%; height:32%; display:grid; place-items:center;
-  color:#261407; font:700 clamp(13px,7.5cqw,16px)/1.15 "Card Lora",Georgia,serif;
+  /* Keep the caption between the frame ribbon and the stats panel at 81%. */
+  top:64%; bottom:20%; left:5%; width:90%;
+  display:flex; align-items:center; justify-content:center;
+  text-align:center; overflow-wrap:anywhere;
+  color:#261407; font:700 min(7.2cqw,16px)/1.06 "Card Lora",Georgia,serif;
   text-shadow:none; text-wrap:balance;
 }
 .card.grid .stats {
@@ -122,7 +125,9 @@
 .card:is([data-rarity=common],[data-rarity=uncommon],[data-rarity=rare]) .title[data-wrap=true] {
   font-size:4.65cqw; line-height:1.08;
 }
-.card.grid .caption { overflow-wrap:anywhere; }
+.card.grid[data-rarity=common] .caption { top:65.5%; }
+.card.grid[data-rarity=uncommon] .caption { top:65%; }
+.card.grid[data-rarity=legendary] .caption { top:64.5%; }
 
 .card {
   font-family:"Card Manrope",Arial,sans-serif;
@@ -139,7 +144,6 @@
 .card:has(.frame[data-ready=true]) .rarity { background:transparent; }
 .card .stats small { color:inherit; margin:0; }
 .grid { max-width:205px; margin:8px auto; box-shadow:none; }
-.card.grid .caption { font-size:min(7.5cqw,16px); }
 .crop { display:block; width:100%; aspect-ratio:1.85; overflow:hidden; border-radius:8px; }
 .crop .card { transform:translateY(-12%); box-shadow:none; }
 @container (width < 120px) {
