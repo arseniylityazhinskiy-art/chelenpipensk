@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cards } from "@/lib/characters";
-import { EFFECT_TURNS } from "@/lib/battle/v11/engine";
+import type { Step, TargetKind } from "@/lib/battle/v11/types";
+import { EFFECT_TURNS, POISON_MAX_STACKS } from "@/lib/battle/v11/engine";
 
 // A standalone document avoids the root layout's Telegram session bootstrap.
 export const dynamic = "force-dynamic";
@@ -26,28 +27,47 @@ function stat(label: keyof typeof icons, value: number, testValue = value) {
 
 type Card = (typeof cards)[number];
 
+const artIds = [
+  "C001", "C002", "C003", "C004", "C005",
+  "C006", "C007", "C008", "C009", "C010",
+];
+
+const targets: Record<TargetKind, string> = {
+  enemy: "Врагу",
+  enemies: "Всем врагам",
+  ally: "Союзнику или себе",
+  allies: "Всем союзникам и себе",
+  self: "Себе",
+};
+
+function shortStep({kind, target, value}: Step, speedTest: boolean) {
+  const who = targets[target];
+  switch (kind) {
+    case "damage": return `<span>${who} · ${value} урона</span>`;
+    case "heal": return `<span>${who} · лечение на ${value} HP</span>`;
+    case "shield": return `<span>${who} · щит ${value}</span><b>До поглощения</b>`;
+    case "burn": return `<span>${who} горение · ${value} урона/ход</span>`;
+    case "poison": return `<span>${who} · яд, +1 стак</span><b>${value} урона/ход за стак · до ${POISON_MAX_STACKS} стаков</b>`;
+    case "regen": return `<span>${who} · +${value} HP/ход</span>`;
+    case "atkup": return `<span>${who} +${value} ATK</span>`;
+    case "spdup": {
+      const test = speedTest ? ` data-test="${who} +${value + 1} SPD"` : "";
+      return `<span${test}>${who} +${value} SPD</span>`;
+    }
+    case "weaken": return `<span>${who} −${value} ATK</span>`;
+    case "slow": return `<span>${who} −${value} SPD</span>`;
+  }
+}
+
 function effects(card: Card) {
   const steps = card.ability.steps;
-  const lines = steps.map(({kind, value, target}) => {
-    const who = target === "ally" ? "Союзнику или себе" : "Всем союзникам и себе";
-    if (kind === "shield" && (target === "ally" || target === "allies")) {
-      return `<span>${who} · щит ${value}</span><b>До поглощения</b>`;
-    }
-    if (kind === "atkup" && target === "ally") {
-      return `<span>${who} +${value} ATK</span>`;
-    }
-    if (kind === "spdup" && target === "allies") {
-      return `<span data-test="${who} +${value + 1} SPD">${who} +${value} SPD</span>`;
-    }
-    if (kind === "burn" && target === "enemies") {
-      return `<span>Всем врагам горение · ${value} урона/ход</span>`;
-    }
-    throw new Error(`Проверьте эффекты ${card.id}`);
-  });
-  if (steps.some(s => s.kind === "atkup")) {
+  const lines = steps.map(step => shortStep(step, card.id === "C005"));
+  const timed = steps.filter(s => !["shield", "damage", "heal"].includes(s.kind));
+  if (timed.length === 1 && timed[0].kind === "atkup") {
     lines.push(`<b>ATK на ${EFFECT_TURNS} своих хода цели</b>`);
-  } else if (steps.some(s => s.kind === "spdup")) {
-    lines.push(`<b>На ${EFFECT_TURNS} своих хода каждой цели</b>`);
+  } else if (timed.length) {
+    const many = timed.some(s => s.target === "allies" || s.target === "enemies");
+    lines.push(`<b>На ${EFFECT_TURNS} своих хода ${many ? "каждой цели" : "цели"}</b>`);
   }
   return lines.join("");
 }
@@ -74,7 +94,7 @@ function face(card: Card, view: "detail" | "collection" | "arena") {
     ${layers}
     <span class="heading">${escapeHtml(card.characterName)}</span>
     <span class="rarity">${escapeHtml(card.rarityName)}</span>
-    <h1 class="title" id="title-${id}">${name}</h1>
+    <h1 class="title" data-long="${card.name.length > 19}" id="title-${id}">${name}</h1>
     <span class="cost">${escapeHtml(ability.category)}　${ability.cost} ОД　КД ${ability.cooldown}</span>
     <span class="effects">${effects(card)}</span>
   </article>`;
@@ -82,7 +102,7 @@ function face(card: Card, view: "detail" | "collection" | "arena") {
 
 function profile(card: Card) {
   const {ability, stats} = card;
-  const speed = ability.steps.find(s => s.kind === "spdup");
+  const speed = card.id === "C005" && ability.steps.find(s => s.kind === "spdup");
   const description = ability.text.split(" → ").map(line => {
     const test = speed ? line.replace(`SPD +${speed.value}`, `SPD +${speed.value + 1}`) : line;
     return `<p data-test="${escapeHtml(test)}">${escapeHtml(line)}</p>`;
@@ -101,12 +121,31 @@ export async function GET() {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") {
     return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
-  const group = ["C001", "C002", "C003", "C004", "C005"].map(id => {
+  const group = artIds.map(id => {
     const card = cards.find(item => item.id === id);
     if (!card) throw new Error(`${id} отсутствует в каталоге`);
     return card;
   });
-  const team = (members: Card[]) => members.map(c => face(c, "arena")).join("");
+  const byCharacter = new Map<string, Card[]>();
+  for (const card of group) {
+    const members = byCharacter.get(card.characterId) ?? [];
+    members.push(card);
+    byCharacter.set(card.characterId, members);
+  }
+  const groups = [...byCharacter.values()];
+  const filters = groups.map(([first]) =>
+    `<button data-filter="${escapeHtml(first.characterId)}" aria-pressed="false">
+      ${escapeHtml(first.characterName.split(" ")[0])}
+    </button>`
+  ).join("");
+  const collection = groups.map(members => `
+    <section data-character="${escapeHtml(members[0].characterId)}">
+      <h2>${escapeHtml(members[0].characterName)}</h2>
+      <div class="grid">${members.map(c => face(c, "collection")).join("")}</div>
+    </section>`).join("");
+  const arena = groups.slice(0, 2).map(members => `
+    <h2>${escapeHtml(members[0].characterName)}</h2>
+    <div class="grid">${members.slice(-3).map(c => face(c, "arena")).join("")}</div>`).join("");
   const [css, script] = await Promise.all([
     readFile(join(process.cwd(), "app/card-lab/lab.module.css"), "utf8"),
     readFile(join(process.cwd(), "app/card-lab/controls.js"), "utf8"),
@@ -116,7 +155,7 @@ export async function GET() {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>${escapeHtml(group[0].characterName)} · Тест карт</title>
+  <title>НАШИ ЛЮДИ · Тест карт</title>
   <style>${css}</style>
 </head>
 <body>
@@ -128,17 +167,17 @@ export async function GET() {
     <button aria-controls="arena" aria-pressed="false">Арена</button>
   </nav>
   <section id="collection" hidden>
-    <h1>${escapeHtml(group[0].characterName)}</h1>
-    <div class="grid">${group.map(c => face(c, "collection")).join("")}</div>
+    <h1>Коллекция · ${group.length}</h1>
+    <div class="filters" role="group" aria-label="Персонаж">
+      <button data-filter="" aria-pressed="true">Все</button>${filters}
+    </div>
+    ${collection}
   </section>
   <div id="detail">${group.map(profile).join("")}</div>
   <section id="arena" hidden>
     <h1>Арена · 3 на 3</h1>
     <p>Пример расстановки. Нажмите на карту, чтобы открыть её.</p>
-    <h2>Соперники</h2>
-    <div class="grid">${team(group.slice(0, 3))}</div>
-    <h2>Ваша команда</h2>
-    <div class="grid">${team(group.slice(2))}</div>
+    ${arena}
   </section>
 </main>
 <script>${script}</script>

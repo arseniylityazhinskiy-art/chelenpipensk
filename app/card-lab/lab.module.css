@@ -146,3 +146,15 @@ body { margin:0; background:#10131c; }
   #collection .card { max-width:208px; }
   #arena .grid { gap:4px; }
 }
+
+.filters { display:flex; gap:4px; flex-wrap:wrap; }
+.filters button {
+  flex:1; min-height:44px; padding:0 6px; border-radius:10px;
+  background:#202635; font-size:clamp(13px,4vw,15px); font-weight:700;
+}
+.card:is([data-rarity=rare],[data-rarity=uncommon]) .title[data-long=true] {
+  font-size:5cqw;
+}
+.card[data-rarity=legendary] .title[data-long=true] {
+  top:52%; transform:translateY(-50%); font-size:5cqw; text-wrap:balance;
+}

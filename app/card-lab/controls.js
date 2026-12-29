@@ -42,3 +42,16 @@ for (const profile of profiles) {
       profile.querySelector(".effects").innerText;
   };
 }
+
+const filters = document.querySelectorAll("[data-filter]");
+for (const filter of filters) {
+  filter.onclick = () => {
+    const selected = filter.dataset.filter;
+    for (const button of filters) {
+      button.setAttribute("aria-pressed", String(button === filter));
+    }
+    for (const group of document.querySelectorAll("[data-character]")) {
+      group.hidden = Boolean(selected && selected !== group.dataset.character);
+    }
+  };
+}
