@@ -169,6 +169,9 @@ body { margin:0; background:#10131c; }
 .card[data-rarity=legendary] .title[data-wrap=true] {
   top:52.25%; left:13%; width:74%; font-size:4.65cqw; line-height:1.08;
 }
+.card[data-rarity=epic] .title[data-wrap=true] {
+  width:74%; left:13%; font-size:4.65cqw; line-height:1.08;
+}
 .card .effects[data-dense=true] { gap:.55cqw; line-height:1.35; }
 #arena label { display:block; margin-top:12px; }
 #arena select {
@@ -178,5 +181,5 @@ body { margin:0; background:#10131c; }
 }
 @media (max-width:315px) {
   .filters { grid-template-columns:1fr 1fr; }
-  .filters button:first-child { grid-column:auto; }
+  #arena select { font-size:13px; padding-inline:5px; }
 }

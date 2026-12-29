@@ -72,12 +72,21 @@ function showTeams() {
   }
 }
 const participant = document.querySelector("#participant");
-const allPairs = [...pair.options];
+const pairLabel = document.querySelector('label[for="pair"]');
+const names = new Map([...participant.options].map(option => [option.value, option.text]));
+const allPairs = [...pair.options].map(option => ({
+  value: option.value, label: option.text, ids: option.value.split(" "),
+}));
 function filterPairs() {
   const previous = pair.value;
-  const options = allPairs.filter(option =>
-    !participant.value || option.value.split(" ").includes(participant.value)
-  );
+  const chosen = participant.value;
+  pairLabel.textContent = chosen ? "Второй персонаж" : "Пара на арене";
+  const options = allPairs
+    .filter(({ids}) => !chosen || ids.includes(chosen))
+    .map(({value, label, ids}) => {
+      const other = ids.find(id => id !== chosen);
+      return new Option(chosen ? names.get(other) : label, value);
+    });
   pair.replaceChildren(...options);
   pair.value = options.some(option => option.value === previous) ? previous : options[0].value;
   showTeams();

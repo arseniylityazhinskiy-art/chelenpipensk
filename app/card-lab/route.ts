@@ -37,6 +37,9 @@ const artIds = [
   "C031", "C032", "C033", "C034", "C035",
   "C036", "C037", "C038", "C039", "C040",
   "C041", "C042", "C043", "C044", "C045",
+  "C046", "C047", "C048", "C049", "C050",
+  "C051", "C052", "C053", "C054", "C055",
+  "C056", "C057", "C058", "C059", "C060",
 ];
 
 const targets: Record<TargetKind, string> = {
@@ -150,7 +153,7 @@ export async function GET() {
     return shared && last ? `${first} ${last[0]}.` : first;
   };
   const filters = groups.map(([first]) =>
-    `<button data-filter="${escapeHtml(first.characterId)}" aria-pressed="false">
+    `<button data-filter="${escapeHtml(first.characterId)}" title="${escapeHtml(first.characterName)}" aria-pressed="false">
       ${escapeHtml(shortName(first))}
     </button>`
   ).join("");
@@ -160,7 +163,7 @@ export async function GET() {
       <div class="grid">${members.map(c => face(c, "collection")).join("")}</div>
     </section>`).join("");
   const participants = groups.map(([card]) =>
-    `<option value="${escapeHtml(card.characterId)}">${escapeHtml(shortName(card))}</option>`
+    `<option value="${escapeHtml(card.characterId)}">${escapeHtml(card.characterName)}</option>`
   ).join("");
   const pairs = groups.flatMap(([first], index) =>
     groups.slice(index + 1).map(([second]) => {
@@ -207,7 +210,7 @@ export async function GET() {
     <p>Пример расстановки. Нажмите на карту, чтобы открыть её.</p>
     <label for="participant">Показать пары</label>
     <select id="participant"><option value="">Все пары · ${pairs.length}</option>${participants}</select>
-    <label for="pair">Персонажи на арене</label>
+    <label for="pair">Пара на арене</label>
     <select id="pair">${pairs.join("")}</select>
     ${arena}
   </section>
