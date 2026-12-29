@@ -1,31 +1,44 @@
-const lab = document.querySelector(".lab");
-const [collection, detail] = lab.querySelectorAll("nav button");
-const openCard = lab.querySelector(".card button");
-const toggle = lab.querySelector(".toggle");
-const fields = [...lab.querySelectorAll("[data-test]")].map(element => ({
-  element, original: element.textContent,
-}));
+const tabs = document.querySelectorAll("nav button");
+const profiles = document.querySelectorAll("#detail section");
 
-function showMini(mini) {
-  lab.dataset.mini = String(mini);
-  collection.setAttribute("aria-pressed", String(mini));
-  detail.setAttribute("aria-pressed", String(!mini));
-  openCard.hidden = !mini;
+function show(view) {
+  for (const tab of tabs) {
+    const id = tab.getAttribute("aria-controls");
+    document.getElementById(id).hidden = id !== view;
+    tab.setAttribute("aria-pressed", String(id === view));
+  }
+  // Test values never carry over into the collection or arena.
+  if (view !== "detail") {
+    document.querySelector('.toggle[aria-pressed="true"]')?.click();
+  }
 }
 
-collection.onclick = () => showMini(true);
-detail.onclick = () => showMini(false);
-openCard.onclick = () => {
-  showMini(false);
-  detail.focus();
-};
-toggle.onclick = () => {
-  const test = toggle.getAttribute("aria-pressed") !== "true";
-  toggle.setAttribute("aria-pressed", String(test));
-  for (const {element, original} of fields) {
-    element.textContent = test ? element.dataset.test : original;
-  }
-  lab.querySelector("output").textContent =
-    "HP " + lab.querySelector(".stats strong").textContent + ". " +
-    lab.querySelector(".effects span").textContent;
-};
+for (const tab of tabs) {
+  tab.onclick = () => show(tab.getAttribute("aria-controls"));
+}
+
+for (const card of document.querySelectorAll(".grid button")) {
+  card.onclick = () => {
+    for (const profile of profiles) profile.hidden = profile.id !== card.dataset.id;
+    show("detail");
+    document.querySelector('[aria-controls="detail"]').focus();
+    window.scrollTo(0, 0);
+  };
+}
+
+for (const profile of profiles) {
+  const toggle = profile.querySelector(".toggle");
+  const fields = [...profile.querySelectorAll("[data-test]")].map(element => ({
+    element, original: element.textContent,
+  }));
+  toggle.onclick = () => {
+    const test = toggle.getAttribute("aria-pressed") !== "true";
+    toggle.setAttribute("aria-pressed", String(test));
+    for (const {element, original} of fields) {
+      element.textContent = test ? element.dataset.test : original;
+    }
+    profile.querySelector("output").textContent =
+      "HP " + profile.querySelector(".stats strong").textContent + ". " +
+      profile.querySelector(".effects").innerText;
+  };
+}

@@ -24,24 +24,89 @@ function stat(label: keyof typeof icons, value: number, testValue = value) {
   </span>`;
 }
 
+type Card = (typeof cards)[number];
+
+function effects(card: Card) {
+  const steps = card.ability.steps;
+  const lines = steps.map(({kind, value, target}) => {
+    const who = target === "ally" ? "Союзнику или себе" : "Всем союзникам и себе";
+    if (kind === "shield" && (target === "ally" || target === "allies")) {
+      return `<span>${who} · щит ${value}</span><b>До поглощения</b>`;
+    }
+    if (kind === "atkup" && target === "ally") {
+      return `<span>${who} +${value} ATK</span>`;
+    }
+    if (kind === "spdup" && target === "allies") {
+      return `<span data-test="${who} +${value + 1} SPD">${who} +${value} SPD</span>`;
+    }
+    if (kind === "burn" && target === "enemies") {
+      return `<span>Всем врагам горение · ${value} урона/ход</span>`;
+    }
+    throw new Error(`Проверьте эффекты ${card.id}`);
+  });
+  if (steps.some(s => s.kind === "atkup")) {
+    lines.push(`<b>ATK на ${EFFECT_TURNS} своих хода цели</b>`);
+  } else if (steps.some(s => s.kind === "spdup")) {
+    lines.push(`<b>На ${EFFECT_TURNS} своих хода каждой цели</b>`);
+  }
+  return lines.join("");
+}
+
+function face(card: Card, view: "detail" | "collection" | "arena") {
+  const {id, rarity, stats, ability} = card;
+  const detail = view === "detail";
+  const name = escapeHtml(card.name);
+  const layers = `
+    <span class="art" style="background-image:url('/card-lab-assets/${encodeURIComponent(id)}-art.webp')"></span>
+    <span class="frame" style="background-image:url('/card-lab-assets/${encodeURIComponent(rarity)}-frame.webp')"></span>
+    <span class="cardId">${escapeHtml(id)}</span>
+    <span class="stats">
+      ${stat("HP", stats.hp, stats.hp + 5)}${stat("ATK", stats.attack)}${stat("SPD", stats.speed)}
+    </span>`;
+  const attrs = `class="card" data-id="${escapeHtml(id)}" data-rarity="${escapeHtml(rarity)}"`;
+  if (!detail) {
+    return `<button ${attrs} aria-label="Открыть ${id} · ${name} · HP ${stats.hp}, ATK ${stats.attack}, SPD ${stats.speed}">
+      ${layers}
+      ${view === "collection" ? `<span class="caption">${name}</span>` : ""}
+    </button>`;
+  }
+  return `<article ${attrs} aria-labelledby="title-${id}">
+    ${layers}
+    <span class="heading">${escapeHtml(card.characterName)}</span>
+    <span class="rarity">${escapeHtml(card.rarityName)}</span>
+    <h1 class="title" id="title-${id}">${name}</h1>
+    <span class="cost">${escapeHtml(ability.category)}　${ability.cost} ОД　КД ${ability.cooldown}</span>
+    <span class="effects">${effects(card)}</span>
+  </article>`;
+}
+
+function profile(card: Card) {
+  const {ability, stats} = card;
+  const speed = ability.steps.find(s => s.kind === "spdup");
+  const description = ability.text.split(" → ").map(line => {
+    const test = speed ? line.replace(`SPD +${speed.value}`, `SPD +${speed.value + 1}`) : line;
+    return `<p data-test="${escapeHtml(test)}">${escapeHtml(line)}</p>`;
+  }).join("");
+  const label = speed ? "Тест HP и бонуса SPD" : "Тест HP +5";
+  const reset = `Вернуть ${stats.hp} HP` + (speed ? ` и +${speed.value} SPD` : "");
+  return `<section id="${card.id}" ${card.id === "C005" ? "" : "hidden"}>
+    ${face(card, "detail")}
+    <button class="toggle" aria-pressed="false" data-test="${reset}">${label}</button>
+    <output class="sr"></output>
+    <details><summary>Как работает способность</summary>${description}</details>
+  </section>`;
+}
+
 export async function GET() {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") {
     return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
-  const card = cards.find(item => item.id === "C005");
-  if (!card) throw new Error("C005 отсутствует в каталоге");
-  const { ability, stats } = card;
-  const speed = ability.steps.find(s => s.kind === "spdup" && s.target === "allies");
-  const burn = ability.steps.find(s => s.kind === "burn" && s.target === "enemies");
-  if (!speed || !burn || ability.steps.length !== 2) throw new Error("Проверьте эффекты C005");
-
-  const hpTest = stats.hp + 5;
-  const speedTest = speed.value + 1;
-  const speedText = (value: number) => `Всем союзникам и себе +${value} SPD`;
-  const description = ability.text.split(" → ").map(line => {
-    const test = line.replace(`SPD +${speed.value}`, `SPD +${speedTest}`);
-    return `<p data-test="${escapeHtml(test)}">${escapeHtml(line)}</p>`;
-  }).join("");
+  const group = ["C001", "C002", "C003", "C004", "C005"].map(id => {
+    const card = cards.find(item => item.id === id);
+    if (!card) throw new Error(`${id} отсутствует в каталоге`);
+    return card;
+  });
+  const team = (members: Card[]) => members.map(c => face(c, "arena")).join("");
   const [css, script] = await Promise.all([
     readFile(join(process.cwd(), "app/card-lab/lab.module.css"), "utf8"),
     readFile(join(process.cwd(), "app/card-lab/controls.js"), "utf8"),
@@ -51,38 +116,30 @@ export async function GET() {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>${escapeHtml(card.name)} · Тест карты</title>
+  <title>${escapeHtml(group[0].characterName)} · Тест карт</title>
   <style>${css}</style>
 </head>
 <body>
-<main class="lab" data-mini="false">
-  <header><strong>НАШИ ЛЮДИ</strong><span>Тест карты</span></header>
-  <nav aria-label="Вид карты">
-    <button aria-pressed="false">Коллекция</button>
-    <button aria-pressed="true">Карточка</button>
+<main class="lab">
+  <header><strong>НАШИ ЛЮДИ</strong><span>Тест карт</span></header>
+  <nav aria-label="Вид карт">
+    <button aria-controls="collection" aria-pressed="false">Коллекция</button>
+    <button aria-controls="detail" aria-pressed="true">Карточка</button>
+    <button aria-controls="arena" aria-pressed="false">Арена</button>
   </nav>
-  <article class="card" aria-labelledby="title">
-    <span class="art" style="background-image:url('/card-lab-assets/${encodeURIComponent(card.id)}-art.webp')"></span>
-    <span class="frame" style="background-image:url('/card-lab-assets/${encodeURIComponent(card.rarity)}-frame.webp')"></span>
-    <span class="heading">${escapeHtml(card.characterName)}</span>
-    <span class="rarity">${escapeHtml(card.rarityName)}</span>
-    <span class="cardId">${escapeHtml(card.id)}</span>
-    <h1 class="title" id="title">${escapeHtml(card.name)}</h1>
-    <span class="cost">${escapeHtml(ability.category)}　${ability.cost} ОД　КД ${ability.cooldown}</span>
-    <span class="effects">
-      <span data-test="${speedText(speedTest)}">${speedText(speed.value)}</span>
-      <span>Всем врагам горение · ${burn.value} урона/ход</span>
-      <b>На ${EFFECT_TURNS} своих хода каждой цели</b>
-    </span>
-    <span class="stats">
-      ${stat("HP", stats.hp, hpTest)}${stat("ATK", stats.attack)}${stat("SPD", stats.speed)}
-    </span>
-    <button hidden aria-label="Открыть карту ${escapeHtml(card.name)}"></button>
-  </article>
-  <button class="toggle" aria-pressed="false" aria-label="Тест HP и бонуса SPD"
-    data-test="Вернуть ${stats.hp} HP и +${speed.value} SPD">Тест HP и бонуса SPD</button>
-  <output class="sr"></output>
-  <details><summary>Как работает способность</summary>${description}</details>
+  <section id="collection" hidden>
+    <h1>${escapeHtml(group[0].characterName)}</h1>
+    <div class="grid">${group.map(c => face(c, "collection")).join("")}</div>
+  </section>
+  <div id="detail">${group.map(profile).join("")}</div>
+  <section id="arena" hidden>
+    <h1>Арена · 3 на 3</h1>
+    <p>Пример расстановки. Нажмите на карту, чтобы открыть её.</p>
+    <h2>Соперники</h2>
+    <div class="grid">${team(group.slice(0, 3))}</div>
+    <h2>Ваша команда</h2>
+    <div class="grid">${team(group.slice(2))}</div>
+  </section>
 </main>
 <script>${script}</script>
 </body></html>`;

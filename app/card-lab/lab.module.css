@@ -40,8 +40,6 @@ body { margin:0; background:#10131c; }
   box-shadow:0 14px 36px #0008, inset 0 0 0 2px #b78943;
 }
 .card > * { position:absolute; margin:0; }
-.card button { inset:0; width:100%; height:100%; }
-.card button:focus-visible { outline:3px solid white; outline-offset:-5px; }
 .card .art {
   left:3%; top:11%; width:94%; height:39%; border-radius:12%;
   background:#312a27 center/cover; z-index:-2;
@@ -81,5 +79,70 @@ body { margin:0; background:#10131c; }
 .lab .toggle { width:100%; margin:16px 0 8px; background:#252c3c; }
 .lab summary { padding:12px 4px; cursor:pointer; }
 
-.lab[data-mini=true] .card { max-width:244px; }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+
+/* Individual frame openings and text panels. Legendary uses the original layout. */
+.card[data-rarity=common] {
+  --opening:40%; --title:54.15%; --cost:61%; --effects:65%; --stats:86%; --size:4.7cqw;
+}
+.card[data-rarity=uncommon] {
+  --opening:37.5%; --title:51.85%; --cost:59%; --effects:64%; --stats:86%; --size:6cqw;
+}
+.card[data-rarity=rare] {
+  --opening:37%; --title:51%; --cost:58.5%; --effects:63%; --stats:86%; --size:6cqw;
+}
+.card[data-rarity=epic] {
+  --opening:37%; --title:51%; --cost:58.2%; --effects:62%; --stats:84%; --size:4.9cqw;
+}
+.card:not([data-rarity=legendary]) .art { height:var(--opening); }
+.card:not([data-rarity=legendary]) .title {
+  top:var(--title); transform:translateY(-50%); font-size:var(--size);
+  left:7%; width:86%; text-wrap:balance;
+}
+.card:not([data-rarity=legendary]) .cost {
+  top:var(--cost); transform:translateY(-50%); left:12%; width:76%;
+}
+.card:not([data-rarity=legendary]) .effects { top:var(--effects); }
+.card:not([data-rarity=legendary]) .stats { top:var(--stats); }
+.card:is([data-rarity=uncommon],[data-rarity=rare],[data-rarity=epic]) .rarity {
+  color:#fff; text-shadow:0 1px 3px #000;
+}
+.card[data-rarity=epic] .effects { gap:1cqw; }
+.lab nav button { padding:0 3px; font-size:clamp(12px,4vw,15px); }
+.lab nav button:first-child { flex:1.2; }
+.lab nav button:last-child { flex:.8; }
+.lab section > h1 { font-size:18px; margin:18px 0 14px; }
+.lab h2 { font-size:14px; margin:18px 0 8px; color:#ffd792; }
+.lab button:focus-visible { outline:3px solid white; outline-offset:2px; }
+
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#arena .grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.grid .cardId {
+  top:3%; left:50%; transform:translateX(-50%); width:auto;
+  padding:1px 6px; border-radius:6px; background:#120d0bed; font-size:clamp(12px,8cqw,15px);
+}
+.grid .caption {
+  top:49%; left:5%; width:90%; height:32%; display:grid; place-items:center;
+  color:#261407; font:700 clamp(13px,7.5cqw,16px)/1.15 "Card Lora",Georgia,serif;
+  text-shadow:none; text-wrap:balance;
+}
+.grid .card .stats {
+  left:4%; width:92%; top:auto; bottom:4%; height:15%; border-radius:5px;
+  background:#170f0ef2; align-items:center;
+}
+.grid .stats small { display:none; }
+.grid .stats strong { font-size:clamp(13px,10cqw,18px); }
+.grid .stats svg { width:clamp(10px,8cqw,15px); }
+#arena .grid .stats {
+  height:46%; display:grid; grid-template-columns:1fr 1fr;
+  justify-items:center; align-content:space-evenly;
+}
+#arena .stats > span:first-child { grid-column:span 2; }
+#arena .stats > span:first-child strong { font-size:clamp(18px,18cqw,25px); }
+#arena .stats > span:first-child svg { width:clamp(14px,14cqw,20px); }
+@media (max-width:315px) {
+  .lab header { font-size:13px; }
+  #collection .grid { grid-template-columns:1fr; }
+  #collection .card { max-width:208px; }
+  #arena .grid { gap:4px; }
+}
