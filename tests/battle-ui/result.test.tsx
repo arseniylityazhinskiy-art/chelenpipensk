@@ -51,3 +51,11 @@ test("technical finish, cancellation and expiry use only confirmed reasons",()=>
     expect(html).not.toContain("сдался");
   }
 });
+
+test("показывает только подтверждённые наборы независимо от XP", () => {
+  const view = finishedView({ reward: null });
+  expect(report(view)).not.toContain("data-pack-reward");
+  expect(report({...view, packReward: 0})).toContain("Без наборов");
+  expect(report({...view, packReward: 1})).toContain("+1 набор");
+  expect(report({...view, packReward: 2})).toContain("+2 набора");
+});

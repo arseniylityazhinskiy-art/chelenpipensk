@@ -62,6 +62,7 @@ export default function GamePreview() {
     count:rosterCards.length, minimumSize:DECK_MINIMUM_SIZE, maximumSize:DECK_MAXIMUM_SIZE,
     isReady:isDeckReady(rosterCards.length),
   };
+  const [example, setExample] = useState<"pve" | "pvp" | "timeout" | "loss" | "draw" | null>(null);
   const [match, setMatch] = useState<BattleState | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
   const content = useSectionMotion(screen);
@@ -75,8 +76,15 @@ export default function GamePreview() {
     setMode(null);
     setDetail(null);
     setMatch(null);
+    setExample(null);
     setError(null);
     window.scrollTo(0,0);
+  }
+  const report = match?.status === "finished" ? localView(match) : null;
+  if (report && example) {
+    report.mode = example === "pve" ? "pve" : "pvp";
+    report.packReward = example === "pve" ? 1 : example === "pvp" ? 2 : 0;
+    if (example === "timeout" && report.summary) report.summary.endedBy = "timeout";
   }
   const collection = () => navigate("collection");
   const roster = () => navigate("battle");
@@ -116,8 +124,8 @@ export default function GamePreview() {
     </> : screen==="packs" ? <DemoPacks/>
     : screen==="friends" ? <Friends demo onOpenBattle={roster}/>
     : screen==="profile" ? <DemoRecord onBattle={roster}/>
-    : match ? match.status === "finished" ?
-      <BattleResult demo view={localView(match)} stats={null} busy={false}
+    : match ? report ?
+      <BattleResult demo view={report} stats={null} busy={false}
         onAgain={()=>{roster();setMode("pve");}} onHub={roster} onHome={()=>navigate("home")}/>
     : <>
       <p aria-live="polite">Вы играете за обе стороны. Сейчас ходит состав {match.activeUid && match.fighters[match.activeUid].side ? "Б" : "А"}.</p>
@@ -141,11 +149,12 @@ export default function GamePreview() {
         <div className={pack.stock}>
           <h3>Финал боя · демо</h3>
           <p>Тестовые бои за состав А. Без аккаунта, опыта и наград.</p>
-          {(["win","loss","draw"] as const).map(outcome=>
+          {(["pve","pvp","loss","draw","timeout"] as const).map(outcome=>
             <button key={outcome} onClick={()=>{
-              setMatch(resultExample(outcome));
+              setExample(outcome);
+              setMatch(resultExample(outcome === "draw" || outcome === "loss" ? outcome : "win"));
               window.scrollTo(0,0);
-            }}>{outcome==="win" ? "Победа" : outcome==="loss" ? "Поражение" : "Ничья"}</button>
+            }}>{{pve:"Победа PvE",pvp:"Победа PvP",loss:"Поражение",draw:"Ничья",timeout:"Таймаут соперника"}[outcome]}</button>
           )}
           <h3>Практика эффектов</h3>
           <p>Выбери сцену и нажми «Способность». Для лечения выбери раненого союзника.</p>

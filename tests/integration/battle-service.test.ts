@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { getGameProfile, openPackForPlayer } from "@/lib/game/packs";
+import { choosePackCard } from "@/lib/game/pack-reward";
 import { Pool } from "pg";
 import catalog from "@/lib/catalog.json";
 import { getPool } from "@/lib/db";
@@ -494,6 +496,7 @@ it.each([0, 291, 300])("PvP: бездействие обоих, третья п�
     const battle = views[0]!.battle;
     expect(await Promise.all(players.map(p => getPackCount(pool, p.id)))).toEqual(packs);
     expect(battle.summary?.endedBy).toBe("timeout");
+    expect(views.map(v => v.battle.packReward)).toEqual([0, 0]);
     expect(battle.turn).toBeNull();
     expect(battle.clock).toBeUndefined();
     const rows = (await pool.query("SELECT side, decision FROM battle_actions WHERE session_id=$1 ORDER BY turn_no", [id])).rows;
@@ -604,4 +607,105 @@ it.each([false, true])("PvP: истёкший TTL исключает актив�
   } finally {
     clock.mockRestore();
   }
+});
+
+describe("обычные наборы за победы", () => {
+  async function fixture(a: CurrentPlayer, b?: CurrentPlayer) {
+    const team = (...ids: string[]) => JSON.stringify(ids.map(cardId => ({ cardId })));
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO public.battle_sessions
+         (mode,status,catalog_version,player_a,player_b,team_a,team_b,seed,expires_at)
+       VALUES ($1,'active',$2,$3,$4,$5,$6,$7,now()+interval '1 hour') RETURNING id`,
+      [b ? "pvp" : "pve", catalog.version, a.id, b?.id ?? null,
+        team("C005","C010","C015"), b ? team("C005","C010","C015") : team("C001","C006","C011"), "e".repeat(64)],
+    );
+    return rows[0]!.id;
+  }
+
+  async function play(id: string, players: CurrentPlayer[], attacker: number, race = false) {
+    let { battle } = await loadBattle(pool, players[0].id, id);
+    for (let i = 0; battle.turn && i < 200; i++) {
+      const turn = battle.turn;
+      const input = { turn: battle.turnNo, requestId: randomUUID(),
+        action: turn.side === attacker && turn.canAttack
+          ? { kind: "attack", target: turn.targets.enemy[0] } : { kind: "pass" } };
+      const send = () => submitMove(players[turn.side], id, input, pool);
+      const enemies = turn.side ? battle.teams.a : battle.teams.b;
+      const actor = (turn.side ? battle.teams.b : battle.teams.a).find(f => f.uid === turn.actorUid)!;
+      const alive = enemies.filter(f => f.alive);
+      const lethal = race && input.action.kind === "attack" && alive.length === 1 && alive[0].hp <= actor.atk;
+      const [results, opened] = await Promise.all([
+        Promise.allSettled(race ? [send(), send()] : [send()]),
+        lethal ? openPackForPlayer(players[turn.side].id, id, pool) : null,
+      ]);
+      // Порядок захвата блокировки не определён.
+      const [first, second] = results.sort((a,b) => Number(a.status === "rejected") - Number(b.status === "rejected"));
+      if (first.status === "rejected") throw first.reason;
+      battle = first.value.battle;
+      if (second && battle.status === "finished") {
+        expect(opened).toMatchObject({ replayed: false });
+        expect(second).toMatchObject({ status: "rejected", reason: { code: "finished" } });
+      }
+    }
+    expect(battle.status).toBe("finished");
+    return battle;
+  }
+
+  it("PvE: два выигрыша после лимита XP, старый бой без выдачи, старт один раз", async () => {
+    const a = await createPlayer(pool);
+    await seedBattleXp(a.id, BATTLE_XP.dailyCap);
+    expect((await listBattleHistory(a.id, pool))[0].packReward).toBe(0);
+    for (const count of [21, 22]) {
+      const id = await fixture(a);
+      expect(await play(id, [a], 0)).toMatchObject({ outcome: "win_a", packReward: 1 });
+      expect((await loadBattle(pool, a.id, id)).battle.packReward).toBe(1);
+      expect((await getGameProfile(a, pool)).packCount).toBe(count);
+      expect((await battleStats(a.id, pool)).xpToday).toBe(BATTLE_XP.dailyCap);
+    }
+    expect((await listBattleHistory(a.id, pool)).map(b => b.packReward)).toEqual([1, 1, 0]);
+  });
+
+  it.each([0, 1])("PvP: одновременные ходы, повтор и открытие, победитель %i", async side => {
+    const players = [await createPlayer(pool), await createPlayer(pool)];
+    const winner = players[side], loser = players[1-side];
+    const id = await fixture(players[0], players[1]);
+    expect((await getGameProfile(winner, pool)).packCount).toBe(20);
+    await seedBattleXp(winner.id, BATTLE_XP.dailyCap);
+    await play(id, players, side, true);
+    expect((await loadBattle(pool, winner.id, id)).battle.packReward).toBe(2);
+    expect((await loadBattle(pool, loser.id, id)).battle.packReward).toBe(0);
+    expect((await listBattleHistory(winner.id, pool)).find(b => b.id === id)?.packReward).toBe(2);
+    expect(await getPackCount(pool, winner.id)).toBe(21);
+    expect(await getPackCount(pool, loser.id)).toBe(0);
+  });
+
+  it("ничья, отмена вызова и сдача не дают наборов", async () => {
+    const a = await playerWithDeck(), b = await createPlayer(pool);
+    const waiting = await createBattle(a, { mode: "pvp", cards: PLAYER_TEAM });
+    await resignBattle(a, waiting.battle.id, pool);
+    await resignBattle(a, await fixture(a, b), pool);
+    expect(await play(await fixture(a, b), [a,b], -1)).toMatchObject({ outcome: "draw", packReward: 0 });
+    expect((await listBattleHistory(a.id, pool)).map(b => b.packReward)).toEqual([0,0,0]);
+    for (const player of [a,b]) expect(await getPackCount(pool, player.id)).toBe(0);
+  });
+
+  it("сбой записи журнала откатывает финальный ход, XP и кошелёк", async () => {
+    const a = await createPlayer(pool), b = await createPlayer(pool);
+    const id = await fixture(a, b);
+    await pool.query("INSERT INTO public.pack_transactions (id,player_id,request_id,kind,amount) VALUES ($1,$2,$3,'grant',1)",
+      [id,b.id,randomUUID()]);
+    await expect(play(id, [a,b], 0)).rejects.toMatchObject({ code: "23505" });
+    expect((await loadBattle(pool, a.id, id)).battle.status).toBe("active");
+    expect(await getPackCount(pool, a.id)).toBe(0);
+    expect((await battleStats(a.id, pool)).xpToday).toBe(0);
+  });
+
+  it("не меняет веса обычного набора", () => {
+    const weights: Record<string, number> = {};
+    for (let i=0; i<100; i++) {
+      const { rarity } = choosePackCard(max => max === 100 ? i : 0);
+      weights[rarity] = (weights[rarity] ?? 0) + 1;
+    }
+    expect(weights).toEqual({common:50, uncommon:25, rare:15, epic:8, legendary:2});
+  });
 });

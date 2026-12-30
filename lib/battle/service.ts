@@ -1,4 +1,5 @@
 import "server-only";
+import { ensureStarterPacks } from "@/lib/game/starter-packs";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import catalog from "@/lib/catalog.json";
@@ -54,7 +55,7 @@ import { CARD_V11_BY_ID } from "./v11/cards";
  *      `battle_actions(session_id, request_id)`, частичные индексы активных
  *      партий, `battle_rewards`) отсекают повторы на уровне данных.
  *
- * Награда — только опыт; начисление вынесено в `awardXp` и ограничено
+ * Опыт начисляется в `awardXp` и ограничен
  * утверждённым дневным потолком по UTC-суткам.
  */
 
@@ -70,7 +71,7 @@ export const BATTLE_TTL_SECONDS = {
 } as const;
 
 /**
- * Единственная награда за бой — опыт. Наборы и карты не выдаются.
+ * Дневной лимит относится только к опыту.
  *
  * Значения утверждены владельцем проекта: победа 30, ничья 25, поражение 20.
  * Порядок величин задан правилом «участие тоже ценно»: проигравший получает
@@ -588,8 +589,9 @@ async function finishSession(
   row: SessionRow,
   turnNo: number,
   state: BattleState,
-  technicalWinner?: 0 | 1,
+  timeout?: { winner: 0 | 1 | undefined },
 ): Promise<void> {
+  const technicalWinner = timeout?.winner;
   const outcome = outcomeKind(technicalWinner ?? state.winner);
   const result = summaryView(state, turnNo);
   if (technicalWinner !== undefined) {
@@ -597,7 +599,7 @@ async function finishSession(
     result.winner = outcome;
   }
   if (!outcome) throw new BattleIntegrityError("бой завершился без исхода");
-  await client.query(
+  const finished = await client.query(
     `UPDATE public.battle_sessions
         SET status = 'finished',
             outcome = $2,
@@ -605,10 +607,30 @@ async function finishSession(
             turn_no = $4,
             finished_at = now(),
             updated_at = now()
-      WHERE id = $1`,
+      WHERE id = $1 AND status = 'active'`,
     [row.id, outcome, JSON.stringify(result), turnNo],
   );
+  if (finished.rowCount !== 1) throw new BattleIntegrityError("бой уже завершён");
   await awardXp(client, { ...row, outcome }, outcome, technicalWinner !== undefined);
+
+  // Даже если автопас исчерпал раунды, завершение по таймеру не даёт наборов.
+  if (timeout || state.status !== "finished" || (result.endedBy !== "wipe" && result.endedBy !== "rounds")) return;
+  const winner = outcome === "win_a" ? row.playerA : outcome === "win_b" && row.mode === "pvp" ? row.playerB : null;
+  if (!winner) return;
+  const packs = row.mode === "pvp" ? 2 : 1;
+  await ensureStarterPacks(client, winner);
+  const wallet = await client.query(
+    `UPDATE public.player_wallets SET pack_count = pack_count + $2, updated_at = now() WHERE player_id = $1`,
+    [winner, packs],
+  );
+  if (wallet.rowCount !== 1) throw new BattleIntegrityError("нет кошелька победителя");
+  // Одна выдача на матч. PK журнала не зависит от клиентских request_id открытий.
+  // При конфликте откатывается вся транзакция вместе с ходом, XP и балансом.
+  await client.query(
+    `INSERT INTO public.pack_transactions (id, player_id, request_id, kind, amount)
+     VALUES ($1, $2, $3, 'battle_reward', $4)`,
+    [row.id, winner, randomUUID(), packs],
+  );
 }
 
 async function touchSession(client: PoolClient, sessionId: string, turnNo: number, ttl: number): Promise<void> {
@@ -818,7 +840,7 @@ async function advanceClock(client: PoolClient, row: SessionRow, actions: Action
     const winner = streak[side] >= 3 ? (side === 0 ? 1 : 0) : undefined;
     if (winner === undefined) applyAction(state, uid, action);
     if (winner !== undefined || state.status === "finished") {
-      await finishSession(client, row, turnNo, state, winner);
+      await finishSession(client, row, turnNo, state, { winner });
       return { deadline, streak, now, state };
     }
   }
@@ -891,6 +913,13 @@ async function readLocked(queryable: PoolClient, playerId: string, sessionId: st
   const snapshot = snapshotOf(state, teamA, teamB);
   if (technical) snapshot.summary = result;
   const battle = composeView(row, { playerId, side, snapshot, players, reward });
+  if (row.status === "finished") {
+    const grant = await queryable.query<{ amount: number }>(
+      `SELECT amount FROM public.pack_transactions WHERE id=$1 AND player_id=$2 AND kind='battle_reward'`,
+      [sessionId, playerId],
+    );
+    battle.packReward = grant.rows[0]?.amount ?? 0;
+  }
   if (timing && row.status === "active") {
     battle.clock = { deadline: timing.deadline, serverNow: Date.now(), streak: timing.streak };
   }
@@ -1301,8 +1330,11 @@ export async function listBattleHistory(
             opponent.display_name AS opponent,
             s.created_at AS "createdAt",
             s.finished_at AS "finishedAt",
-            s.result AS summary
+            s.result AS summary,
+            COALESCE(p.amount, 0) AS "packReward"
        FROM public.battle_sessions AS s
+       LEFT JOIN public.pack_transactions AS p
+         ON s.status = 'finished' AND p.id = s.id AND p.player_id = $1 AND p.kind = 'battle_reward'
        LEFT JOIN public.players AS opponent
          ON opponent.id = CASE WHEN s.player_a = $1 THEN s.player_b ELSE s.player_a END
       WHERE s.player_a = $1 OR s.player_b = $1
@@ -1321,6 +1353,7 @@ export async function listBattleHistory(
     createdAt: row.createdAt.toISOString(),
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
     summary: row.summary ?? null,
+    packReward: row.packReward,
   }));
 }
 
