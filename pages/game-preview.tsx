@@ -1,3 +1,6 @@
+import { DeckEditor } from "@/app/components/battle/deck-editor";
+import { TEAM_SIZE, toggleRosterCard } from "@/lib/battle-client/roster";
+import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/deck-rules";
 import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
 import pack from "@/app/components/pack-stage.module.css";
 import { CollectionHeader, CharacterList, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
@@ -29,8 +32,7 @@ export const getServerSideProps: GetServerSideProps = async ({res}) => {
 };
 
 const pool = cards.filter(c => ["C005","C008","C011","C017","C022","C029","C034","C038"].includes(c.id));
-const deck = { cards: pool, count: pool.length, minimumSize: 6, maximumSize: 10, isReady: true };
-
+const collectionCards = pool.map(card=>({...card,quantity:1}));
 const scenes = [
   {name:"Огонь и скорость", teamA:["C005","C010","C026"]},
   {name:"Яд и ослабление", teamA:["C043","C002","C021"]},
@@ -50,7 +52,13 @@ function practice(scene:typeof scenes[number]) {
 }
 
 export default function GamePreview() {
-  const [team, setTeam] = useState<DeckCard[]>(pool.slice(0,3));
+  const [team, setTeam] = useState<DeckCard[]>([]);
+  const [rosterCards, setRosterCards] = useState(pool);
+  const deck = {
+    cards:rosterCards.map((card,index)=>({...card,position:index+1})), collection:collectionCards,
+    count:rosterCards.length, minimumSize:DECK_MINIMUM_SIZE, maximumSize:DECK_MAXIMUM_SIZE,
+    isReady:isDeckReady(rosterCards.length),
+  };
   const [match, setMatch] = useState<BattleState | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
   const content = useSectionMotion(screen);
@@ -71,11 +79,10 @@ export default function GamePreview() {
   const collection = () => navigate("collection");
   const roster = () => navigate("battle");
   const notes = {
-    team: ["Моя колода", "Личная колода доступна после входа в игру. Для пробного боя можно выбрать трёх бойцов из тестовой колоды."],
     friends: ["Друзья", "Приглашения в демо недоступны. В локальном бою вы управляете обеими командами."],
     profile: ["Профиль", "Это демо без аккаунта. Личные данные и награды здесь недоступны."],
   };
-  const note = screen === "packs" || screen === "home" || screen === "collection" || screen === "battle" ? null : notes[screen];
+  const note = screen === "team" || screen === "packs" || screen === "home" || screen === "collection" || screen === "battle" ? null : notes[screen];
   return <main className={css.demo} lang="ru">
     <Head>
       <title>Карточки · Тестовая игра</title>
@@ -90,7 +97,20 @@ export default function GamePreview() {
         <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
         <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
       </div>
-    {screen==="packs" ? <DemoPacks/> : note ? <section className={css.note}>
+    {screen==="team" ? <>
+      <h2>Моя колода · демо</h2>
+      <p>Изменения действуют до перезагрузки. Удалённая карта покидает и тестовую тройку.</p>
+      <DeckEditor deck={deck} onBattle={roster} onChange={(method,id)=>{
+        const card=pool.find(c=>c.id===id);
+        if (!card) return;
+        if (method==="DELETE") {
+          setRosterCards(current=>current.filter(c=>c.id!==id));
+          setTeam(current=>current.filter(c=>c.id!==id));
+        } else {
+          setRosterCards(current=>current.some(c=>c.id===id) ? current : [...current,card]);
+        }
+      }}/>
+    </> : screen==="packs" ? <DemoPacks/> : note ? <section className={css.note}>
       <h2>{note[0]}</h2>
       <strong>Демо · Только просмотр</strong>
       <p>{note[1]}</p>
@@ -136,13 +156,12 @@ export default function GamePreview() {
       </section>
     : <TeamPicker title={mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
       deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
-      confirmLabel="Начать бой" deckMinimum={deck.minimumSize}
-      onToggle={card => setTeam(current => current.some(c => c.id === card.id)
-        ? current.filter(c => c.id !== card.id) : [...current,card])}
+      confirmLabel="Начать бой" deckMinimum={mode==="pve" ? TEAM_SIZE : deck.minimumSize}
+      onToggle={card => setTeam(current => toggleRosterCard(current,card))}
       onConfirm={() => setMatch(createBattle({
         seed: "card-preview", teamA: team.map(c => c.id), teamB: ["C041","C054","C075"],
       }))}
-      onCancel={roster} onReload={roster} onOpenDeck={collection} />
+      onCancel={roster} onReload={roster} onOpenDeck={()=>navigate("team")} />
     : detail ? <article>
       <CardFace id={detail.id} mode="detail" />
       <h2>{detail.name}</h2>

@@ -10,6 +10,7 @@ import sections from "@/app/components/game-sections.module.css";
 import { rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
+import { DeckEditor } from "@/app/components/battle/deck-editor";
 import { BattlePanel } from "@/app/components/battle/battle-panel";
 import { ProfileBattles } from "@/app/components/battle/profile-battles";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
@@ -353,7 +354,7 @@ const handleOpenPack = async () => {
 
         {screen !== "home" && (
           <>
-            <div className={screen === "collection" || screen === "battle" || screen === "packs" ? sections.heading : "section-head"}>
+            <div className={screen === "collection" || screen === "battle" || screen === "packs" || screen === "team" ? sections.heading : "section-head"}>
               <div><div className="kicker">ЧЛЕНПИПЕНСК</div><h2>{title[screen]}</h2></div>
               <button className="btn" onClick={() => openScreen("home")}>← На главную</button>
             </div>
@@ -575,7 +576,7 @@ const handleOpenPack = async () => {
 {revealedCardId && <Reveal id={revealedCardId} onClose={()=>setRevealedCardId(null)}/>}
 
             {screen === "team" && (
-              <section className="panel">
+              <section>
                 {authStatus !== "authenticated" ? (
                   <div className="empty"><strong>Войди через Telegram</strong>Редактирование колоды доступно авторизованному игроку.</div>
                 ) : deckError && !deckSnapshot ? (
@@ -583,48 +584,8 @@ const handleOpenPack = async () => {
                 ) : !deckSnapshot ? (
                   <div className="empty">Загружаем колоду с сервера…</div>
                 ) : (
-                  <>
-                    <div className="panel-head">
-                      <div><h2>Моя колода</h2><span className="muted">{deckSnapshot.count} карточек · минимум {deckSnapshot.minimumSize}</span></div>
-                      <strong className={deckSnapshot.isReady ? "chip active" : "chip"}>
-                        {deckSnapshot.isReady ? "Готова к бою" : `Черновик · нужно ещё ${deckSnapshot.minimumSize - deckSnapshot.count}`}
-                      </strong>
-                    </div>
-                    {deckError && <p className="muted" role="status">{deckError}</p>}
-                    <h3>Состав колоды</h3>
-                    {deckSnapshot.cards.length === 0 ? <p className="muted">В колоде пока нет карточек.</p> : (
-                      <div className="card-grid">
-                        {deckSnapshot.cards.map((card) => (
-                          <article className="game-card" key={card.id} style={{ borderColor: getRarityColor(card.rarity), ["--rarity-color" as any]: getRarityColor(card.rarity) }}>
-                            <CardRarityLabel rarityId={card.rarity} label={card.rarityName} suffix={` · #${card.position}`} />
-                            <CardFace id={card.id} /><h3>{card.name}</h3><small>{card.characterName}</small>
-                            <button className="btn" disabled={deckBusyCardId !== null} onClick={() => void changeDeckCard("DELETE", card.id)}>Удалить</button>
-                          </article>
-                        ))}
-                      </div>
-                    )}
-                    <h3 style={{ marginTop: 24 }}>Мои карточки</h3>
-                    {deckSnapshot.collection.length === 0 ? <p className="muted">Сначала получи карточки, открывая наборы.</p> : (
-                      <div className="card-grid">
-                        {deckSnapshot.collection.map((card) => {
-                          const sameCharacterRarity = deckSnapshot.cards.some((entry) => entry.characterId === card.characterId && entry.rarity === card.rarity);
-                          const alreadyInDeck = deckSnapshot.cards.some((entry) => entry.id === card.id);
-                          const disabled = deckBusyCardId !== null || sameCharacterRarity || alreadyInDeck || card.quantity < 1;
-                          return (
-                            <article className="game-card" key={card.id} style={{ borderColor: getRarityColor(card.rarity), ["--rarity-color" as any]: getRarityColor(card.rarity) }}>
-                              <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-                              <CardFace id={card.id} /><h3>{card.name}</h3><small>{card.characterName}</small>
-                              <p className="muted">В коллекции: {card.quantity}</p>
-                              {sameCharacterRarity && <small className="muted">Персонаж этой редкости уже добавлен.</small>}
-                              <button className="btn" disabled={disabled} onClick={() => void changeDeckCard("POST", card.id)}>
-                                {deckBusyCardId === card.id ? "Сохраняем…" : alreadyInDeck ? "Уже в колоде" : "Добавить"}
-                              </button>
-                            </article>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </>
+                  <DeckEditor deck={deckSnapshot} error={deckError} busyId={deckBusyCardId}
+                    onChange={changeDeckCard} onBattle={()=>openScreen("battle")} />
                 )}
               </section>
             )}

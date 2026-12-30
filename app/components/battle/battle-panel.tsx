@@ -138,7 +138,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
   if (screen === "team" && intent) {
     const copy = INTENT_TITLE[intent.kind];
     return (
-      <section className="panel">
+      <section>
         <style>{battleStyles}</style>
         <TeamPicker
           title={copy.title}

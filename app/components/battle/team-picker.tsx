@@ -3,7 +3,8 @@
 import { CardFace } from "@/app/components/card-face";
 
 import { useMemo } from "react";
-import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
+import { Attributes, Identity, rarityStyle } from "./deck-editor";
+import s from "./lineup.module.css";
 import { addToRosterProblem, emptySlots, rosterProblem, TEAM_SIZE } from "@/lib/battle-client/roster";
 import type { DeckCard, DeckSnapshot } from "@/lib/battle-client/types";
 
@@ -58,49 +59,31 @@ export function TeamPicker({
   const deckLong = deck !== null && deck.count > (deck.maximumSize ?? 10);
 
   return (
-    <div className="bt">
-      <div className="bt-card">
-        <div className="bt-title">
-          <div>
-            <div className="bt-kicker">{title}</div>
-            <h2>Состав на бой</h2>
-          </div>
-          <span className="bt-effect">
-            {selected.length}/{TEAM_SIZE}
-          </span>
+    <div className={`bt ${s.board}`}>
+      <div className={s.summary}>
+        <div className={s.label}>{title}</div>
+        <div className={s.title}>
+          <h2>Состав на бой</h2>
+          <b aria-live="polite" aria-label="Выбрано карт">{selected.length}/{TEAM_SIZE}</b>
         </div>
-        <p className="bt-muted" style={{ margin: "6px 0 0", fontSize: 12 }}>
-          {subtitle}
-        </p>
-
-        <div className="bt-slots" style={{ marginTop: 12 }}>
-          {selected.map((card) => (
-            <div className="bt-slot filled" key={card.id} style={{ ["--rarity-color" as string]: getRarityColor(card.rarity) }}>
-              <CardFace id={card.id} mode="portrait" />
-              <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-              <b>{card.name}</b>
-              <small>{card.characterName}</small>
-              <button type="button" className="bt-slot-exit" onClick={() => onToggle(card)} disabled={busy}>
-                Убрать
-              </button>
-            </div>
+        <p>{subtitle}</p>
+        <div className={`bt-slots ${s.slots}`}>
+          {selected.map(card => (
+            <button key={card.id} type="button" className="bt-slot filled" style={rarityStyle(card)}
+              aria-label={`Убрать: ${card.name}`} onClick={()=>onToggle(card)} disabled={busy}>
+              <CardFace id={card.id} mode="portrait"/>
+              <strong>{card.name}</strong>
+              <span className="bt-slot-exit">Убрать</span>
+            </button>
           ))}
-          {Array.from({ length: slots }).map((_, index) => (
-            <div className="bt-slot" key={`empty-${index}`}>
-              Свободный слот
+          {Array.from({length:slots},(_,index)=>(
+            <div key={index} className="bt-slot">
+              <span aria-hidden="true">◇</span>
+              Место {selected.length+index+1}
             </div>
           ))}
         </div>
-
-        <div className="bt-hints" style={{ marginTop: 10 }}>
-          <span className={`bt-hint ${problem ? "bad" : "good"}`}>
-            {problem ?? "Состав готов: три карты, не больше двух версий персонажа."}
-          </span>
-          <span className="bt-hint">
-            Колода: 6–10 карт · не больше 2 версий персонажа · не больше 1 легендарной и 2 эпических карт.
-          </span>
-        </div>
-
+        <p role="status" className={s.hint}>{problem ?? "Тройка собрана"}</p>
         {deckShort && (
           <div className="bt-banner warning" style={{ marginTop: 10 }}>
             <div>
@@ -133,12 +116,12 @@ export function TeamPicker({
           </div>
         )}
 
-        <div className="bt-row" style={{ marginTop: 12 }}>
+        <div className={s.actions}>
           <button
             type="button"
-            className="bt-btn primary"
+            className={`bt-btn primary ${s.gold}`}
             onClick={onConfirm}
-            disabled={busy || problem !== null || loading || deckShort}
+            disabled={busy || problem !== null || loading || deckShort || !deck || selected.some(c => !deck.cards.some(d => d.id === c.id))}
           >
             {busy ? "Готовим бой…" : confirmLabel}
           </button>
@@ -151,8 +134,9 @@ export function TeamPicker({
         </div>
       </div>
 
-      <div className="bt-card">
-        <div className="bt-kicker">Колода{deck ? ` · ${deck.count} карт` : ""}</div>
+      <div>
+        <h3>Колода{deck ? ` · ${deck.count}` : ""}</h3>
+        <p>Выбери до двух версий одного героя. Повторное нажатие снимает карту.</p>
         {loading && !deck ? (
           <p className="bt-muted">Загружаем колоду…</p>
         ) : error && !deck ? (
@@ -171,7 +155,7 @@ export function TeamPicker({
             </button>
           </div>
         ) : (
-          <div className="bt-deck">
+          <div className={`bt-deck ${s.grid}`}>
             {deck.cards.map((card) => {
               const isSelected = selectedIds.has(card.id);
               const reason = isSelected ? null : addToRosterProblem(selected, card);
@@ -180,17 +164,16 @@ export function TeamPicker({
                   type="button"
                   key={card.id}
                   className={`bt-deck-card${isSelected ? " selected" : ""}`}
-                  style={{ ["--rarity-color" as string]: getRarityColor(card.rarity) }}
+                  style={rarityStyle(card)}
                   onClick={() => onToggle(card)}
                   disabled={busy || reason !== null}
                   title={reason ?? undefined}
                   aria-pressed={isSelected}
                 >
                   <CardFace id={card.id} />
-                  <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
-                  <b>{card.name}</b>
-                  <small>{card.characterName}</small>
-                  {reason && <small>{reason}</small>}
+                  <Identity card={card}/>
+                  <Attributes id={card.id}/>
+                  <span className={s.pick}>{isSelected ? "✓ В составе" : reason ?? "+ Выбрать"}</span>
                 </button>
               );
             })}
