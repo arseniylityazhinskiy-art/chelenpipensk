@@ -180,7 +180,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
             busy={busy}
             error={actionError}
             hint={hint}
-            onMove={(action, target) => void move(action, target)}
+            onMove={move}
             onResign={() => void resign()}
             onRefresh={() => void refresh()}
           />
