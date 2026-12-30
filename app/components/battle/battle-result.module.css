@@ -1,0 +1,89 @@
+.report[data-tone] {
+  --accent:#dbc8a9;
+  --glow:#98714245;
+  position:relative;
+  isolation:isolate;
+  font:14px/1.4 "Card Manrope",Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  color:#faf5ec;
+  background:radial-gradient(ellipse 85% 245px at 50% 0,var(--glow),transparent),
+    linear-gradient(130deg,#292a2e,#17181c 65%,#222226);
+  border:1px solid #5f5548;
+  box-shadow:inset 0 1px #fff2,0 14px 30px #0003;
+  border-radius:18px;
+  width:100%; max-width:560px; margin:15px auto;
+  display:grid; grid-template-columns:minmax(0,1fr); justify-items:stretch;
+  gap:14px; padding:clamp(10px,4vw,24px);
+  overflow-wrap:anywhere;
+}
+.report[data-tone=win] { --accent:#ffdc92; --glow:#c58a324d; border-color:#947343; }
+.report[data-tone=loss] { --accent:#c5d7e9; --glow:#7594b444; border-color:#556475; }
+.report[data-tone=draw] { --accent:#e6dfce; --glow:#968f8440; }
+.report header { text-align:center; }
+.report[data-tone] header h2 {
+  margin:4px 0 0; font:700 clamp(24px,8vw,40px)/1.13 "Card Lora",Georgia,serif;
+  color:var(--accent); letter-spacing:-.015em; text-wrap:balance;
+  scroll-margin-block:90px;
+}
+.report header h2:focus { outline:none; }
+.report p { margin:6px 0 0; color:#e4ded5; }
+.report small { display:block; color:#d0ccc7; font-size:12px; }
+.kicker { font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:.11em; }
+.emblem {
+  display:flex; align-items:center; justify-content:center; gap:12px;
+  margin:0 auto 12px; width:90%; color:var(--accent);
+}
+.emblem::before,.emblem::after {
+  content:""; flex:1; height:9px;
+  background:linear-gradient(90deg,transparent,currentColor) center/100% 1px no-repeat;
+  opacity:.72;
+}
+.emblem::after { transform:rotate(180deg); }
+.emblem svg {
+  width:58px; height:58px; padding:10px; flex:none;
+  stroke:currentColor; stroke-width:1.7; fill:none; stroke-linejoin:round;
+  border-radius:50%; border:3px double currentColor;
+  box-shadow:0 0 24px var(--glow),inset 0 0 15px var(--glow);
+  background:#1b1c21;
+}
+.squad { border-top:1px solid #ffffff20; padding-top:11px; }
+.squad strong { font:700 16px "Card Lora",Georgia,serif; }
+.trio { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:10px; }
+.trio > div { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.trio b { font-size:12px; line-height:1.25; }
+.trio small { margin-top:auto; color:var(--accent); }
+.trio [data-alive=false] > span { filter:grayscale(1); opacity:.65; }
+.report :global(.bt-details) { display:grid; gap:6px; color:#dedad4; }
+.details,.score { display:flex; align-items:center; flex-wrap:wrap; justify-content:center; gap:4px 12px; }
+.score b { font:bold 20px "Card Lora",Georgia,serif; color:var(--accent); }
+.reward {
+  padding:9px 0; background:linear-gradient(90deg,transparent,#ffffff09,transparent);
+  border-block:1px solid #ffffff1c;
+}
+.report .reward :global(.xp) { color:#ffdb93; font:700 25px "Card Lora",Georgia,serif; }
+.actions { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.report .actions button {
+  min-width:0; min-height:44px; padding:9px 5px; border:1px solid #5a544d; border-radius:10px;
+  background:#292a2d; color:#fff4df; font:700 14px/1.25 "Card Manrope",Arial,sans-serif;
+  scroll-margin-bottom:calc(100px + max(env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px)));
+  white-space:normal; cursor:pointer;
+}
+.report .actions button:first-child {
+  grid-column:1/-1; background:linear-gradient(110deg,#ffe2a4,#ce9c54); color:#21190e;
+}
+.report .actions button:disabled { opacity:.6; cursor:default; }
+.report .actions button:focus-visible { outline:2px solid white; outline-offset:2px; }
+@media(max-width:315px) {
+  .trio { grid-template-columns:1fr; }
+  .trio > div { display:grid; grid-template-columns:38% 1fr; align-items:center; text-align:left; }
+  .trio > div > span { grid-row:span 2; }
+  .score { gap:5px; }
+  .actions { grid-template-columns:1fr; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .report header { animation:unveil .38s ease-out both; }
+  .report[data-tone=win] .emblem svg { animation:crown .68s ease-out; }
+  .arrive { animation:unveil .45s .15s ease-out both; }
+  @keyframes unveil { from { opacity:0; transform:translateY(8px); } }
+  @keyframes crown { from { transform:scale(.82); } 55% { transform:scale(1.08); box-shadow:0 0 35px #ffcb676b; } }
+}

@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { actionLabel, arenaModel, fighterNames } from "@/lib/battle-client/view-model";
 import type { BattleActionKind, BattleView } from "@/lib/battle-client/types";
 import { cards } from "@/lib/characters";
+import { useFeedback } from "./feedback-view";
 import { FighterCard } from "./fighter-card";
 import { BattleLog } from "./battle-log";
 
 type BattleArenaProps = {
+  stale?: boolean;
   view: BattleView;
   busy: boolean;
   error: string | null;
@@ -55,11 +57,12 @@ function Countdown({ clock, side }: { clock: NonNullable<BattleView["clock"]>; s
 export function BattleArena(props: BattleArenaProps) {
   const { view } = props;
   const model = useMemo(() => arenaModel(view), [view]);
-  return <ArenaTurn key={model.selectionKey} {...props} model={model} />;
+  const arena = useFeedback(view, !!props.stale || !!props.error);
+  return <ArenaTurn arena={arena} key={model.selectionKey} {...props} model={model} />;
 }
 
-function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model }:
-  BattleArenaProps & { model: ReturnType<typeof arenaModel> }) {
+function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh, model }:
+  BattleArenaProps & { arena: ReturnType<typeof useFeedback>; model: ReturnType<typeof arenaModel> }) {
   const names = useMemo(() => fighterNames(view), [view]);
   const [active, setSelection] = useState<Pending>(initial);
   const pair = active.kind === "ability" ? model.ability.pairEnemies : null;
@@ -99,7 +102,7 @@ function ArenaTurn({ view, busy, error, hint, onMove, onResign, onRefresh, model
   const ability = cards.find(card => card.id === actor?.cardId)?.ability;
 
   return (
-    <div className="bt bt-arena">
+    <div ref={arena} className="bt bt-arena">
       <div className="bt-card bt-arena-head">
         <div className="bt-round">
           <div className="bt-kicker">{model.modeLabel}</div>

@@ -47,5 +47,6 @@ test("battle portraits keep the chosen target and live values after an engine ac
   expect(html).toContain(`aria-valuenow="${fighter.hp}"`);
   expect(html).toContain('aria-pressed="true"');
   expect(html).toContain("SPD 17");
-  expect(html).toContain("🛡 6");
+  expect(html).toContain('aria-label="Щит: 6"');
+  expect(html).toContain('data-tone="shield"');
 });

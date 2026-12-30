@@ -46,7 +46,9 @@ describe("карточка бойца", () => {
     expect(html).toContain("12/24");
     expect(html).toContain("ATK 8");
     expect(html).toContain("SPD 3");
-    expect(html).toContain("🛡 4");
+    expect(html).toContain('aria-label="Щит: 4"');
+    expect(html).toContain('data-tone="burn"');
+    expect(html).toContain("Горение 2 · 2 х.");
     expect(html).toContain("Защита");
     expect(html).toContain("Горение");
     expect(html).toContain("КД способности 2");

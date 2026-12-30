@@ -1,3 +1,13 @@
+import { Friends, Profile, RecordView } from "@/app/components/social";
+import type { BattleHistoryEntry } from "@/lib/battle-client/types";
+import { DeckEditor } from "@/app/components/battle/deck-editor";
+import { TEAM_SIZE, toggleRosterCard } from "@/lib/battle-client/roster";
+import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/deck-rules";
+import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
+import pack from "@/app/components/pack-stage.module.css";
+import { CollectionCatalog } from "@/app/components/collection-catalog";
+import { CollectionHeader, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
+import sections from "@/app/components/game-sections.module.css";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 import Head from "next/head";
 import type { GetServerSideProps } from "next";
@@ -6,7 +16,8 @@ import { CardFace } from "@/app/components/card-face";
 import { TeamPicker } from "@/app/components/battle/team-picker";
 import { BattleArena } from "@/app/components/battle/battle-arena";
 import { battleStyles } from "@/app/components/battle/battle-styles";
-import { localView } from "@/app/components/preview/local-match";
+import { BattleResult } from "@/app/components/battle/battle-result";
+import { localView, resultExample } from "@/app/components/preview/local-match";
 import { cards } from "@/lib/characters";
 import { createBattle, applyAction } from "@/lib/battle/v11/engine";
 import type { BattleState } from "@/lib/battle/v11/types";
@@ -24,18 +35,44 @@ export const getServerSideProps: GetServerSideProps = async ({res}) => {
 };
 
 const pool = cards.filter(c => ["C005","C008","C011","C017","C022","C029","C034","C038"].includes(c.id));
-const deck = { cards: pool, count: pool.length, minimumSize: 6, maximumSize: 10, isReady: true };
+const collectionCards = pool.map(card=>({...card,quantity:1}));
+const scenes = [
+  {name:"Огонь и скорость", teamA:["C005","C010","C026"]},
+  {name:"Яд и ослабление", teamA:["C043","C002","C021"]},
+  {name:"Лечение и щит", teamA:["C074","C002","C026"], wounded:true},
+];
+
+function practice(scene:typeof scenes[number]) {
+  const state = createBattle({
+    seed:"practice", teamA:scene.teamA, teamB:[scene.wounded?"C065":"C011","C006","C036"],
+  });
+  if (scene.wounded) {
+    const actor = state.activeUid!;
+    applyAction(state,actor,{kind:"attack",target:"0-1"});
+    if (state.activeUid===actor) applyAction(state,actor,{kind:"pass"});
+  }
+  return state;
+}
 
 export default function GamePreview() {
-  const [team, setTeam] = useState<DeckCard[]>(pool.slice(0,3));
+  const [team, setTeam] = useState<DeckCard[]>([]);
+  const [rosterCards, setRosterCards] = useState(pool);
+  const deck = {
+    cards:rosterCards.map((card,index)=>({...card,position:index+1})), collection:collectionCards,
+    count:rosterCards.length, minimumSize:DECK_MINIMUM_SIZE, maximumSize:DECK_MAXIMUM_SIZE,
+    isReady:isDeckReady(rosterCards.length),
+  };
   const [match, setMatch] = useState<BattleState | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
+  const content = useSectionMotion(screen);
   const [detail, setDetail] = useState<typeof cards[number] | null>(null);
-  const [person, setPerson] = useState("");
+  const [album,setAlbum] = useState(()=>pool.map((card,i)=>({...card,quantity:i===0?2:1})));
   const [error, setError] = useState<string | null>(null);
-  const people = new Map(cards.map(c => [c.characterId,c.characterName]));
+  const [tab,setTab] = useState<"owned"|"catalog">("owned");
+  const [mode,setMode] = useState<Mode | null>(null);
   function navigate(next: Screen) {
     setScreen(next);
+    setMode(null);
     setDetail(null);
     setMatch(null);
     setError(null);
@@ -43,13 +80,12 @@ export default function GamePreview() {
   }
   const collection = () => navigate("collection");
   const roster = () => navigate("battle");
-  const notes = {
-    packs: ["Наборы", "Открытие наборов доступно в игре после входа. В демо можно посмотреть все карты в коллекции."],
-    team: ["Моя колода", "Личная колода доступна после входа в игру. Для пробного боя можно выбрать трёх бойцов из тестовой колоды."],
-    friends: ["Друзья", "Приглашения в демо недоступны. В локальном бою вы управляете обеими командами."],
-    profile: ["Профиль", "Это демо без аккаунта. Личные данные и награды здесь недоступны."],
-  };
-  const note = screen === "home" || screen === "collection" || screen === "battle" ? null : notes[screen];
+  function renderCard(card:typeof cards[number],quantity:number) {
+    return <button key={card.id} onClick={()=>{setDetail(card);window.scrollTo(0,0);}}>
+      <CardFace id={card.id}/>
+      <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName} · ×{quantity}
+    </button>;
+  }
   return <main className={css.demo} lang="ru">
     <Head>
       <title>Карточки · Тестовая игра</title>
@@ -58,20 +94,32 @@ export default function GamePreview() {
     <style>{battleStyles}</style>
     <GameHeader accountLabel="Профиль · демо" onOpen={navigate} />
     <div className={css.banner}>Тестовый режим · Без аккаунта, сохранения и наград</div>
-    {screen === "home" ? <GameHome preview onOpen={navigate} /> : <>
+    <div ref={content}>
+    {screen === "home" ? <><GameHome preview onOpen={navigate} /><RarityGuide /></> : <>
       <div className={css.tabs} role="group" aria-label="Режимы демо">
         <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
         <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
       </div>
-    {note ? <section className={css.note}>
-      <h2>{note[0]}</h2>
-      <strong>Демо · Только просмотр</strong>
-      <p>{note[1]}</p>
-      <button onClick={() => navigate("home")}>На главную</button>
-    </section> : match ? match.status === "finished" ? <>
-      <h2>Бой завершён · {match.winner === "draw" ? "Ничья" : match.winner ? "Победил Б" : "Победил А"}</h2>
-      <button onClick={roster}>Новый бой</button>
-    </> : <>
+    {screen==="team" ? <>
+      <h2>Моя колода · демо</h2>
+      <p>Изменения действуют до перезагрузки. Удалённая карта покидает и тестовую тройку.</p>
+      <DeckEditor deck={deck} onBattle={roster} onChange={(method,id)=>{
+        const card=pool.find(c=>c.id===id);
+        if (!card) return;
+        if (method==="DELETE") {
+          setRosterCards(current=>current.filter(c=>c.id!==id));
+          setTeam(current=>current.filter(c=>c.id!==id));
+        } else {
+          setRosterCards(current=>current.some(c=>c.id===id) ? current : [...current,card]);
+        }
+      }}/>
+    </> : screen==="packs" ? <DemoPacks/>
+    : screen==="friends" ? <Friends demo onOpenBattle={roster}/>
+    : screen==="profile" ? <DemoRecord onBattle={roster}/>
+    : match ? match.status === "finished" ?
+      <BattleResult demo view={localView(match)} stats={null} busy={false}
+        onAgain={()=>{roster();setMode("pve");}} onHub={roster} onHome={()=>navigate("home")}/>
+    : <>
       <p aria-live="polite">Вы играете за обе стороны. Сейчас ходит состав {match.activeUid && match.fighters[match.activeUid].side ? "Б" : "А"}.</p>
       <BattleArena view={localView(match)} busy={false} hint={null} error={error}
         onMove={(kind,target,allyTarget) => {
@@ -87,15 +135,34 @@ export default function GamePreview() {
           }
         }}
         onRefresh={() => setError(null)} onResign={roster} />
-    </> : screen === "battle" ? <TeamPicker title="Локальный бой" subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
+    </> : screen === "battle" ? !mode ?
+      <section className={sections.hall}>
+        <BattleHall preview busy={false} onChoose={setMode} />
+        <div className={pack.stock}>
+          <h3>Финал боя · демо</h3>
+          <p>Тестовые бои за состав А. Без аккаунта, опыта и наград.</p>
+          {(["win","loss","draw"] as const).map(outcome=>
+            <button key={outcome} onClick={()=>{
+              setMatch(resultExample(outcome));
+              window.scrollTo(0,0);
+            }}>{outcome==="win" ? "Победа" : outcome==="loss" ? "Поражение" : "Ничья"}</button>
+          )}
+          <h3>Практика эффектов</h3>
+          <p>Выбери сцену и нажми «Способность». Для лечения выбери раненого союзника.</p>
+          {scenes.map(scene=><button key={scene.name} onClick={()=>{
+            setMatch(practice(scene));
+            window.scrollTo(0,0);
+          }}>{scene.name}</button>)}
+        </div>
+      </section>
+    : <TeamPicker title={mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
       deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
-      confirmLabel="Начать бой" deckMinimum={deck.minimumSize}
-      onToggle={card => setTeam(current => current.some(c => c.id === card.id)
-        ? current.filter(c => c.id !== card.id) : [...current,card])}
+      confirmLabel="Начать бой" deckMinimum={mode==="pve" ? TEAM_SIZE : deck.minimumSize}
+      onToggle={card => setTeam(current => toggleRosterCard(current,card))}
       onConfirm={() => setMatch(createBattle({
         seed: "card-preview", teamA: team.map(c => c.id), teamB: ["C041","C054","C075"],
       }))}
-      onCancel={collection} onReload={roster} onOpenDeck={collection} />
+      onCancel={roster} onReload={roster} onOpenDeck={()=>navigate("team")} />
     : detail ? <article>
       <CardFace id={detail.id} mode="detail" />
       <h2>{detail.name}</h2>
@@ -103,20 +170,59 @@ export default function GamePreview() {
       <p>{detail.ability.category} · {detail.ability.cost} ОД · КД {detail.ability.cooldown}</p>
       <p>{detail.ability.text}</p>
       <button onClick={collection}>К коллекции</button>
-    </article> : <>
-      <select aria-label="Персонаж" value={person} onChange={e => setPerson(e.target.value)}>
-        <option value="">Все персонажи</option>
-        {[...people].map(([id,name]) => <option key={id} value={id}>{name}</option>)}
-      </select>
-      <section className={css.grid}>
-        {cards.filter(c => !person || person === c.characterId).map(c =>
-          <button key={c.id} onClick={() => {setDetail(c); window.scrollTo(0,0);}}>
-            <CardFace id={c.id} />
-            <strong>{c.name}</strong><br />{c.characterName} · {c.rarityName}
-          </button>)}
-      </section>
+    </article> : <section className={sections.collection}>
+      <div className={sections.controls}>
+        <p>Демо коллекции · Изменения только на этом экране, без наград.</p>
+        <button disabled={album.length===cards.length} onClick={()=>{
+          const next=cards.find(c=>!album.some(item=>item.id===c.id));
+          if (next) setAlbum([...album,{...next,quantity:1}]);
+          setTab("catalog");
+        }}>Раскрыть карту</button>{" "}
+        <button onClick={()=>{setTab("catalog");setAlbum([]);}}>Пустая</button>{" "}
+        <button onClick={()=>{setTab("catalog");setAlbum(cards.map(c=>({...c,quantity:1})));}}>Полная</button>{" "}
+        <button onClick={()=>{setTab("catalog");setAlbum(pool.map((c,i)=>({...c,quantity:i===0?2:1})));}}>Смешанная</button>
+      </div>
+      <CollectionHeader stats={{totalCards:album.reduce((n,c)=>n+c.quantity,0),uniqueCards:album.length}} tab={tab}
+        onTab={setTab} />
+      {tab==="catalog" ?
+        <CollectionCatalog key={album.length} gridClass={css.grid} stock={album}
+          onFilter={()=>setDetail(null)} renderCard={renderCard}/> :
+        <section className={css.grid}>
+          {!album.length && <p>Коллекция пока пуста</p>}
+          {album.map(c=>renderCard(c,c.quantity))}
+        </section>}
+    </section>}
     </>}
-    </>}
+    </div>
     <GameNavigation screen={screen} onOpen={navigate} />
   </main>;
+}
+
+const sample: BattleHistoryEntry[] = Array.from({length:12},(_,i)=>{
+  const date = new Date(Date.UTC(2026,0,20-i,12)).toISOString();
+  const outcome = (["win_a","win_b","draw"] as const)[i%3];
+  return {
+    id:String(i), side:0, mode:i%2?"pvp":"pve", status:"finished", outcome,
+    opponent:i%2?"ИскательницаЗабытыхСозвездий":null, createdAt:date, finishedAt:date,
+    summary:i===1 ? {winner:outcome, rounds:3, actions:9, endedBy:"timeout", deaths:0, hpLeft:[44,51]} : null
+  };
+});
+
+function DemoRecord({onBattle}:{onBattle:()=>void}) {
+  const [state,setState]=useState("Матчи");
+  const empty=state==="Пусто";
+  const ready=empty || state==="Матчи";
+  const count=empty?0:sample.length;
+  return <Profile person={{displayName:"Хранитель Северных Ворот"}}>
+    <small>Демо · Вымышленные матчи и XP. Ничего не начисляется.</small>
+    <div role="group" aria-label="Примеры профиля">
+      {["Матчи","Пусто","Загрузка","Ошибка"].map(label=>
+        <button key={label} aria-pressed={state===label} onClick={()=>setState(label)}>{label}</button>)}
+    </div>
+    <RecordView key={state} onOpenBattle={onBattle} onRetry={()=>setState("Матчи")}
+      error={state==="Ошибка"?"Демо · Не удалось загрузить профиль":null}
+      stats={ready?{xp:empty?0:240,xpToday:0,dailyCap:300,
+        battles:{total:count,wins:count/3,losses:count/3,draws:count/3,pve:count/2,pvp:count/2,unfinished:0}}:null}
+      history={ready?(empty?[]:sample):null}/>
+  </Profile>;
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { BattleHall } from "../game-sections";
+import sections from "../game-sections.module.css";
+import { useEffect, useRef } from "react";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { BattleArena } from "./battle-arena";
 import { BattleResult } from "./battle-result";
@@ -76,6 +78,11 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
     reloadDeck,
   } = controller;
 
+  const pendingXp = useRef<string | null>(null);
+  useEffect(() => {
+    if (battle?.status === "active") pendingXp.current = battle.id;
+  }, [battle?.id, battle?.status]);
+
   // Ссылку из адресной строки убираем после разбора: обновление страницы не
   // должно снова предлагать принять уже принятое приглашение.
   useEffect(() => {
@@ -131,7 +138,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
   if (screen === "team" && intent) {
     const copy = INTENT_TITLE[intent.kind];
     return (
-      <section className="panel">
+      <section>
         <style>{battleStyles}</style>
         <TeamPicker
           title={copy.title}
@@ -168,11 +175,12 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           />
         ) : (
           <BattleArena
+            stale={!!loadError}
             view={battle}
             busy={busy}
             error={actionError}
             hint={hint}
-            onMove={(action, target) => void move(action, target)}
+            onMove={move}
             onResign={() => void resign()}
             onRefresh={() => void refresh()}
           />
@@ -183,9 +191,15 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
 
   if (screen === "result" && battle) {
     return (
-      <section className="panel">
+      <section>
         <style>{battleStyles}</style>
         <BattleResult
+          consumeXpAnimation={id => {
+            if (pendingXp.current !== id) return false;
+            pendingXp.current = null;
+            return true;
+          }}
+          error={actionError}
           view={battle}
           stats={stats}
           busy={busy}
@@ -200,29 +214,10 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
   const modeCopy = battle ? statusLabel(battle.status) : null;
 
   return (
-    <section className="panel">
+    <section className={sections.hall}>
       <style>{battleStyles}</style>
       <div className="bt">
-        <div className="bt-card">
-          <div className="bt-title">
-            <div>
-              <div className="bt-kicker">Арена</div>
-              <h2>Выбери бой</h2>
-            </div>
-            {stats && (
-              <div className="bt-row">
-                <span className="bt-effect">Опыт: {stats.xp}</span>
-                <span className="bt-effect">
-                  Сегодня: {stats.xpToday}/{stats.dailyCap}
-                </span>
-              </div>
-            )}
-          </div>
-          <p className="bt-muted" style={{ margin: "6px 0 0", fontSize: 12 }}>
-            Оба режима идут по одним правилам и одному движку. Незавершённый бой может быть только один.
-          </p>
-        </div>
-
+        <BattleHall stats={stats} busy={busy} onChoose={kind => openTeam({kind})}>
         {inviteId && (
           <div className="bt-guest">
             <div className="bt-kicker">Приглашение</div>
@@ -262,37 +257,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           </div>
         )}
 
-        <div className="bt-modes">
-          <button type="button" className="bt-mode" onClick={() => openTeam({ kind: "pve" })} disabled={busy}>
-            <span className="bt-emoji">🤖</span>
-            <b>Против ИИ</b>
-            <small>Моментальный PvE-бой: сервер отвечает ходами ИИ сразу, ожидания нет.</small>
-          </button>
-
-          <div className="bt-mode" style={{ cursor: "default" }}>
-            <span className="bt-emoji">👥</span>
-            <b>PvP с другом</b>
-            <small>Создай вызов и отправь ссылку или найди того, кто уже ждёт соперника.</small>
-            <div className="bt-row" style={{ marginTop: 6 }}>
-              <button
-                type="button"
-                className="bt-btn primary"
-                onClick={() => openTeam({ kind: "pvpCreate" })}
-                disabled={busy}
-              >
-                Создать вызов
-              </button>
-              <button
-                type="button"
-                className="bt-btn"
-                onClick={() => openTeam({ kind: "pvpFind" })}
-                disabled={busy}
-              >
-                Найти соперника
-              </button>
-            </div>
-          </div>
-        </div>
+        </BattleHall>
 
         {actionError && (
           <div className="bt-error" role="alert">

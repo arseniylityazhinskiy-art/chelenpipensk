@@ -4,7 +4,7 @@
   padding:10px 8px calc(95px + env(safe-area-inset-bottom)); overflow-wrap:anywhere; }
 .banner { padding:7px 10px; text-align:center; font-size:12px; margin-bottom:12px; color:#ffe1a3; background:#302820; border-radius:12px; }
 .tabs, .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
-.tabs button, .demo > button, .note button, .demo article button, .grid button, .demo select { cursor:pointer; color:inherit; border:1px solid #495474; border-radius:10px; background:#202840; padding:6px; min-height:44px; }
+.tabs button, .demo > div > button, .note button, .demo article button, .grid button, .demo select { cursor:pointer; color:inherit; border:1px solid #495474; border-radius:10px; background:#202840; padding:6px; min-height:44px; }
 .demo select { width:100%; font-size:16px; }
 .tabs button[aria-pressed=true] { border-color:#f2bc66; color:#ffe1a3; }
 .demo button:focus-visible { outline:3px solid white; }
