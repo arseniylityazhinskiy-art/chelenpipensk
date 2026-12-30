@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   GRANTS_CONFIRMATION_VARIABLE,
   GRANTED_TABLES,
+  CRAFT_GRANT,
   SYSTEM_DATABASES,
   assertGrantsConfirmation,
   readGrantsTarget,
@@ -91,7 +92,7 @@ describe("проверка целевой базы", () => {
 });
 
 describe("согласованность списка таблиц и grants.sql", () => {
-  const grantsSql = readFileSync(join(process.cwd(), "scripts", "db", "grants.sql"), "utf8");
+  const grantsSql = readFileSync(join(process.cwd(), "scripts", "db", "grants.sql"), "utf8") + "\n" + CRAFT_GRANT;
 
   /** Разбирает строки вида: GRANT SELECT, INSERT ON TABLE public.x TO chelenpipensk_app; */
   function grantedPrivileges(): Map<string, Set<string>> {
@@ -108,6 +109,7 @@ describe("согласованность списка таблиц и grants.sql
   }
 
   it("выдаёт права ровно на таблицы из GRANTED_TABLES", () => {
+    expect([...grantedPrivileges().get("card_crafts")!].sort()).toEqual(["INSERT", "SELECT"]);
     expect([...grantedPrivileges().keys()].sort()).toEqual([...GRANTED_TABLES].sort());
   });
 

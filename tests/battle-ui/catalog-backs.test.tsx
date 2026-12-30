@@ -34,3 +34,11 @@ test("only positive stock unlocks a slot and its search terms and portrait",()=>
   expect(render(2,true)).toContain(known.name);
   expect(render(2,true)).not.toContain("Закрытая карта");
 });
+
+test("spent cards remain searchable and distinct from never obtained cards",()=>{
+  const stock=[{id:"C001",quantity:0,discovered:true},{id:"C002",quantity:0,discovered:false}];
+  expect(catalogSlots(stock,cards[0].name,"","asc","missing")).toHaveLength(1);
+  expect(catalogSlots(stock,cards[1].name,"","asc")).toHaveLength(0);
+  expect(catalogSlots(stock,"","","asc","locked")).toHaveLength(79);
+  expect(catalogSlots(stock,"","","asc","known")).toHaveLength(1);
+});

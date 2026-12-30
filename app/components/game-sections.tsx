@@ -19,16 +19,17 @@ export function RarityGuide() {
 
 type Tab = "owned" | "catalog";
 export function CollectionHeader({stats, tab, onTab, error}: {
-  stats?: {totalCards:number; uniqueCards:number};
+  stats?: {totalCards:number; uniqueCards:number; progress?:number};
   tab:Tab; onTab:(tab:Tab)=>void; error?:string | null;
 }) {
   return <div className={s.controls}>
     {stats ? <>
       <div className={s.summary}>
         <span>Всего карт <b>{stats.totalCards}</b></span>
-        <span>Уникальных <b>{stats.uniqueCards}/{cards.length}</b></span>
+        <span>В наличии видов <b>{stats.uniqueCards}</b></span>
+        <span>Открыто <b>{stats.progress ?? stats.uniqueCards}/{cards.length}</b></span>
       </div>
-      <progress aria-label="Уникальные карточки" max={cards.length} value={stats.uniqueCards}/>
+      <progress aria-label="Открытые карточки" max={cards.length} value={stats.progress ?? stats.uniqueCards}/>
     </> : !error && "Данные загружаются с сервера"}
     {error && <p role="status">{error}</p>}
     <div className={s.switcher} role="group" aria-label="Раздел коллекции">

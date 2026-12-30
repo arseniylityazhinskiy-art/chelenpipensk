@@ -110,3 +110,14 @@ it.each([false, true])("db-check возвращает 503 без коррект�
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ ok: false, checkedAt: expect.any(String) });
 });
+
+it("adds crafting to a populated 1.6 database without changing existing rows",async()=>{
+  await register();
+  await migrate();
+  const before=await snapshot();
+  await applySqlFiles(target,[files[5]]);
+  expect(await snapshot()).toEqual(before);
+  await expect(pool.query("UPDATE player_collection SET quantity=-1")).rejects.toMatchObject({code:"23514"});
+  await pool.query("UPDATE player_collection SET quantity=0");
+  expect((await getGameProfile(player,pool)).collection.progress).toBe(1);
+});

@@ -6,6 +6,7 @@ import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/de
 import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
 import pack from "@/app/components/pack-stage.module.css";
 import { CollectionCatalog } from "@/app/components/collection-catalog";
+import { Crafting } from "@/app/components/crafting";
 import { CollectionHeader, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
@@ -91,7 +92,7 @@ export default function GamePreview() {
   function renderCard(card:typeof cards[number],quantity:number) {
     return <button key={card.id} onClick={()=>{setDetail(card);window.scrollTo(0,0);}}>
       <CardFace id={card.id}/>
-      <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName} · ×{quantity}
+      <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName} · {quantity ? "×"+quantity : "Нет в наличии · 0"}
     </button>;
   }
   return <main className={css.demo} lang="ru">
@@ -175,6 +176,7 @@ export default function GamePreview() {
     : detail ? <article>
       <CardFace id={detail.id} mode="detail" />
       <h2>{detail.name}</h2>
+      {!album.find(c=>c.id===detail.id)?.quantity && <p>Нет в наличии · 0</p>}
       <p>{detail.characterName} · {detail.rarityName}</p>
       <p>{detail.ability.category} · {detail.ability.cost} ОД · КД {detail.ability.cooldown}</p>
       <p>{detail.ability.text}</p>
@@ -191,14 +193,25 @@ export default function GamePreview() {
         <button onClick={()=>{setTab("catalog");setAlbum(cards.map(c=>({...c,quantity:1})));}}>Полная</button>{" "}
         <button onClick={()=>{setTab("catalog");setAlbum(pool.map((c,i)=>({...c,quantity:i===0?2:1})));}}>Смешанная</button>
       </div>
-      <CollectionHeader stats={{totalCards:album.reduce((n,c)=>n+c.quantity,0),uniqueCards:album.length}} tab={tab}
+      <div className={sections.controls}>
+        <button onClick={()=>{setTab("catalog");setAlbum(cards.slice(0,7).map((c,i)=>({...c,quantity:[3,4,3,3,6,2,0][i]})));}}>
+          Демо крафта · 4 редкости
+        </button>
+      </div>
+      <Crafting demo stock={album} exchange={(source,reward)=>setAlbum(previous=>{
+        const updated=previous.map(c=>c.id===source ? {...c,quantity:c.quantity-3} :
+          c.id===reward ? {...c,quantity:c.quantity+1} : c);
+        if (!updated.some(c=>c.id===reward)) updated.push({...cards.find(c=>c.id===reward)!,quantity:1});
+        return updated;
+      })}/>
+      <CollectionHeader stats={{totalCards:album.reduce((n,c)=>n+c.quantity,0),uniqueCards:album.filter(c=>c.quantity>0).length,progress:album.length}} tab={tab}
         onTab={setTab} />
       {tab==="catalog" ?
-        <CollectionCatalog key={album.length} gridClass={css.grid} stock={album}
+        <CollectionCatalog key={album.length} gridClass={css.grid} stock={album.map(c=>({...c,discovered:true}))}
           onFilter={()=>setDetail(null)} renderCard={renderCard}/> :
         <section className={css.grid}>
-          {!album.length && <p>Коллекция пока пуста</p>}
-          {album.map(c=>renderCard(c,c.quantity))}
+          {!album.some(c=>c.quantity>0) && <p>Нет карт в наличии</p>}
+          {album.filter(c=>c.quantity>0).map(c=>renderCard(c,c.quantity))}
         </section>}
     </section>}
     </>}

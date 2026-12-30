@@ -1,0 +1,18 @@
+.forge {
+  margin:12px auto; padding:0 13px; color:#f5eddd; border:1px solid #786449;
+  background:radial-gradient(ellipse at top left,#44362965,transparent 310px),#16171a;
+  border-radius:15px; font:14px/1.5 "Card Manrope",Arial,sans-serif; overflow-wrap:anywhere;
+}
+.forge summary { cursor:pointer; padding:13px 0; font:700 18px/1.35 "Card Lora",Georgia,serif; color:#ffdfa0 }
+.forge summary span,.forge small { display:block; color:#d0c6b7; font:13px/1.45 "Card Manrope",Arial,sans-serif }
+.forge article { padding:14px 0; border-top:1px solid #ffffff24 }
+.forge p { margin:7px 0 12px; color:#e6ddce }
+.line { display:grid; grid-template-columns:min(28%,68px) minmax(0,1fr); gap:10px; align-items:center }
+.forge button {
+  display:block; width:100%; min-height:44px; padding:9px; margin:6px 0 10px; border-radius:10px;
+  background:linear-gradient(#ffe5ac,#d5a865); color:#24180a; border:1px solid #daba80;
+  font:700 14px/1.4 "Card Manrope",Arial,sans-serif; white-space:normal; cursor:pointer;
+}
+.forge button+button { background:#25262a; color:#fff0d0 }
+.forge button:disabled { opacity:.65; cursor:wait }
+.forge :focus-visible { outline:2px solid #ffd899; outline-offset:2px }

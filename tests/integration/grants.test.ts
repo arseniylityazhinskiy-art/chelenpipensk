@@ -108,14 +108,16 @@ describe("применение ролей и прав к существующе�
     expect(result).toMatchObject({
       database: SCRATCH_DATABASE,
       role: APP_ROLE,
-      privilegesChecked: 20,
+      privilegesChecked: 24,
     });
     expect(result.tables).toEqual([...result.tables].sort());
-    expect(result.tables).toHaveLength(13);
+    expect(result.tables).toHaveLength(14);
 
     expect(await tablePrivilege(config, "players", "SELECT")).toBe(true);
     expect(await tablePrivilege(config, "players", "DELETE")).toBe(false);
     expect(await tablePrivilege(config, "pack_transactions", "INSERT")).toBe(true);
+    expect(await tablePrivilege(config, "card_crafts", "INSERT")).toBe(true);
+    expect(await tablePrivilege(config, "card_crafts", "UPDATE")).toBe(false);
     expect(await tablePrivilege(config, "catalog_releases", "UPDATE")).toBe(false);
 
     // Бои: сервер ведёт партию, журнал решений и награды — только добавление.

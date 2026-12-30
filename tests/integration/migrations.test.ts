@@ -16,6 +16,7 @@ const EXPECTED_TABLES = [
   "battle_actions",
   "battle_rewards",
   "battle_sessions",
+  "card_crafts",
   "catalog_releases",
   "pack_openings",
   "pack_transactions",
@@ -46,6 +47,7 @@ const EXPECTED_PRIMARY_KEYS = [
   "battle_actions_pkey",
   "battle_rewards_pkey",
   "battle_sessions_pkey",
+  "card_crafts_pkey",
   "catalog_releases_pkey",
   "pack_openings_pkey",
   "pack_transactions_pkey",
@@ -77,6 +79,8 @@ const EXPECTED_FOREIGN_KEYS = [
   "battle_sessions_catalog_fk",
   "battle_sessions_player_a_fk",
   "battle_sessions_player_b_fk",
+  "card_crafts_catalog_fk",
+  "card_crafts_player_fk",
   "pack_openings_catalog_fk",
   "pack_openings_player_fk",
   "pack_transactions_player_fk",
@@ -111,6 +115,7 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "battle_sessions_turn_check",
   "battle_sessions_updated_at_check",
   "battle_sessions_waiting_check",
+  "card_crafts_trade_check",
   "pack_transactions_amount_by_kind_check",
   "pack_transactions_kind_check",
   "player_sessions_expiry_check",
@@ -127,6 +132,7 @@ describe("развёртывание схемы на чистой базе", () 
       "202612170001_battle_sessions.sql",
       "202612230001_catalog_1_6.sql",
       "202612290001_player_catalog_1_6.sql",
+      "202612300001_card_crafts.sql",
     ]);
   });
 
@@ -162,9 +168,9 @@ describe("развёртывание схемы на чистой базе", () 
       expect(names, `индекс ${index}`).toContain(index);
     }
 
-    // 13 индексов первичных ключей + 10 уникальных ограничений + 11 именованных
+    // 14 индексов первичных ключей + 10 уникальных ограничений + 11 именованных
     // (в том числе частичные индексы боёв: один незавершённый бой на игрока).
-    expect(names).toHaveLength(34);
+    expect(names).toHaveLength(35);
   });
 
   it("создаёт первичные и уникальные ключи", async () => {
@@ -207,8 +213,8 @@ describe("развёртывание схемы на чистой базе", () 
     for (const constraint of EXPECTED_CHECK_CONSTRAINTS) {
       expect(names, `ограничение ${constraint}`).toContain(constraint);
     }
-    // 25 именованных (в том числе все ограничения боёв) + 14 автоматически названных.
-    expect(names).toHaveLength(39);
+    // 26 именованных (в том числе все ограничения боёв) + 14 автоматически названных.
+    expect(names).toHaveLength(40);
   });
 
   it("сохраняет каталог 1.5 и регистрирует 1.6 с хешем актуального файла", async () => {

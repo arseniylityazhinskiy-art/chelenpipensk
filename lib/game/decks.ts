@@ -80,7 +80,7 @@ export async function getPlayerDeck(
            ON pc.player_id = d.player_id
           AND pc.catalog_version = d.catalog_version
           AND pc.card_id = dc.card_id
-        WHERE d.id = $1
+        WHERE d.id = $1 AND pc.quantity > 0
         ORDER BY dc.position`,
       [deck.id],
     ),
@@ -121,6 +121,8 @@ export async function addCardToDeck(
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Serialize first-ever deck creation with crafting even before a deck row exists.
+    await client.query("SELECT id FROM public.players WHERE id=$1 FOR NO KEY UPDATE", [playerId]);
     await ensureDeck(client, playerId);
     const lockedDeck = await client.query<DeckRow>(
       `SELECT id::text AS id, catalog_version AS "catalogVersion"
