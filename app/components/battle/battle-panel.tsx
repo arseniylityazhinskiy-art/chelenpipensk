@@ -2,7 +2,7 @@
 
 import { BattleHall } from "../game-sections";
 import sections from "../game-sections.module.css";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { BattleArena } from "./battle-arena";
 import { BattleResult } from "./battle-result";
@@ -77,6 +77,11 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
     cancelTeam,
     reloadDeck,
   } = controller;
+
+  const pendingXp = useRef<string | null>(null);
+  useEffect(() => {
+    if (battle?.status === "active") pendingXp.current = battle.id;
+  }, [battle?.id, battle?.status]);
 
   // Ссылку из адресной строки убираем после разбора: обновление страницы не
   // должно снова предлагать принять уже принятое приглашение.
@@ -186,9 +191,15 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
 
   if (screen === "result" && battle) {
     return (
-      <section className="panel">
+      <section>
         <style>{battleStyles}</style>
         <BattleResult
+          consumeXpAnimation={id => {
+            if (pendingXp.current !== id) return false;
+            pendingXp.current = null;
+            return true;
+          }}
+          error={actionError}
           view={battle}
           stats={stats}
           busy={busy}

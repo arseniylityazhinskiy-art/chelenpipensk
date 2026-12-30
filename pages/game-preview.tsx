@@ -10,7 +10,8 @@ import { CardFace } from "@/app/components/card-face";
 import { TeamPicker } from "@/app/components/battle/team-picker";
 import { BattleArena } from "@/app/components/battle/battle-arena";
 import { battleStyles } from "@/app/components/battle/battle-styles";
-import { localView } from "@/app/components/preview/local-match";
+import { BattleResult } from "@/app/components/battle/battle-result";
+import { localView, resultExample } from "@/app/components/preview/local-match";
 import { cards } from "@/lib/characters";
 import { createBattle, applyAction } from "@/lib/battle/v11/engine";
 import type { BattleState } from "@/lib/battle/v11/types";
@@ -94,10 +95,10 @@ export default function GamePreview() {
       <strong>Демо · Только просмотр</strong>
       <p>{note[1]}</p>
       <button onClick={() => navigate("home")}>На главную</button>
-    </section> : match ? match.status === "finished" ? <>
-      <h2>Бой завершён · {match.winner === "draw" ? "Ничья" : match.winner ? "Победил Б" : "Победил А"}</h2>
-      <button onClick={roster}>Новый бой</button>
-    </> : <>
+    </section> : match ? match.status === "finished" ?
+      <BattleResult demo view={localView(match)} stats={null} busy={false}
+        onAgain={()=>{roster();setMode("pve");}} onHub={roster} onHome={()=>navigate("home")}/>
+    : <>
       <p aria-live="polite">Вы играете за обе стороны. Сейчас ходит состав {match.activeUid && match.fighters[match.activeUid].side ? "Б" : "А"}.</p>
       <BattleArena view={localView(match)} busy={false} hint={null} error={error}
         onMove={(kind,target,allyTarget) => {
@@ -117,6 +118,14 @@ export default function GamePreview() {
       <section className={sections.hall}>
         <BattleHall preview busy={false} onChoose={setMode} />
         <div className={pack.stock}>
+          <h3>Финал боя · демо</h3>
+          <p>Тестовые бои за состав А. Без аккаунта, опыта и наград.</p>
+          {(["win","loss","draw"] as const).map(outcome=>
+            <button key={outcome} onClick={()=>{
+              setMatch(resultExample(outcome));
+              window.scrollTo(0,0);
+            }}>{outcome==="win" ? "Победа" : outcome==="loss" ? "Поражение" : "Ничья"}</button>
+          )}
           <h3>Практика эффектов</h3>
           <p>Выбери сцену и нажми «Способность». Для лечения выбери раненого союзника.</p>
           {scenes.map(scene=><button key={scene.name} onClick={()=>{

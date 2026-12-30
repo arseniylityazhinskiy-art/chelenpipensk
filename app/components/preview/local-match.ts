@@ -1,5 +1,5 @@
-import { abilityState, abilityTargetKind, activeFighter, allFighters, canAttack, cardOf,
-  effectiveAtk, effectiveSpd, legalTargets } from "@/lib/battle/v11/engine";
+import { applyAction, createBattle, abilityState, abilityTargetKind, activeFighter, allFighters, canAttack, cardOf,
+  effectiveAtk, effectiveSpd, legalTargets, summary } from "@/lib/battle/v11/engine";
 import type { BattleState } from "@/lib/battle/v11/types";
 import type { BattleView } from "@/lib/battle-client/types";
 
@@ -23,6 +23,7 @@ export function localView(state: BattleState): BattleView {
   const b = { id: "b", displayName: "Состав Б" };
   const side = actor?.side ?? 0;
   const actions = state.log.filter(entry => entry.type === "action").length;
+  const outcome = state.winner === 0 ? "win_a" : state.winner === 1 ? "win_b" : state.winner;
   return {
     id: "local", mode: "pvp", status: state.status, catalogVersion: "v1.1",
     turnNo: actions, actions, round: state.round, log: state.log,
@@ -37,7 +38,24 @@ export function localView(state: BattleState): BattleView {
         ally: legalTargets(state, actor, "ally").map(f => f.uid),
       },
     } : null,
-    outcome: null, summary: null, reward: null,
+    outcome, reward: null,
+    summary: state.status === "finished" ? { ...summary(state), actions, winner: outcome } : null,
     createdAt: "", expiresAt: "", finishedAt: null,
   };
+}
+
+// Rehearse the report using ordinary legal actions. Mirrored teams keep
+// their HP equal when both pass until the engine's round limit.
+export function resultExample(outcome: "win" | "loss" | "draw") {
+  const teamA = ["C005","C008","C011"];
+  const state = createBattle({ seed:"report", teamA,
+    teamB: outcome === "draw" ? teamA : ["C041","C054","C075"] });
+  while (state.status === "active") {
+    const actor = activeFighter(state)!;
+    const attack = outcome !== "draw" && actor.side === (outcome === "win" ? 0 : 1);
+    applyAction(state,actor.uid,attack
+      ? { kind:"attack", target:legalTargets(state,actor,"enemy")[0].uid }
+      : { kind:"pass" });
+  }
+  return state;
 }
