@@ -99,6 +99,7 @@ export function RecordView({stats,history,error,onRetry,onOpenBattle}:RecordProp
             <small>{row.modeLabel}{entry.opponent && <> · <bdi>{entry.opponent}</bdi></>}</small>
             {finished && entry.summary && <details>
               <summary>Сводка боя</summary>
+              {entry.packReward !== undefined && <small>Наборов получено: {entry.packReward}</small>}
               <small>Раундов: {entry.summary.rounds} · Действий: {entry.summary.actions}</small>
             </details>}
           </div>;

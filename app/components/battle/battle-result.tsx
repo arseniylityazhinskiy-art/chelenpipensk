@@ -90,6 +90,11 @@ export function BattleResult({ view, stats, busy, onAgain, onHub, onHome, demo, 
         </div>
       </div>}
 
+      {finished && view.packReward !== undefined &&
+        <strong data-pack-reward={view.packReward} role="status">
+          {demo && "Пример · "}{view.mode.toUpperCase()} · {view.packReward
+            ? `+${view.packReward} ${view.packReward === 1 ? "набор" : "набора"}` : "Без наборов"}
+        </strong>}
       {demo ? <small>Локальный бой · без наград и сохранения</small> :
         <div className={css.reward} role="status" aria-atomic="true">
           {reward && reward.amount > 0 ? <div className="xp" ref={award}>+{reward.amount} XP</div> :

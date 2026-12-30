@@ -182,26 +182,32 @@ export default function Home() {
   const [revealedCardId, setRevealedCardId] = useState<string | null>(null);
   const [collectionTab, setCollectionTab] = useState<"owned" | "catalog">("owned");
   const [collectionSort, setCollectionSort] = useState("rarity_desc");
+  const inBattle = screen === "battle";
+  const profileVersion = useRef(0);
   const refreshGameData = async () => {
+    const version = ++profileVersion.current;
     const response = await fetch("/api/game/profile", { credentials: "same-origin", cache: "no-store" });
     if (!response.ok) throw new Error("Не удалось загрузить игровой профиль с сервера.");
     const data = await response.json() as GameSnapshot;
+    if (version !== profileVersion.current) return;
     setSync("ready");
     setGameSnapshot(data);
     setGameError(null);
   };
   useEffect(() => {
-    if (authStatus !== "authenticated") return;
+    // Re-read the committed wallet on leaving battle, including after a reconnect.
+    if (authStatus !== "authenticated" || inBattle) return;
+    const version = ++profileVersion.current;
     let active = true;
     void fetch("/api/game/profile", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Не удалось загрузить игровой профиль с сервера.");
         return await response.json() as GameSnapshot;
       })
-      .then((data) => { if (active) { setSync("ready"); setGameSnapshot(data); setGameError(null); } })
-      .catch(() => { if (active) setGameError("Серверные данные игры сейчас недоступны."); });
+      .then((data) => { if (active && version === profileVersion.current) { setSync("ready"); setGameSnapshot(data); setGameError(null); } })
+      .catch(() => { if (active && version === profileVersion.current) setGameError("Серверные данные игры сейчас недоступны."); });
     return () => { active = false; };
-  }, [authStatus]);
+  }, [authStatus, inBattle]);
   useEffect(() => {
     if (authStatus !== "authenticated" || screen !== "team") return;
     let active = true;

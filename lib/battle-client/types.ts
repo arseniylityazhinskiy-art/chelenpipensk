@@ -115,6 +115,7 @@ export type BattleView = {
   turn: BattleTurn | null;
   outcome: BattleOutcomeKind | null;
   summary: BattleSummary | null;
+  packReward?: number;
   reward: BattleReward | null;
   log: BattleLogEntry[];
   createdAt: string;
@@ -134,6 +135,7 @@ export type BattleHistoryEntry = {
   createdAt: string;
   finishedAt: string | null;
   summary: BattleSummary | null;
+  packReward?: number;
 };
 
 export type BattleStats = {
