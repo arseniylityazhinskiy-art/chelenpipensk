@@ -5,7 +5,8 @@ import { TEAM_SIZE, toggleRosterCard } from "@/lib/battle-client/roster";
 import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/deck-rules";
 import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
 import pack from "@/app/components/pack-stage.module.css";
-import { CollectionHeader, CharacterList, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
+import { CollectionCatalog } from "@/app/components/collection-catalog";
+import { CollectionHeader, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 import Head from "next/head";
@@ -65,10 +66,9 @@ export default function GamePreview() {
   const [screen, setScreen] = useState<Screen>("home");
   const content = useSectionMotion(screen);
   const [detail, setDetail] = useState<typeof cards[number] | null>(null);
-  const [person, setPerson] = useState("");
+  const [album,setAlbum] = useState(()=>pool.map((card,i)=>({...card,quantity:i===0?2:1})));
   const [error, setError] = useState<string | null>(null);
   const [tab,setTab] = useState<"owned"|"catalog">("owned");
-  const [query,setQuery] = useState("");
   const [mode,setMode] = useState<Mode | null>(null);
   function navigate(next: Screen) {
     setScreen(next);
@@ -80,6 +80,12 @@ export default function GamePreview() {
   }
   const collection = () => navigate("collection");
   const roster = () => navigate("battle");
+  function renderCard(card:typeof cards[number],quantity:number) {
+    return <button key={card.id} onClick={()=>{setDetail(card);window.scrollTo(0,0);}}>
+      <CardFace id={card.id}/>
+      <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName} · ×{quantity}
+    </button>;
+  }
   return <main className={css.demo} lang="ru">
     <Head>
       <title>Карточки · Тестовая игра</title>
@@ -165,20 +171,26 @@ export default function GamePreview() {
       <p>{detail.ability.text}</p>
       <button onClick={collection}>К коллекции</button>
     </article> : <section className={sections.collection}>
-      <CollectionHeader stats={{totalCards:pool.length,uniqueCards:pool.length}} tab={tab}
-        onTab={next=>{setTab(next);setPerson("");}} />
-      {tab==="catalog" && !person ?
-        <CharacterList search={query} onSearch={setQuery} onPick={setPerson}/> :
-        <>
-        {person && <button className={sections.back} onClick={()=>setPerson("")}>← Персонажи</button>}
+      <div className={sections.controls}>
+        <p>Демо коллекции · Изменения только на этом экране, без наград.</p>
+        <button disabled={album.length===cards.length} onClick={()=>{
+          const next=cards.find(c=>!album.some(item=>item.id===c.id));
+          if (next) setAlbum([...album,{...next,quantity:1}]);
+          setTab("catalog");
+        }}>Раскрыть карту</button>{" "}
+        <button onClick={()=>{setTab("catalog");setAlbum([]);}}>Пустая</button>{" "}
+        <button onClick={()=>{setTab("catalog");setAlbum(cards.map(c=>({...c,quantity:1})));}}>Полная</button>{" "}
+        <button onClick={()=>{setTab("catalog");setAlbum(pool.map((c,i)=>({...c,quantity:i===0?2:1})));}}>Смешанная</button>
+      </div>
+      <CollectionHeader stats={{totalCards:album.reduce((n,c)=>n+c.quantity,0),uniqueCards:album.length}} tab={tab}
+        onTab={setTab} />
+      {tab==="catalog" ?
+        <CollectionCatalog key={album.length} gridClass={css.grid} stock={album}
+          onFilter={()=>setDetail(null)} renderCard={renderCard}/> :
         <section className={css.grid}>
-        {(tab==="owned" ? pool : cards.filter(c=>c.characterName===person)).map(c =>
-          <button key={c.id} onClick={() => {setDetail(c); window.scrollTo(0,0);}}>
-            <CardFace id={c.id} />
-            <strong>{c.name}</strong><br />{c.characterName} · {c.rarityName}
-          </button>)}
-        </section>
-        </>}
+          {!album.length && <p>Коллекция пока пуста</p>}
+          {album.map(c=>renderCard(c,c.quantity))}
+        </section>}
     </section>}
     </>}
     </div>

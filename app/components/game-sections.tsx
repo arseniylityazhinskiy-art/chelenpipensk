@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { cards, initialCharacters, rarities } from "@/lib/characters";
-import { CardFace } from "./card-face";
+import { cards, rarities } from "@/lib/characters";
 import s from "./game-sections.module.css";
 
 export function RarityGuide() {
@@ -30,36 +29,11 @@ export function CollectionHeader({stats, tab, onTab, error}: {
         <span>Уникальных <b>{stats.uniqueCards}/{cards.length}</b></span>
       </div>
       <progress aria-label="Уникальные карточки" max={cards.length} value={stats.uniqueCards}/>
-    </> : "Данные загружаются с сервера"}
+    </> : !error && "Данные загружаются с сервера"}
     {error && <p role="status">{error}</p>}
     <div className={s.switcher} role="group" aria-label="Раздел коллекции">
       <button aria-pressed={tab==="owned"} onClick={()=>onTab("owned")}>Мои карточки</button>
       <button aria-pressed={tab==="catalog"} onClick={()=>onTab("catalog")}>Каталог</button>
-    </div>
-  </div>;
-}
-
-export function CharacterList({search,onSearch,onPick}: {
-  search:string; onSearch:(value:string)=>void; onPick:(name:string)=>void;
-}) {
-  const names = initialCharacters.filter(name => name.toLowerCase().includes(search.toLowerCase()));
-  return <div className={s.controls}>
-    <label className={s.search}>
-      <svg aria-hidden viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-      <input type="search" aria-label="Найти персонажа" placeholder="Найти персонажа…" value={search}
-        onChange={e=>onSearch(e.target.value)} />
-    </label>
-    <div className={s.summary}><b>Персонажи</b><span role="status">{names.length} из {initialCharacters.length}</span></div>
-    {!names.length && <p>Попробуй другое имя или фамилию.</p>}
-    <div className={s.people}>
-      {names.map(name => {
-        const roster = cards.filter(c => c.characterName===name);
-        return <button className="person" key={name} onClick={()=>onPick(name)}>
-          <span>{roster.length > 0 && <CardFace id={roster[0].id} mode="portrait"/>}</span>
-          <span><b>{name}</b><small>Карточек · {roster.length}</small></span>
-          <span aria-hidden>›</span>
-        </button>;
-      })}
     </div>
   </div>;
 }

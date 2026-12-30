@@ -5,7 +5,8 @@ import pack from "./components/pack-stage.module.css";
 import { CardFace } from "@/app/components/card-face";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CollectionHeader, CharacterList, RarityGuide } from "@/app/components/game-sections";
+import { CollectionCatalog } from "./components/collection-catalog";
+import { CollectionHeader, RarityGuide } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
 import { rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
@@ -18,6 +19,7 @@ import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 
 type GameSnapshot = {
+  player: {telegramId:string};
   packCount: number;
   collection: { totalCards: number; uniqueCards: number; progress: number; cards: (typeof cards[number] & { quantity: number })[] };
 };
@@ -164,8 +166,7 @@ export default function Home() {
   const [screen, setScreen] = useState<Screen>("home");
   const content = useSectionMotion(screen);
   const [rarityFilter, setRarityFilter] = useState("Все");
-  const [search, setSearch] = useState("");
-  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [sync,setSync] = useState<"ready"|"loading"|"failed">("ready");
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [gameSnapshot, setGameSnapshot] = useState<GameSnapshot | null>(null);
   const [gameError, setGameError] = useState<string | null>(null);
@@ -175,7 +176,7 @@ export default function Home() {
   const [deckReloadKey, setDeckReloadKey] = useState(0);
   const [isOpeningPack, setIsOpeningPack] = useState(false);
   const pendingRequestId = useRef<string | null>(null);
-  const visibleSnapshot = authStatus === "authenticated" ? gameSnapshot : null;
+  const visibleSnapshot = authStatus === "authenticated" && player && gameSnapshot?.player.telegramId===player.telegramId ? gameSnapshot : null;
   const packCount = visibleSnapshot?.packCount ?? 0;
   const ownedCollection = visibleSnapshot?.collection.cards.filter((card) => card.quantity > 0) ?? EMPTY_OWNED_CARDS;
   const [revealedCardId, setRevealedCardId] = useState<string | null>(null);
@@ -185,6 +186,7 @@ export default function Home() {
     const response = await fetch("/api/game/profile", { credentials: "same-origin", cache: "no-store" });
     if (!response.ok) throw new Error("Не удалось загрузить игровой профиль с сервера.");
     const data = await response.json() as GameSnapshot;
+    setSync("ready");
     setGameSnapshot(data);
     setGameError(null);
   };
@@ -196,7 +198,7 @@ export default function Home() {
         if (!response.ok) throw new Error("Не удалось загрузить игровой профиль с сервера.");
         return await response.json() as GameSnapshot;
       })
-      .then((data) => { if (active) { setGameSnapshot(data); setGameError(null); } })
+      .then((data) => { if (active) { setSync("ready"); setGameSnapshot(data); setGameError(null); } })
       .catch(() => { if (active) setGameError("Серверные данные игры сейчас недоступны."); });
     return () => { active = false; };
   }, [authStatus]);
@@ -212,13 +214,6 @@ export default function Home() {
       .catch(() => { if (active) setDeckError("Колода сейчас недоступна. Попробуй загрузить раздел ещё раз."); });
     return () => { active = false; };
   }, [authStatus, screen, deckReloadKey]);
-  const selectedCharacterCards = useMemo(() => {
-  if (!selectedCharacter) return [];
-
-  return cards.filter(
-    (card) => card.characterName === selectedCharacter
-  );
-}, [selectedCharacter]);
 const ownedCards = ownedCollection;
 const filteredOwnedCards = useMemo(() => {
   if (rarityFilter === "Все") return ownedCards;
@@ -248,9 +243,9 @@ const sortedOwnedCards = useMemo(() => {
     return rarityOrder[b.rarity] - rarityOrder[a.rarity];
   });
 }, [filteredOwnedCards, collectionSort]);
-const selectedCard = cards.find(
+const selectedCard = ownedCollection.some(item=>item.id===selectedCardId) ? cards.find(
   (card) => card.id === selectedCardId
-) ?? null;
+) ?? null : null;
 const handleOpenPack = async () => {
   if (packCount <= 0 || isOpeningPack || authStatus !== "authenticated") return;
   pendingRequestId.current ??= crypto.randomUUID();
@@ -279,7 +274,9 @@ const handleOpenPack = async () => {
     const result = await response.json() as { card: { id: string }; packCount: number };
     pendingRequestId.current = null;
     setRevealedCardId(result.card.id);
-    await refreshGameData();
+    setSync("loading");
+    try { await refreshGameData(); }
+    catch (error) { setSync("failed"); throw error; }
   } catch (error) {
     setGameError(error instanceof Error ? error.message : "Не удалось открыть набор.");
   } finally {
@@ -323,7 +320,7 @@ const handleOpenPack = async () => {
   };
   const openScreen = (next: Screen) => {
     setScreen(next);
-    setSelectedCharacter(null);
+    setSelectedCardId(null);
     if (next === "team") { setDeckSnapshot(null); setDeckError(null); setDeckReloadKey((key) => key + 1); }
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
@@ -363,16 +360,24 @@ const handleOpenPack = async () => {
             
 {screen === "collection" && (
   <section className={sections.collection}>
-    <CollectionHeader stats={visibleSnapshot?.collection} tab={collectionTab} error={gameError}
+    <CollectionHeader stats={visibleSnapshot?.collection} tab={collectionTab} error={authStatus==="authenticated" ? gameError :
+        authStatus==="checking" ? "Проверяем сессию…" : "Открой игру в Telegram, чтобы увидеть коллекцию."}
       onTab={tab => {
         setCollectionTab(tab);
-        setSelectedCharacter(null);
         setSelectedCardId(null);
       }} />
 
-    {collectionTab === "owned" ? (
+    {sync==="loading" && <p role="status">Обновляем коллекцию…</p>}
+    {authStatus==="authenticated" && (sync==="failed" || (!visibleSnapshot && gameError)) &&
+      <button className={sections.back} onClick={async()=>{
+        setSync("loading");
+        setGameError(null);
+        try { await refreshGameData(); }
+        catch { setSync("failed"); setGameError("Не удалось загрузить коллекцию."); }
+      }}>Обновить коллекцию</button>}
+    {visibleSnapshot && (collectionTab === "owned" ? (
       <>
-        {ownedCards.length === 0 ? (
+        {ownedCards.length === 0 ? sync!=="ready" ? null : (
           <div className="empty">
             <strong>Коллекция пока пуста</strong>
             Карточки выпадают из наборов: открой первый набор, чтобы получить бойцов.
@@ -453,40 +458,13 @@ const handleOpenPack = async () => {
         )}
       </>
     ) : (
-      <>
-        {selectedCharacter ? (
-          <>
-            <div className="panel-head">
-              <div className="detail-title">
-                <div className="player-avatar">
-                  {selectedCharacter.split(" ").map(p => p[0]).slice(0, 2).join("")}
-                </div>
-                <div>
-                  <h2>{selectedCharacter}</h2>
-                  <span className="muted">Пять вариантов редкости</span>
-                </div>
-              </div>
-
-              <button
-                className="btn"
-                onClick={() => {
-                  setSelectedCharacter(null);
-                  setSelectedCardId(null);
-                }}
-              >
-                Назад к списку
-              </button>
-            </div>
-
-            <div className="card-grid">
-              {selectedCharacterCards.map(card => {
-                const color = getRarityColor(card.rarity);
-
-                return (
+      <CollectionCatalog stock={visibleSnapshot.collection.cards} gridClass="card-grid"
+        stale={sync!=="ready"} onFilter={()=>setSelectedCardId(null)}
+        renderCard={card=>(
                   <button
                     key={card.id}
                     className={`game-card ${selectedCardId === card.id ? "selected" : ""}`}
-                    style={{ borderColor: color }}
+                    style={{ borderColor: getRarityColor(card.rarity) }}
                     aria-pressed={selectedCardId === card.id}
                     onClick={() => {
                       setSelectedCardId(card.id);
@@ -498,18 +476,8 @@ const handleOpenPack = async () => {
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
                   </button>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <CharacterList search={search} onSearch={setSearch} onPick={name => {
-            setSelectedCharacter(name);
-            setSelectedCardId(null);
-          }}/>
-        )}
-      </>
-    )}
+        )}/>
+    ))}
 
     {selectedCard && (
       <div className="card-ability" id="card-detail" tabIndex={-1}>
