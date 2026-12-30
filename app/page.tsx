@@ -12,6 +12,7 @@ import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
 import { DeckEditor } from "@/app/components/battle/deck-editor";
 import { BattlePanel } from "@/app/components/battle/battle-panel";
+import { Friends, Profile } from "./components/social";
 import { ProfileBattles } from "@/app/components/battle/profile-battles";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
@@ -159,7 +160,7 @@ h2 { font-size:23px;margin:6px 0 0; }
 `;
 
 export default function Home() {
-  const { status: authStatus, player } = useTelegramAuth();
+  const { status: authStatus, player, logout } = useTelegramAuth();
   const [screen, setScreen] = useState<Screen>("home");
   const content = useSectionMotion(screen);
   const [rarityFilter, setRarityFilter] = useState("Все");
@@ -354,7 +355,7 @@ const handleOpenPack = async () => {
 
         {screen !== "home" && (
           <>
-            <div className={screen === "collection" || screen === "battle" || screen === "packs" || screen === "team" ? sections.heading : "section-head"}>
+            <div className={sections.heading}>
               <div><div className="kicker">ЧЛЕНПИПЕНСК</div><h2>{title[screen]}</h2></div>
               <button className="btn" onClick={() => openScreen("home")}>← На главную</button>
             </div>
@@ -592,21 +593,17 @@ const handleOpenPack = async () => {
             {screen === "battle" && (
               <BattlePanel onExit={() => openScreen("home")} onOpenDeck={() => openScreen("team")} />
             )}
-            {screen === "friends" && <section className="panel"><div className="empty"><strong>Раздел в разработке</strong>Здесь появятся друзья и приглашения. Пока соперника можно позвать ссылкой из боя.</div></section>}
+            {screen === "friends" && <Friends onOpenBattle={()=>openScreen("battle")}/>}
             {screen === "profile" && (
-              <section className="panel">
-                <div className="empty">
-                  <strong>Профиль игрока</strong>
-                  <TelegramAuthPanel />
-                  {player && visibleSnapshot && (
-                    <div className="muted" style={{ marginTop: 14 }}>
-                      <p>Наборы: {visibleSnapshot.packCount}</p>
-                      <p>Коллекция: {visibleSnapshot.collection.totalCards} карточек, {visibleSnapshot.collection.progress}/80 уникальных</p>
-                    </div>
-                  )}
-                  <ProfileBattles onOpenBattle={() => openScreen("battle")} />
-                </div>
-              </section>
+              <Profile person={authStatus==="authenticated" ? player : null}
+                onLogout={authStatus==="authenticated" ? logout : undefined}>
+                {authStatus==="authenticated" && player ? <>
+                  {visibleSnapshot ? <small>Наборы: {visibleSnapshot.packCount} · Коллекция: {visibleSnapshot.collection.totalCards} карточек,
+                    {" "}{visibleSnapshot.collection.progress}/{cards.length} уникальных</small>
+                    : <p role="status">{gameError || "Загружаем коллекцию…"}</p>}
+                  <ProfileBattles key={player.telegramId} onOpenBattle={() => openScreen("battle")} />
+                </> : <TelegramAuthPanel/>}
+              </Profile>
             )}
           </>
         )}

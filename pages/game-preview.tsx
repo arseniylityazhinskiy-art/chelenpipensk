@@ -1,3 +1,5 @@
+import { Friends, Profile, RecordView } from "@/app/components/social";
+import type { BattleHistoryEntry } from "@/lib/battle-client/types";
 import { DeckEditor } from "@/app/components/battle/deck-editor";
 import { TEAM_SIZE, toggleRosterCard } from "@/lib/battle-client/roster";
 import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/deck-rules";
@@ -78,11 +80,6 @@ export default function GamePreview() {
   }
   const collection = () => navigate("collection");
   const roster = () => navigate("battle");
-  const notes = {
-    friends: ["Друзья", "Приглашения в демо недоступны. В локальном бою вы управляете обеими командами."],
-    profile: ["Профиль", "Это демо без аккаунта. Личные данные и награды здесь недоступны."],
-  };
-  const note = screen === "team" || screen === "packs" || screen === "home" || screen === "collection" || screen === "battle" ? null : notes[screen];
   return <main className={css.demo} lang="ru">
     <Head>
       <title>Карточки · Тестовая игра</title>
@@ -110,12 +107,10 @@ export default function GamePreview() {
           setRosterCards(current=>current.some(c=>c.id===id) ? current : [...current,card]);
         }
       }}/>
-    </> : screen==="packs" ? <DemoPacks/> : note ? <section className={css.note}>
-      <h2>{note[0]}</h2>
-      <strong>Демо · Только просмотр</strong>
-      <p>{note[1]}</p>
-      <button onClick={() => navigate("home")}>На главную</button>
-    </section> : match ? match.status === "finished" ?
+    </> : screen==="packs" ? <DemoPacks/>
+    : screen==="friends" ? <Friends demo onOpenBattle={roster}/>
+    : screen==="profile" ? <DemoRecord onBattle={roster}/>
+    : match ? match.status === "finished" ?
       <BattleResult demo view={localView(match)} stats={null} busy={false}
         onAgain={()=>{roster();setMode("pve");}} onHub={roster} onHome={()=>navigate("home")}/>
     : <>
@@ -189,4 +184,33 @@ export default function GamePreview() {
     </div>
     <GameNavigation screen={screen} onOpen={navigate} />
   </main>;
+}
+
+const sample: BattleHistoryEntry[] = Array.from({length:12},(_,i)=>{
+  const date = new Date(Date.UTC(2026,0,20-i,12)).toISOString();
+  const outcome = (["win_a","win_b","draw"] as const)[i%3];
+  return {
+    id:String(i), side:0, mode:i%2?"pvp":"pve", status:"finished", outcome,
+    opponent:i%2?"ИскательницаЗабытыхСозвездий":null, createdAt:date, finishedAt:date,
+    summary:i===1 ? {winner:outcome, rounds:3, actions:9, endedBy:"timeout", deaths:0, hpLeft:[44,51]} : null
+  };
+});
+
+function DemoRecord({onBattle}:{onBattle:()=>void}) {
+  const [state,setState]=useState("Матчи");
+  const empty=state==="Пусто";
+  const ready=empty || state==="Матчи";
+  const count=empty?0:sample.length;
+  return <Profile person={{displayName:"Хранитель Северных Ворот"}}>
+    <small>Демо · Вымышленные матчи и XP. Ничего не начисляется.</small>
+    <div role="group" aria-label="Примеры профиля">
+      {["Матчи","Пусто","Загрузка","Ошибка"].map(label=>
+        <button key={label} aria-pressed={state===label} onClick={()=>setState(label)}>{label}</button>)}
+    </div>
+    <RecordView key={state} onOpenBattle={onBattle} onRetry={()=>setState("Матчи")}
+      error={state==="Ошибка"?"Демо · Не удалось загрузить профиль":null}
+      stats={ready?{xp:empty?0:240,xpToday:0,dailyCap:300,
+        battles:{total:count,wins:count/3,losses:count/3,draws:count/3,pve:count/2,pvp:count/2,unfinished:0}}:null}
+      history={ready?(empty?[]:sample):null}/>
+  </Profile>;
 }
