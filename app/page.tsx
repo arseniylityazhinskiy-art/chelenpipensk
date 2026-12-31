@@ -18,6 +18,7 @@ import { BattlePanel } from "@/app/components/battle/battle-panel";
 import { Friends, Profile } from "./components/social";
 import { ProfileBattles } from "@/app/components/battle/profile-battles";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
+import { Tutorial } from "@/app/components/tutorial";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 
 type GameSnapshot = {
@@ -362,6 +363,7 @@ const handleOpenPack = async () => {
       <style>{styles}</style>
       <div className="wrap">
         <GameHeader accountLabel={accountLabel} onOpen={openScreen} />
+        {authStatus==="authenticated" && player && <Tutorial key={player.telegramId} account={player.telegramId} home={screen==="home"} profile={screen==="profile"}/>}
         <div ref={content}>
         {screen === "home" && <GameHome onOpen={openScreen} />}
 

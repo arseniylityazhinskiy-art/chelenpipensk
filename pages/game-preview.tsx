@@ -9,6 +9,7 @@ import { CollectionCatalog } from "@/app/components/collection-catalog";
 import { CopyCount, Crafting, CraftStatus } from "@/app/components/crafting";
 import { CollectionHeader, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
+import { Tutorial } from "@/app/components/tutorial";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 import Head from "next/head";
 import type { GetServerSideProps } from "next";
@@ -109,6 +110,7 @@ export default function GamePreview() {
     <style>{battleStyles}</style>
     <GameHeader accountLabel="Профиль · демо" onOpen={navigate} />
     <div className={css.banner}>Тестовый режим · Без аккаунта, сохранения и наград</div>
+    <Tutorial home={screen==="home"} profile={screen==="profile"}/>
     <div ref={content}>
     {screen === "home" ? <><GameHome preview onOpen={navigate} /><RarityGuide /></> : <>
       <div className={css.tabs} role="group" aria-label="Режимы демо">
