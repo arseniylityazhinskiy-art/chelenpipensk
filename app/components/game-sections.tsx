@@ -1,4 +1,4 @@
-import { miniAppUrl } from "@/lib/battle-client/invite";
+import { privateInvitesEnabled } from "@/lib/battle-client/invite";
 import type { ReactNode } from "react";
 import { cards, rarities } from "@/lib/characters";
 import s from "./game-sections.module.css";
@@ -64,8 +64,8 @@ export function BattleHall({stats,busy,onChoose,children,preview=false}: {
     </div>
     <div className={s.choice}>
       <h3><svg aria-hidden viewBox="0 0 32 32"><path d="M22 21 4 3l1 6 14 14m-1 2 7-7m-4 3 8 8M10 21 28 3l-1 6-14 14m1 2-7-7m4 3-8 8"/></svg>PvP с другом</h3>
-      <small>{preview ? "Приглашения работают только в этой тренировке." : "Создать вызов — открытый поиск. Для закрытого боя выбери приглашение по ссылке."}</small>
-      {(preview || miniAppUrl()) && <button type="button" disabled={busy} onClick={()=>onChoose("pvpFriend")}>
+      <small>{preview ? "Приглашения работают только в этой тренировке." : privateInvitesEnabled() ? "Создать вызов — открытый поиск. Для закрытого боя выбери приглашение по ссылке." : "Открытый вызов может принять любой игрок через поиск."}</small>
+      {(preview || privateInvitesEnabled()) && <button type="button" disabled={busy} onClick={()=>onChoose("pvpFriend")}>
         <b>Вызвать друга</b><span>10 мин</span>
       </button>}
       <div className={s.actions}>

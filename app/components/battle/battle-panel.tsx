@@ -1,6 +1,6 @@
 "use client";
 
-import { inviteLabels } from "@/lib/battle-client/invite";
+import { inviteLabels, privateInvitesEnabled } from "@/lib/battle-client/invite";
 import { BattleHall } from "../game-sections";
 import sections from "../game-sections.module.css";
 import { useEffect, useRef } from "react";
@@ -93,13 +93,13 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
   // Ссылку из адресной строки убираем после разбора: обновление страницы не
   // должно снова предлагать принять уже принятое приглашение.
   useEffect(() => {
-    if (!inviteId || typeof window === "undefined") return;
+    if (authStatus !== "authenticated" || !inviteId || typeof window === "undefined") return;
     const url = new URL(window.location.href);
     if (url.searchParams.has("battle")) {
       url.searchParams.delete("battle");
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     }
-  }, [inviteId]);
+  }, [inviteId, authStatus]);
 
   if (authStatus !== "authenticated") {
     return (
@@ -211,7 +211,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           view={battle}
           stats={stats}
           busy={busy}
-          onAgain={() => void again()}
+          onAgain={battle.isPrivate && !privateInvitesEnabled() ? clearBattle : () => void again()}
           onHub={clearBattle}
           onHome={onExit}
         />
