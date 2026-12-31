@@ -124,7 +124,14 @@ export type BattleView = {
   finishedAt: string | null;
 };
 
-export type BattlePayload = { battle: BattleView; replayed?: boolean };
+/** Public state immediately before one committed AI decision. Never sent on GET. */
+export type ComputerStep = Pick<BattleView, "turnNo" | "round" | "actions" | "teams" | "log"> & {
+  turn: BattleTurn;
+  kind: BattleActionKind;
+  targets: string[];
+};
+
+export type BattlePayload = { battle: BattleView; replayed?: boolean; computerSteps?: ComputerStep[] };
 
 export type BattleHistoryEntry = {
   id: string;

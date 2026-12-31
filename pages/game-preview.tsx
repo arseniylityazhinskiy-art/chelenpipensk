@@ -20,7 +20,8 @@ import { TeamPicker } from "@/app/components/battle/team-picker";
 import { BattleArena } from "@/app/components/battle/battle-arena";
 import { battleStyles } from "@/app/components/battle/battle-styles";
 import { BattleResult } from "@/app/components/battle/battle-result";
-import { localView, resultExample } from "@/app/components/preview/local-match";
+import { useComputerPlayback } from "@/app/components/battle/computer-playback";
+import { computerExample, localView, resultExample } from "@/app/components/preview/local-match";
 import { cards } from "@/lib/characters";
 import { createBattle, applyAction } from "@/lib/battle/v11/engine";
 import type { BattleState } from "@/lib/battle/v11/types";
@@ -60,7 +61,7 @@ function practice(scene:typeof scenes[number]) {
 
 export default function GamePreview() {
   const [team, setTeam] = useState<DeckCard[]>([]);
-  const [rosterCards, setRosterCards] = useState(pool);
+  const [rosterCards, setRosterCards] = useState(()=>pool.slice(0,DECK_MINIMUM_SIZE));
   const deck = {
     cards:rosterCards.map((card,index)=>({...card,position:index+1})), collection:collectionCards,
     count:rosterCards.length, minimumSize:DECK_MINIMUM_SIZE, maximumSize:DECK_MAXIMUM_SIZE,
@@ -77,7 +78,17 @@ export default function GamePreview() {
   const [host,setHost] = useState<string[]>([]);
   const [invitation,setInvitation] = useState<keyof typeof inviteLabels | "choose">("own");
   const [mode,setMode] = useState<Mode | null>(null);
+  const [computer, setComputer] = useState<ReturnType<typeof localView> | null>(null);
+  const { playback, play, skip } = useComputerPlayback(computer);
+  function showComputer() {
+    navigate("battle");
+    const payload = computerExample();
+    setComputer(payload.battle);
+    play(payload, 1);
+  }
   function navigate(next: Screen) {
+    skip();
+    setComputer(null);
     setScreen(next);
     setMode(null);
     setHost([]);
@@ -113,7 +124,20 @@ export default function GamePreview() {
     <div className={css.banner}>Тестовый режим · Без аккаунта, сохранения и наград</div>
     <Tutorial home={screen==="home"} profile={screen==="profile"}/>
     <div ref={content}>
-    {screen === "home" ? <><GameHome preview onOpen={navigate} /><RarityGuide /></> : <>
+    {computer ? <>
+      <div className={css.tabs}>
+        <button onClick={showComputer}>Повторить показ</button>
+        <button onClick={()=>navigate("home")}>На главную</button>
+      </div>
+      <p>Ходы ИИ · Вы пропустили ход. Следите за подсветкой целей.</p>
+      {playback ? <BattleArena view={playback.view} playback={playback} onSkip={skip}
+        busy hint={null} error={null} onMove={()=>{}} onRefresh={skip} onResign={roster}/>
+        : <BattleResult demo view={computer} stats={null} busy={false}
+            onAgain={showComputer} onHub={roster} onHome={()=>navigate("home")}/>}
+    </> : screen === "home" ? <><div className={css.tabs}>
+      <button onClick={showComputer}>Ходы ИИ</button>
+      <button onClick={roster}>Состав и бой</button>
+    </div><GameHome preview onOpen={navigate} /><RarityGuide /></> : <>
       <div className={css.tabs} role="group" aria-label="Режимы демо">
         <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
         <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
@@ -121,7 +145,7 @@ export default function GamePreview() {
     {screen==="team" ? <>
       <h2>Моя колода · демо</h2>
       <p>Изменения действуют до перезагрузки. Удалённая карта покидает и тестовую тройку.</p>
-      <DeckEditor deck={deck} onBattle={roster} onChange={(method,id)=>{
+      <DeckEditor deck={deck} onCollection={collection} onBattle={roster} onChange={(method,id)=>{
         const card=pool.find(c=>c.id===id);
         if (!card) return;
         if (method==="DELETE") {
@@ -157,6 +181,7 @@ export default function GamePreview() {
         onRefresh={() => setError(null)} onResign={roster} />
     </> : screen === "battle" ? !mode ?
       <section className={sections.hall}>
+        <div className={css.tabs}><button onClick={showComputer}>Ходы ИИ</button><button onClick={()=>navigate("team")}>Моя колода</button></div>
         <BattleHall preview busy={false} onChoose={setMode} />
         <div className={pack.stock}>
           <h3>Финал боя · демо</h3>

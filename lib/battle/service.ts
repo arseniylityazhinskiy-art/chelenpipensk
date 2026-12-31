@@ -7,6 +7,8 @@ import { getPool } from "@/lib/db";
 import type { CurrentPlayer } from "@/lib/auth/session";
 import type {
   BattleAbility,
+  BattlePayload,
+  ComputerStep,
   BattleFighter,
   BattleHistoryEntry,
   BattleIntent,
@@ -132,7 +134,7 @@ export class BattleIntegrityError extends Error {
 
 export type BattlePlayerView = { id: string; displayName: string };
 
-export type BattlePayload = { battle: BattleView; replayed?: boolean };
+export type { BattlePayload } from "@/lib/battle-client/types";
 
 export type CreateBattleInput = { mode: BattleMode; cards: string[] };
 export type JoinBattleInput = { cards: string[]; sessionId?: string };
@@ -972,20 +974,37 @@ async function createBattleRow(
  * Ходы компьютера до возврата очереди игроку. Каждое действие ИИ попадает в
  * журнал: без этого партию нельзя восстановить один в один.
  */
+// A concurrent request may advance the battle between COMMIT and loadBattle.
+// Never attach a partial sequence to an unrelated final snapshot.
+async function withComputerSteps(
+  loaded: Promise<BattlePayload>, steps: ComputerStep[],
+): Promise<BattlePayload> {
+  const result = await loaded;
+  const last = steps.at(-1);
+  if (!last || last.turnNo + 1 !== result.battle.turnNo ||
+      !["active", "finished"].includes(result.battle.status)) return result;
+  return { ...result, computerSteps: steps };
+}
+
 async function playComputer(
   client: PoolClient,
   sessionId: string,
   state: BattleState,
   turnNo: number,
+  steps: ComputerStep[],
 ): Promise<{ state: BattleState; turnNo: number }> {
-  let current = state;
+  const current = state;
   let turns = turnNo;
+  const team = (side: number) => Object.values(state.fighters).filter(f => f.side === side).map(f => f.cardId);
+  const a = team(0), b = team(1);
 
   for (let guard = 0; guard < MAX_COMPUTER_ACTIONS; guard += 1) {
     if (current.status !== "active" || !current.activeUid) break;
     const actor = current.fighters[current.activeUid];
     if (!actor || actor.side !== 1) break;
     const uid = current.activeUid;
+    const before = snapshotOf(current, a, b);
+    const offset = current.log.length;
     let action: BattleAction;
     try {
       action = chooseAiAction(current, uid);
@@ -994,6 +1013,19 @@ async function playComputer(
       action = { kind: "pass" };
       applyAction(current, uid, action);
     }
+    // Do not mark the next actor's poison/burn ticks as targets of this action.
+    const targets = new Set<string>();
+    if (action.kind === "defend") targets.add(uid);
+    if ("target" in action && action.target) targets.add(action.target);
+    if (action.kind === "ability" && action.allyTarget) targets.add(action.allyTarget);
+    for (const event of current.log.slice(offset)) {
+      if (event.type === "turn-end" || event.type === "turn-start") break;
+      if (event.target) targets.add(event.target);
+    }
+    if (before.turn) steps.push({
+      turnNo: turns, kind: action.kind, targets: [...targets], turn: before.turn,
+      teams: before.teams, round: before.round, actions: before.actions, log: before.log,
+    });
     turns += 1;
     await insertAction(client, sessionId, turns, 1, randomUUID(), uid, action);
   }
@@ -1032,11 +1064,12 @@ export async function createBattle(
     const teamA = await resolveTeam(client, player.id, cardIds);
     const sessionId = await createBattleRow(client, player.id, mode, teamA, isPrivate);
 
+    const steps: ComputerStep[] = [];
     if (mode === "pve") {
       const created = (await loadSessionRow(client, sessionId)) as SessionRow;
       const teamB = cardIdsOf(created.teamB);
       const state = createEngineBattle({ seed: created.seed, teamA, teamB });
-      const played = await playComputer(client, sessionId, state, 0);
+      const played = await playComputer(client, sessionId, state, 0, steps);
       if (played.state.status === "finished") {
         await finishSession(client, created, played.turnNo, played.state);
       } else if (played.turnNo > 0) {
@@ -1046,7 +1079,7 @@ export async function createBattle(
 
     await client.query("COMMIT");
     committed = true;
-    return loadBattle(pool, player.id, sessionId);
+    return withComputerSteps(loadBattle(pool, player.id, sessionId), steps);
   } catch (error) {
     if (!committed) await client.query("ROLLBACK").catch(() => {});
     if (typeof error === "object" && error !== null && (error as { code?: string }).code === "23505") {
@@ -1283,10 +1316,11 @@ export async function submitMove(
     activationOnly = false;
     await insertAction(client, sessionId, actions.length + 1, side, requestId, uid, action, clock);
 
+    const steps: ComputerStep[] = [];
     let final = state;
     let turnNo = actions.length + 1;
     if (row.mode === "pve") {
-      const played = await playComputer(client, sessionId, final, turnNo);
+      const played = await playComputer(client, sessionId, final, turnNo, steps);
       final = played.state;
       turnNo = played.turnNo;
     }
@@ -1299,7 +1333,7 @@ export async function submitMove(
     }
 
     await commit();
-    return loadBattle(pool, player.id, sessionId);
+    return withComputerSteps(loadBattle(pool, player.id, sessionId), steps);
   } catch (error) {
     if (!committed && activationOnly && error instanceof BattleError) await commit();
     if (!committed) await client.query("ROLLBACK").catch(() => {});

@@ -6,9 +6,12 @@ import type { BattleActionKind, BattleView } from "@/lib/battle-client/types";
 import { cards } from "@/lib/characters";
 import { useFeedback } from "./feedback-view";
 import { FighterCard } from "./fighter-card";
+import type { ComputerFrame } from "./computer-playback";
 import { BattleLog } from "./battle-log";
 
 type BattleArenaProps = {
+  playback?: ComputerFrame | null;
+  onSkip?: () => void;
   stale?: boolean;
   needsSync?: boolean;
   view: BattleView;
@@ -58,11 +61,11 @@ function Countdown({ clock, side }: { clock: NonNullable<BattleView["clock"]>; s
 export function BattleArena(props: BattleArenaProps) {
   const { view } = props;
   const model = useMemo(() => arenaModel(view), [view]);
-  const arena = useFeedback(view, !!props.stale || !!props.error);
-  return <ArenaTurn arena={arena} key={model.selectionKey} {...props} model={model} />;
+  const arena = useFeedback(view, !!props.stale || !!props.error, !!props.playback);
+  return <ArenaTurn arena={arena} key={props.playback ? view.id : model.selectionKey} {...props} model={model} />;
 }
 
-function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, onMove, onResign, onRefresh, model }:
+function ArenaTurn({ playback, onSkip, arena, view, busy: externalBusy, needsSync, error, hint, onMove, onResign, onRefresh, model }:
   BattleArenaProps & { arena: ReturnType<typeof useFeedback>; model: ReturnType<typeof arenaModel> }) {
   const names = useMemo(() => fighterNames(view), [view]);
   const [active, setSelection] = useState<Pending>(initial);
@@ -76,7 +79,8 @@ function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, on
 
   // Local to this selectionKey. A new turn never inherits the old highlights.
   const [submitted, setSubmitted] = useState<string[]>([]);
-  const chosen = (uid: string) => sending ? submitted.includes(uid) : active.target === uid;
+  const acting = playback?.step.turn.actorUid ?? model.activeUid;
+  const chosen = (uid: string) => playback ? playback.step.targets.includes(uid) : sending ? submitted.includes(uid) : active.target === uid;
 
   const send = async (kind: BattleActionKind, target?: string) => {
     if (locked.current || busy || !model.myTurn || !model.actionsEnabled[kind].enabled) return;
@@ -119,17 +123,17 @@ function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, on
   const ability = cards.find(card => card.id === actor?.cardId)?.ability;
 
   return (
-    <div ref={arena} className="bt bt-arena">
+    <div ref={arena} className="bt bt-arena" data-computer={playback ? "playing" : undefined}>
       <div className="bt-card bt-arena-head">
         <div className="bt-round">
           <div className="bt-kicker">{model.modeLabel}</div>
           <h2>Раунд {model.round}</h2>
         </div>
         <div className="bt-current" aria-live="polite">
-          <span>{model.myTurn ? "Твой ход" : "Ход соперника"}</span>
-          <strong>{model.activeUid && names[model.activeUid]}</strong>
+          <span>{playback ? `Ход ИИ… ${playback.index + 1}/${playback.count}` : model.myTurn ? "Твой ход" : "Ход соперника"}</span>
+          <strong>{acting && names[acting]}</strong>
         </div>
-        <strong className="bt-od">ОД {model.od}</strong>
+        <strong className="bt-od">{playback?.impact ? "◆" : `ОД ${model.od}`}</strong>
         {view.clock && <Countdown clock={view.clock} side={view.you.side} />}
       </div>
 
@@ -143,7 +147,7 @@ function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, on
             <FighterCard
               key={fighter.uid}
               fighter={fighter}
-              acting={model.activeUid === fighter.uid}
+              acting={acting === fighter.uid}
               targetable={targetable && targets.includes(fighter.uid)}
               chosen={chosen(fighter.uid)}
               onSelect={(uid) => send(active.kind, uid)}
@@ -152,7 +156,10 @@ function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, on
         </div>
 
         <div className="bt-crossing" role="status" aria-atomic="true">
-          {sending ? <span className="bt-sending">Выполняем ход…</span>
+          {playback ? <strong data-ai-action={playback.step.kind}>
+            ИИ · {actionLabel(playback.step.kind)}
+            {playback.periodic.length > 0 && <small>Начало хода · {playback.periodic.join(" · ")}</small>}
+          </strong> : sending ? <span className="bt-sending">Выполняем ход…</span>
             : pair && active.target ? <strong>✓ Союзник выбран · выбери противника</strong>
             : <Sigil icon="duel" />}
         </div>
@@ -165,7 +172,7 @@ function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, on
             <FighterCard
               key={fighter.uid}
               fighter={fighter}
-              acting={model.activeUid === fighter.uid}
+              acting={acting === fighter.uid}
               targetable={targetable && targets.includes(fighter.uid)}
               chosen={chosen(fighter.uid)}
               onSelect={(uid) => send(active.kind, uid)}
@@ -187,7 +194,10 @@ function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, on
           </p>
         )}
 
-        <div className="bt-actions">
+        {playback ? <div className="bt-row">
+          <span className="bt-muted">Ход ИИ…</span>
+          <button type="button" className="bt-btn" onClick={onSkip}>Пропустить показ</button>
+        </div> : <div className="bt-actions">
           <div className="bt-row bt-commands" aria-busy={sending} role="group" aria-label="Действия бойца">
             <button
               type="button"
@@ -276,8 +286,8 @@ function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, on
                 : "Нет доступных целей."}
             </p>
           )}
-        </div>
-        {model.myTurn && ability && (
+        </div>}
+        {!playback && model.myTurn && ability && (
           <p className="bt-muted bt-description">
             {ability.category} · КД {ability.cooldown} собственных хода. {ability.text}
           </p>

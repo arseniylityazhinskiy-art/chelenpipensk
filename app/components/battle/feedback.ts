@@ -15,7 +15,7 @@ export function statusLabel(effect:FighterEffect) {
 
 // One response may also contain AI moves. Count back by action markers,
 // then verify the seam in the rolling log. Never infer targets from notes.
-export function feedback(before:BattleView | null, now:BattleView):Cue[] {
+export function feedback(before:BattleView | null, now:BattleView, playing = false):Cue[] {
   if (!before || before.id !== now.id || before.status !== "active" ||
       now.actions <= before.actions || now.turnNo < before.turnNo) return [];
   // A stale PvP clock indicates a catch-up snapshot, not a live hit.
@@ -51,7 +51,12 @@ export function feedback(before:BattleView | null, now:BattleView):Cue[] {
     // Logged damage can include shield absorption and overkill. Healing
     // entries already contain the amount restored after the max HP cap.
     const lost = prev.hp + healed - f.hp;
-    const label = [lost>0 && "−"+lost, healed>0 && "+"+healed].filter(Boolean).join(" ");
+    let label = [lost>0 && "−"+lost, healed>0 && "+"+healed].filter(Boolean).join(" ");
+    const shield = f.shield - prev.shield;
+    if (playing && shield) {
+      tones.add("shield");
+      label = [label, "Щит " + (shield > 0 ? "+" : "") + shield].filter(Boolean).join("\n");
+    }
     if (tones.size || label) result.push({target:f.uid, tones:[...tones], label});
   }
   return result;

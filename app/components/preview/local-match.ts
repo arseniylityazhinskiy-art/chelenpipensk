@@ -1,3 +1,5 @@
+import { chooseAiAction } from "@/lib/battle/v11/ai";
+import type { ComputerStep } from "@/lib/battle-client/types";
 import { applyAction, createBattle, abilityState, abilityTargetKind, activeFighter, allFighters, canAttack, cardOf,
   effectiveAtk, effectiveSpd, legalTargets, summary } from "@/lib/battle/v11/engine";
 import type { BattleState } from "@/lib/battle/v11/types";
@@ -58,4 +60,35 @@ export function resultExample(outcome: "win" | "loss" | "draw") {
       : { kind:"pass" });
   }
   return state;
+}
+
+// Same deterministic encounter as the service playback regression. The human
+// passes once. Clone each projection before the engine mutates effects and log.
+export function computerExample() {
+  const state = createBattle({
+    seed: "3".padStart(64, "0"),
+    teamA: ["C065", "C006", "C021"], teamB: ["C005", "C070", "C075"],
+  });
+  applyAction(state, state.activeUid!, { kind: "pass" });
+  const computerSteps: ComputerStep[] = [];
+  while (state.status === "active" && state.activeUid && activeFighter(state)?.side === 1) {
+    const uid = state.activeUid;
+    const { turn, teams, log, round, actions, turnNo } = structuredClone(localView(state));
+    const action = chooseAiAction(state, uid);
+    applyAction(state, uid, action);
+    const targets = new Set<string>();
+    if (action.kind === "defend") targets.add(uid);
+    if ("target" in action && action.target) targets.add(action.target);
+    if (action.kind === "ability" && action.allyTarget) targets.add(action.allyTarget);
+    for (const event of state.log.slice(log.length)) {
+      if (event.type === "turn-end" || event.type === "turn-start") break;
+      if (event.target) targets.add(event.target);
+    }
+    computerSteps.push({ turn: turn!, teams, log, round, actions, turnNo,
+      kind: action.kind, targets: [...targets] });
+  }
+  const battle = localView(state);
+  battle.mode = "pve";
+  battle.you = { playerId: battle.players.a.id, side: 0 };
+  return { battle, computerSteps };
 }
