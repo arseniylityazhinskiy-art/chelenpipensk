@@ -1,0 +1,39 @@
+.slots,.pool,.search { display:grid; gap:8px }
+.slots { grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(4px,1vw,8px); max-width:540px; margin:auto }
+.slots .empty,.slots button {
+  display:grid; border:1px dashed #766447; color:#ccb895; border-radius:8px;
+  background:#15161a; min-height:54px; place-items:center; padding:0; overflow:hidden;
+}
+.slots > button[type] {
+  border:1px solid var(--rarity-color); color:var(--paper); padding:2px;
+  background:linear-gradient(0deg,color-mix(in srgb,var(--rarity-color) 16%,#151518),#151518);
+}
+.slots button > span:last-child {
+  display:flex; align-items:center; justify-content:space-evenly; width:100%; font-size:11px;
+}
+.slots b { width:17px; height:17px; border-radius:50%; font-size:16px; line-height:16px; color:#251907; background:#f2d296 }
+.names summary { cursor:pointer; padding:12px 0; color:var(--accent); min-height:44px }
+.names > div { padding:8px; border-top:1px solid var(--edge) }
+.names b { float:right }
+.search { grid-template-columns:1fr auto }
+.search input {
+  border:1px solid var(--edge); background:#16171b; border-radius:10px;
+  color:inherit; padding:8px; width:100%; font:inherit; font-size:16px;
+}
+.search input:focus-visible,.names summary:focus-visible { outline:2px solid var(--accent) }
+.pool { grid-template-columns:repeat(auto-fill,minmax(min(130px,47%),1fr)); align-items:stretch }
+.pool article {
+  display:flex; flex-direction:column; gap:5px; padding:8px;
+  background:linear-gradient(150deg,#2b2a2c,#17181d);
+  border:1px solid color-mix(in srgb,var(--rarity-color) 62%,#373636);
+  border-radius:13px;
+}
+.count { color:var(--paper); font-size:13px; font-weight:700 }
+.pool article button { margin-top:auto; color:var(--accent); background:#342b20; border-color:#a7824f }
+.pool article button:disabled { font-size:12px }
+.slots button:enabled:hover,.pool button:enabled:hover { border-color:#ffe2a4; filter:brightness(1.12) }
+p.error { position:sticky; top:max(8px,env(safe-area-inset-top)); z-index:2; background:#381f1c; border:1px solid #cc8064; padding:10px; border-radius:10px }
+@media(max-width:355px) {
+  .slots button > span:last-child { font-size:10px }
+  .search button { max-width:108px; padding:3px }
+}

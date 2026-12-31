@@ -173,6 +173,7 @@ export default function Home() {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [gameSnapshot, setGameSnapshot] = useState<GameSnapshot | null>(null);
   const [gameError, setGameError] = useState<string | null>(null);
+  const deckSaving = useRef(false);
   const [deckSnapshot, setDeckSnapshot] = useState<DeckSnapshot | null>(null);
   const [deckError, setDeckError] = useState<string | null>(null);
   const [deckBusyCardId, setDeckBusyCardId] = useState<string | null>(null);
@@ -228,7 +229,7 @@ export default function Home() {
     return () => { active = false; };
   }, [authStatus, inBattle]);
   useEffect(() => {
-    if (authStatus !== "authenticated" || screen !== "team") return;
+    if (authStatus !== "authenticated" || screen !== "team" || deckSaving.current) return;
     let active = true;
     void fetch("/api/game/deck", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => {
@@ -309,7 +310,8 @@ const handleOpenPack = async () => {
   }
 };
   const changeDeckCard = async (method: "POST" | "DELETE", cardId: string) => {
-    if (authStatus !== "authenticated" || deckBusyCardId) return;
+    if (authStatus !== "authenticated" || deckSaving.current) return;
+    deckSaving.current = true;
     setDeckBusyCardId(cardId);
     setDeckError(null);
     try {
@@ -337,9 +339,11 @@ const handleOpenPack = async () => {
       setDeckError(error instanceof Error ? error.message : "Не удалось изменить колоду.");
       try {
         const latest = await fetch("/api/game/deck", { credentials: "same-origin", cache: "no-store" });
-        if (latest.ok) setDeckSnapshot(await latest.json() as DeckSnapshot);
-      } catch { /* Keep the original action error visible. */ }
+        if (!latest.ok) throw new Error();
+        setDeckSnapshot(await latest.json() as DeckSnapshot);
+      } catch { setDeckSnapshot(null); }
     } finally {
+      deckSaving.current = false;
       setDeckBusyCardId(null);
     }
   };
@@ -591,7 +595,7 @@ const handleOpenPack = async () => {
                   <div className="empty">Загружаем колоду с сервера…</div>
                 ) : (
                   <DeckEditor deck={deckSnapshot} error={deckError} busyId={deckBusyCardId}
-                    onChange={changeDeckCard} onBattle={()=>openScreen("battle")} />
+                    onCollection={()=>openScreen("collection")} onChange={changeDeckCard} onBattle={()=>openScreen("battle")} />
                 )}
               </section>
             )}

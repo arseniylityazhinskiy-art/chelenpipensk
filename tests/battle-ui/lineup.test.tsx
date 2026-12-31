@@ -25,13 +25,16 @@ test("three owned cards are sufficient only for the PvE gate",()=>{
 });
 
 test("deck editor keeps quantity separate from availability and respects rarity limits",()=>{
-  const html=renderToStaticMarkup(<DeckEditor onChange={noop} onBattle={noop}
+  const html=renderToStaticMarkup(<DeckEditor onCollection={noop} onChange={noop} onBattle={noop}
     deck={{...deck,cards:members.map((c,i)=>({...c,position:i+1})),
-      collection:[members[0],cards[9],cards[12]].map(c=>({...c,quantity:2}))}}/>);
-  expect(html).toContain("В коллекции: 2");
-  expect(html).toMatch(/<button[^>]+disabled[^>]*>Уже в колоде/);
+      collection:[members[0],cards[9],cards[12]].map(c=>({...c,quantity:2})).concat([{...cards[15],quantity:0}])}}/>);
+  expect(html).toContain("×2");
+  expect(html).not.toContain(cards[15].name);
+  expect(html.match(/Свободное место/g)).toHaveLength(7);
+  expect(html.match(/data-card="C005"/g)).toHaveLength(1);
+  expect(html.match(/aria-label="Удалить из колоды:/g)).toHaveLength(3);
   expect(html).toMatch(/<button[^>]+disabled[^>]*>Лимит редкости/);
-  expect(html).toContain(">Добавить</button>");
+  expect(html).toContain(">+ Добавить</button>");
   expect(html).toContain(`aria-label="Здоровье: ${members[0].stats.hp}"`);
   expect(html).toContain(`aria-label="Атака: ${members[0].stats.attack}"`);
   expect(html).toContain(`aria-label="Скорость: ${members[0].stats.speed}"`);
