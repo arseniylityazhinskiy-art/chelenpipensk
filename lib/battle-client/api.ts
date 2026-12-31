@@ -78,12 +78,29 @@ export function newRequestId(): string {
   return `${value.slice(0, 8)}-${value.slice(8, 12)}-4${value.slice(13, 16)}-a${value.slice(17, 20)}-${value.slice(20, 32)}`;
 }
 
+// Bound both fetch and body consumption. Aborting the client does not undo
+// a committed move, so the controller reconciles with GET, never a second POST.
+async function battleRequest<T>(path:string, init:RequestInit = {}):Promise<ApiResult<T>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const result = await request<T>(path, {...init, signal:controller.signal});
+    if (result.ok && (!result.data || typeof result.data !== "object" || !("battle" in result.data)
+      || (!result.data.battle && !(path === "/api/battle" && result.data.battle === null)))) {
+      return {ok:false, error:failure(undefined,0)};
+    }
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function fetchCurrentBattle(): Promise<ApiResult<{ battle: BattleView | null }>> {
-  return request<{ battle: BattleView | null }>("/api/battle");
+  return battleRequest<{ battle: BattleView | null }>("/api/battle");
 }
 
 export function fetchBattle(battleId: string): Promise<ApiResult<BattlePayload>> {
-  return request<BattlePayload>(`/api/battle/${encodeURIComponent(battleId)}`);
+  return battleRequest<BattlePayload>(`/api/battle/${encodeURIComponent(battleId)}`);
 }
 
 export function createBattle(mode: BattleMode, cards: string[], isPrivate = false): Promise<ApiResult<BattlePayload>> {
@@ -104,7 +121,7 @@ export function submitMove(
   battleId: string,
   move: BattleIntent & { turn: number; requestId?: string },
 ): Promise<ApiResult<BattlePayload>> {
-  return request<BattlePayload>(
+  return battleRequest<BattlePayload>(
     `/api/battle/${encodeURIComponent(battleId)}/move`,
     jsonPost({
       turn: move.turn,

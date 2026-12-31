@@ -52,6 +52,8 @@ export function useBattleController() {
   const [lastTeam, setLastTeam] = useState<string[]>([]);
 
   const busyRef = useRef(false);
+  const revision = useRef(0);
+  const [needsSync,setNeedsSync] = useState(false);
   const knownIds = useRef(new Set<string>());
 
   useEffect(() => {
@@ -78,12 +80,19 @@ export function useBattleController() {
   }, []);
 
   const refresh = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    revision.current++;
     setBusy(true);
     const result = await api.fetchCurrentBattle();
+    busyRef.current = false;
     setBusy(false);
     if (result.ok) {
       if (result.data.battle) applyBattle(result.data.battle);
       else setBattle(null);
+      setNeedsSync(false);
+      setActionError(null);
+      setHint(null);
       setLoadError(null);
     } else {
       setLoadError(result.error.info.message);
@@ -241,30 +250,47 @@ export function useBattleController() {
 
   const move = useCallback(
     async (kind: BattleActionKind, target?: string, allyTarget?: string) => {
-      if (!battle || busyRef.current) return;
+      if (!battle || busyRef.current || needsSync) return;
+      busyRef.current = true;
+      revision.current++;
       setBusy(true);
       setActionError(null);
       setHint(null);
-
-      const requestId = api.newRequestId();
-      const attempt = () => api.submitMove(battle.id, { turn: battle.turnNo, kind, target, allyTarget, requestId });
-      let result = await attempt();
-      // Повтор с тем же requestId безопасен: сервер вернёт текущее состояние.
-      if (!result.ok && result.error.info.retryable) result = await attempt();
-
-      setBusy(false);
-      if (result.ok) {
-        await finishTurn(result.data.battle);
-        return;
-      }
-      setActionError(result.error.info.message);
-      if (result.error.info.hint) setHint(result.error.info.hint);
-      if (result.error.info.refresh) {
-        const fresh = await api.fetchBattle(battle.id);
-        if (fresh.ok) await finishTurn(fresh.data.battle);
+      const lost = () => {
+        setNeedsSync(true);
+        setActionError("Не удалось проверить ход. Обнови бой перед следующим действием.");
+      };
+      try {
+        const result = await api.submitMove(battle.id, {
+          turn: battle.turnNo, kind, target, allyTarget, requestId: api.newRequestId(),
+        });
+        if (result.ok) {
+          await finishTurn(result.data.battle);
+          return;
+        }
+        const {info} = result.error;
+        if (info.refresh || info.retryable) {
+          const fresh = await api.fetchBattle(battle.id);
+          if (!fresh.ok) {
+            lost();
+            return;
+          }
+          await finishTurn(fresh.data.battle);
+          if (info.retryable) {
+            setHint("Ответ не получен. Бой обновлён с сервера. Проверь очередь и ОД.");
+            return;
+          }
+        }
+        setActionError(info.message);
+        setHint(info.hint);
+      } catch {
+        lost();
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
       }
     },
-    [battle, finishTurn],
+    [battle, finishTurn, needsSync],
   );
 
   const resign = useCallback(async () => {
@@ -300,6 +326,7 @@ export function useBattleController() {
     if (!pollKey || !pollStatus) return;
     let cancelled = false;
     let failures = 0;
+    let reading = false;
     let timer: number | undefined;
 
     const schedule = (delay: number | null) => {
@@ -308,16 +335,28 @@ export function useBattleController() {
     };
 
     const tick = async () => {
-      if (cancelled) return;
+      if (cancelled || reading) return;
       if (busyRef.current || document.hidden) {
         schedule(nextPollDelay(pollStatus, failures, document.hidden));
         return;
       }
+      const started = revision.current;
+      reading = true;
       const result = await api.fetchCurrentBattle();
+      reading = false;
       if (cancelled) return;
+      if (busyRef.current || started !== revision.current) {
+        schedule(nextPollDelay(pollStatus, failures, document.hidden));
+        return;
+      }
       if (result.ok) {
         failures = 0;
         const next = result.data.battle;
+        if (next && needsSync) {
+          setNeedsSync(false);
+          setActionError(null);
+          setHint("Связь восстановлена. Проверь очередь и ОД.");
+        }
         if (next?.status === "finished") await finishTurn(next);
         else if (next) applyBattle(next);
         schedule(nextPollDelay(next?.status ?? null, 0, document.hidden));
@@ -340,7 +379,7 @@ export function useBattleController() {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [pollKey, pollStatus, applyBattle, finishTurn]);
+  }, [pollKey, pollStatus, applyBattle, finishTurn, needsSync]);
 
   const toggleCard = useCallback((card: DeckCard) => {
     setSelected((previous) => toggleRosterCard(previous, card));
@@ -371,6 +410,7 @@ export function useBattleController() {
     screen,
     loading,
     busy,
+    needsSync,
     loadError,
     actionError,
     hint,

@@ -40,6 +40,7 @@ export const getServerSideProps: GetServerSideProps = async ({res}) => {
 const pool = cards.filter(c => ["C005","C008","C011","C017","C022","C029","C034","C038"].includes(c.id));
 const collectionCards = pool.map(card=>({...card,quantity:1}));
 const scenes = [
+  {name:"Две цели · ожидание", teamA:["C065","C009","C026"]},
   {name:"Огонь и скорость", teamA:["C005","C010","C026"]},
   {name:"Яд и ослабление", teamA:["C043","C002","C021"]},
   {name:"Лечение и щит", teamA:["C074","C002","C026"], wounded:true},
@@ -139,14 +140,16 @@ export default function GamePreview() {
     : <>
       <p aria-live="polite">Вы играете за обе стороны. Сейчас ходит состав {match.activeUid && match.fighters[match.activeUid].side ? "Б" : "А"}.</p>
       <BattleArena view={localView(match)} busy={false} hint={null} error={error}
-        onMove={(kind,target,allyTarget) => {
+        onMove={async (kind,target,allyTarget) => {
           if (!match.activeUid) return;
           try {
             const next = structuredClone(match);
             applyAction(next, match.activeUid, kind === "attack" ? {kind,target:target!}
               : kind === "ability" ? {kind,target,allyTarget} : {kind});
-            setMatch(next);
+            // Only the demo simulates transport latency. Ignore abandoned scenes.
             setError(null);
+            await new Promise(resolve=>window.setTimeout(resolve,match.fighters["0-0"].cardId==="C065" ? 1400 : 380));
+            setMatch(current=>current===match ? next : current);
           } catch (e) {
             setError(e instanceof Error ? e.message : "Ход недоступен");
           }

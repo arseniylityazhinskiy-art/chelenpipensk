@@ -183,6 +183,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
         ) : (
           <BattleArena
             stale={!!loadError}
+            needsSync={controller.needsSync}
             view={battle}
             busy={busy}
             error={actionError}

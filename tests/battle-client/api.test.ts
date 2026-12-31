@@ -141,3 +141,27 @@ it("C065: передаёт обе цели одним запросом", async (
   const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
   expect(JSON.parse(String(init.body))).toEqual({ turn: 7, requestId: "req", action });
 });
+
+it("не считает пустой ответ подтверждением хода", async () => {
+  const spy = mockFetch(new Response("", {status:200}));
+  const result = await submitMove("battle", {turn:1,kind:"attack",target:"1-0"});
+  expect(result.ok).toBe(false);
+  expect(spy).toHaveBeenCalledTimes(1);
+});
+
+it("прерывает зависший запрос без второго POST", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetcher = vi.fn((_path:string, init:RequestInit) => new Promise<Response>((_,reject) => {
+      init.signal?.addEventListener("abort",()=>reject(new Error("timeout")));
+    }));
+    vi.stubGlobal("fetch",fetcher);
+    const result = submitMove("battle", {turn:3,kind:"defend"});
+    await vi.advanceTimersByTimeAsync(12_001);
+    expect((await result).ok).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
