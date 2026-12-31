@@ -53,9 +53,20 @@
 .effects b { color:#5b391e; font-weight:400; font-size:3.7cqw; }
 .stats { top:85%; left:4%; width:92%; color:#fff7e3; display:flex; justify-content:space-evenly; }
 .stats > span { display:flex; align-items:center; gap:1cqw; }
-.stats svg { width:6cqw; fill:#f78075; }
-.stats span:nth-child(2) svg { fill:#ffca70; }
-.stats span:last-child svg { fill:#83dbea; }
+.statValue {
+  display:inline-flex; align-items:center; gap:2px; white-space:nowrap;
+  font-variant-numeric:tabular-nums; line-height:1.3;
+}
+.statValue svg { width:14px; height:14px; flex:none; }
+.statValue b { color:#fff3da; font-size:12px; }
+@media (max-width:359px) {
+  .statValue svg { width:12px; height:12px; }
+  .statValue b { font-size:11px; }
+}
+.stats svg { width:6cqw; }
+.stats svg, .statValue[data-stat="HP"] svg { fill:#f78075; }
+.stats span:nth-child(2) svg, .statValue[data-stat="ATK"] svg { fill:#ffca70; }
+.stats span:last-child svg, .statValue[data-stat="SPD"] svg { fill:#83dbea; }
 
 .stats strong { font-size:7.2cqw; line-height:1.2; order:1; font-variant-numeric:tabular-nums; }
 .stats small { font-size:3.3cqw; font-weight:700; line-height:1.2; order:2; }

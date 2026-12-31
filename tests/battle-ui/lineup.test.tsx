@@ -32,5 +32,7 @@ test("deck editor keeps quantity separate from availability and respects rarity 
   expect(html).toMatch(/<button[^>]+disabled[^>]*>Уже в колоде/);
   expect(html).toMatch(/<button[^>]+disabled[^>]*>Лимит редкости/);
   expect(html).toContain(">Добавить</button>");
-  expect(html).toContain("HP <b>"+members[0].stats.hp+"</b>");
+  expect(html).toContain(`aria-label="Здоровье: ${members[0].stats.hp}"`);
+  expect(html).toContain(`aria-label="Атака: ${members[0].stats.attack}"`);
+  expect(html).toContain(`aria-label="Скорость: ${members[0].stats.speed}"`);
 });

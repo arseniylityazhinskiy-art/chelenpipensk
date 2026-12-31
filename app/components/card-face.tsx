@@ -13,6 +13,19 @@ const icons = {
   ATK: "M21 2 15 4 7 14 4 11 2 13 6 17 2 21 4 23 8 19 12 23 14 21 11 18 21 8Z",
   SPD: "M14 1 3 14h8l-2 9 12-14h-8Z",
 };
+const statNames = { HP: "Здоровье", ATK: "Атака", SPD: "Скорость" };
+
+export function CardStat({ stat, value, max }: { stat: keyof typeof icons; value: number; max?: number }) {
+  const label = statNames[stat];
+  const text = max === undefined ? String(value) : `${value}/${max}`;
+  return <span className={styles.statValue} data-stat={stat} role="img"
+    title={`${label} · ${stat} ${text}`}
+    aria-label={`${label}: ${value}${max === undefined ? "" : " из " + max}`}>
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d={icons[stat]} /></svg>
+    <b>{text}</b>
+  </span>;
+}
+
 const targets: Record<TargetKind, string> = {
   enemy: "Врагу",
   enemies: "Всем врагам",
