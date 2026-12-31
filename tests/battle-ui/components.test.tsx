@@ -43,7 +43,12 @@ describe("карточка бойца", () => {
       />,
     );
 
-    expect(html).toContain("12/24");
+    for (const [stat, value] of [["HP", "12/24"], ["ATK", "8"], ["SPD", "3"]]) {
+      expect(html).toContain(`data-stat="${stat}"`);
+      expect(html).toContain(`</svg><b>${value}</b>`);
+    }
+    expect(html).toContain('aria-label="Атака: 8"');
+    expect(html).toContain('aria-label="Скорость: 3"');
     expect(html).toContain("ATK 8");
     expect(html).toContain("SPD 3");
     expect(html).toContain('aria-label="Щит: 4"');

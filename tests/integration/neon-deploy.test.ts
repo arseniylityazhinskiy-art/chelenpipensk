@@ -100,7 +100,7 @@ describe("развёртывание без суперпользователя (
           AND c.relkind = 'r'
         ORDER BY c.relname`,
     );
-    expect(tables).toHaveLength(13);
+    expect(tables).toHaveLength(14);
     expect(new Set(tables.map((row) => row.owner))).toEqual(new Set([OWNER_ROLE]));
 
     const role = await queryRows<{
@@ -132,8 +132,8 @@ describe("развёртывание без суперпользователя (
     });
 
     const grants = await applyRolesAndGrants(target);
-    expect(grants).toMatchObject({ database: SCRATCH_DATABASE, role: APP_ROLE, privilegesChecked: 20 });
-    expect(grants.tables).toHaveLength(13);
+    expect(grants).toMatchObject({ database: SCRATCH_DATABASE, role: APP_ROLE, privilegesChecked: 24 });
+    expect(grants.tables).toHaveLength(14);
 
     const privileges = await queryRows<{ allowed: boolean }>(
       config,
@@ -156,6 +156,6 @@ describe("развёртывание без суперпользователя (
     const target = ownerTarget();
 
     await expect(applyRolesAndGrants(target)).resolves.toMatchObject({ role: APP_ROLE });
-    await expect(applyRolesAndGrants(target)).resolves.toMatchObject({ privilegesChecked: 20 });
+    await expect(applyRolesAndGrants(target)).resolves.toMatchObject({ privilegesChecked: 24 });
   });
 });

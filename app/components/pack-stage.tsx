@@ -23,7 +23,7 @@ export function SealedPack() {
   </div>;
 }
 
-export function Reveal({id,onClose,demo=false}:{id:string; onClose:()=>void; demo?:boolean}) {
+export function Reveal({id,onClose,demo=false,craft=false}:{id:string; craft?:boolean; onClose:()=>void; demo?:boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const [done,setDone] = useState(false);
@@ -36,11 +36,11 @@ export function Reveal({id,onClose,demo=false}:{id:string; onClose:()=>void; dem
   },[]);
   if (!card) return null;
   const color = rarities.find(r=>r.id===card.rarity)?.color;
-  return <dialog className={s.dialog} ref={dialog} aria-label={demo?"Демо набора":"Набор открыт"}
+  return <dialog className={s.dialog} ref={dialog} aria-label={craft?"Итог крафта":demo?"Демо набора":"Набор открыт"}
     onCancel={onClose} data-rarity={card.rarity} data-done={done} style={{"--aura":color} as CSSProperties}>
-    <strong>{demo?"Демо · без награды":"Набор открыт"}</strong>
+    <strong>{demo?"Демо · без награды":craft?"Крафт завершён":"Набор открыт"}</strong>
     <div className={s.stage}>
-      <SealedPack/>
+      {!craft && <SealedPack/>}
       <div className={s.rays} aria-hidden="true"/>
       <div className={`reveal-card ${s.face}`} onAnimationEnd={e=>{
         if (e.target===e.currentTarget) {
@@ -52,7 +52,7 @@ export function Reveal({id,onClose,demo=false}:{id:string; onClose:()=>void; dem
       </div>
     </div>
     <div className={s.caption}>{card.rarityName} · {card.name}</div>
-    <button type="button" ref={close} onClick={onClose}>{demo?"К наборам":"Забрать карточку"}</button>
+    <button type="button" ref={close} onClick={onClose}>{craft?"К коллекции":demo?"К наборам":"Забрать карточку"}</button>
     {!done && <button type="button" data-skip="" className={s.skip} onClick={()=>{
       setDone(true);
       close.current?.focus();

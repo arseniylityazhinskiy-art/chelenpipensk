@@ -12,7 +12,7 @@ import { warnRateLimitOnce } from "./warnings";
  * начало окна и счётчик.
  */
 
-export type RateLimitScope = "telegram-auth" | "pack-open";
+export type RateLimitScope = "telegram-auth" | "pack-open" | "card-craft";
 
 export type RateLimitPolicy = {
   scope: RateLimitScope;

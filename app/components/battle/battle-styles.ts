@@ -254,6 +254,32 @@ export const battleStyles = `
   .bt-arena .bt-team-label { letter-spacing:0; }
   .bt-arena .bt-fighter-role { hyphens:auto; }
 }
+/* Keep the acknowledgement beside the targets even on a short viewport. */
+.bt-arena .bt-crossing { min-height:22px; font-size:13px; text-align:center; }
+.bt-arena .bt-crossing strong { color:#aff4df; }
+.bt-arena .bt-sending {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  font-weight:700; color:#ffdf9e; font-size:14px;
+}
+.bt-arena .bt-sending::before {
+  content:""; width:12px; height:12px; border-radius:50%; flex:none;
+  border:2px solid #906f3e; border-top-color:#ffe1a8; border-right-color:#ffe1a8;
+}
+.bt-arena .bt-commands button[data-sending=true] {
+  color:#ffdfa6; background:#44311d; border:1px solid #f5cc83;
+}
+.bt-arena .bt-fighter.chosen {
+  background:linear-gradient(#23463f,#192524);
+  box-shadow:inset 0 0 0 2px #83efd0,0 0 10px #8bffd638;
+}
+.bt-arena .bt-fighter.chosen .bt-aim { background:#a3f7db; color:#082c24; }
+.bt-arena .bt-fighter.target:active { outline:2px solid #a3f7db; }
+@media(prefers-reduced-motion:no-preference) {
+  .bt-sending::before { animation:bt-wait .85s linear infinite; }
+  .bt-arena .chosen .bt-aim { animation:bt-mark .32s ease-out; }
+}
+@keyframes bt-wait { to { transform:rotate(360deg); } }
+@keyframes bt-mark { 50% { transform:scale(1.2); } }
 @media(prefers-reduced-motion:reduce){
   .bt * { transition:none !important; animation:none !important; }
 }

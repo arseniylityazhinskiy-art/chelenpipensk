@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { cards } from "@/lib/characters";
 import type { DeckCard } from "@/lib/battle-client/types";
 import { getDeckAddFailure, DECK_MAXIMUM_SIZE, MAX_EPIC, MAX_LEGENDARY, MAX_VERSIONS_PER_CHARACTER } from "@/lib/game/deck-rules";
-import { CardFace } from "../card-face";
+import { CardFace, CardStat } from "../card-face";
 import { getRarityColor } from "../card-rarity-label";
 import s from "./lineup.module.css";
 
@@ -16,9 +16,9 @@ export function Attributes({ id }: { id: string }) {
   const card = catalog.get(id);
   if (!card) return null;
   return <span className={s.attributes}>
-    <span>HP <b>{card.stats.hp}</b></span>
-    <span>ATK <b>{card.stats.attack}</b></span>
-    <span>SPD <b>{card.stats.speed}</b></span>
+    <CardStat stat="HP" value={card.stats.hp} />
+    <CardStat stat="ATK" value={card.stats.attack} />
+    <CardStat stat="SPD" value={card.stats.speed} />
     <span>{card.ability.cost} ОД</span>
   </span>;
 }

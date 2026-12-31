@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { CardFace } from "@/app/components/card-face";
+import { CardFace, CardStat } from "@/app/components/card-face";
 
 import { Mark } from "./feedback-view";
 import { statusLabel } from "./feedback";
@@ -61,14 +61,12 @@ export function FighterCard({ fighter, acting = false, targetable = false, chose
         <i style={{ width: `${hpPct(fighter)}%` }} />
       </div>
       <div className="bt-nums">
-        <span>
-          {fighter.hp}/{fighter.maxHp}
-        </span>
+        <CardStat stat="HP" value={fighter.hp} max={fighter.maxHp} />
         <span className="bt-shield" role="img" aria-label={`Щит: ${fighter.shield}`}><Mark tone="shield"/> {fighter.shield}</span>
       </div>
       <div className="bt-nums">
-        <span>ATK {fighter.atk}</span>
-        <span>SPD {fighter.spd}</span>
+        <CardStat stat="ATK" value={fighter.atk} />
+        <CardStat stat="SPD" value={fighter.spd} />
       </div>
       {fighter.defending && <span className="bt-effect buff"><Mark tone="guard"/> Защита −30%</span>}
       {fighter.ability.remaining > 0 && (

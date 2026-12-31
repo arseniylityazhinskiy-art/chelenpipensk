@@ -5,6 +5,7 @@ import pack from "./components/pack-stage.module.css";
 import { CardFace } from "@/app/components/card-face";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CopyCount, Crafting, CraftStatus } from "./components/crafting";
 import { CollectionCatalog } from "./components/collection-catalog";
 import { CollectionHeader, RarityGuide } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
@@ -12,16 +13,18 @@ import { rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
 import { DeckEditor } from "@/app/components/battle/deck-editor";
+import { readInvite } from "@/lib/battle-client/invite";
 import { BattlePanel } from "@/app/components/battle/battle-panel";
 import { Friends, Profile } from "./components/social";
 import { ProfileBattles } from "@/app/components/battle/profile-battles";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
+import { Tutorial } from "@/app/components/tutorial";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 
 type GameSnapshot = {
   player: {telegramId:string};
   packCount: number;
-  collection: { totalCards: number; uniqueCards: number; progress: number; cards: (typeof cards[number] & { quantity: number })[] };
+  collection: { totalCards: number; uniqueCards: number; progress: number; cards: (typeof cards[number] & { quantity: number; discovered?: boolean })[] };
 };
 type DeckSnapshot = {
   deckId: string;
@@ -182,6 +185,13 @@ export default function Home() {
   const [revealedCardId, setRevealedCardId] = useState<string | null>(null);
   const [collectionTab, setCollectionTab] = useState<"owned" | "catalog">("owned");
   const [collectionSort, setCollectionSort] = useState("rarity_desc");
+  useEffect(() => {
+    if (authStatus !== "authenticated" || !readInvite()) return;
+    let mounted = true;
+    queueMicrotask(() => { if (mounted) setScreen("battle"); });
+    return () => { mounted = false; };
+  }, [authStatus]);
+
   const inBattle = screen === "battle";
   const profileVersion = useRef(0);
   const refreshGameData = async () => {
@@ -249,7 +259,7 @@ const sortedOwnedCards = useMemo(() => {
     return rarityOrder[b.rarity] - rarityOrder[a.rarity];
   });
 }, [filteredOwnedCards, collectionSort]);
-const selectedCard = ownedCollection.some(item=>item.id===selectedCardId) ? cards.find(
+const selectedCard = visibleSnapshot?.collection.cards.some(item=>item.id===selectedCardId && (item.discovered || item.quantity>0)) ? cards.find(
   (card) => card.id === selectedCardId
 ) ?? null : null;
 const handleOpenPack = async () => {
@@ -353,6 +363,7 @@ const handleOpenPack = async () => {
       <style>{styles}</style>
       <div className="wrap">
         <GameHeader accountLabel={accountLabel} onOpen={openScreen} />
+        {authStatus==="authenticated" && player && <Tutorial key={player.telegramId} account={player.telegramId} home={screen==="home"} profile={screen==="profile"}/>}
         <div ref={content}>
         {screen === "home" && <GameHome onOpen={openScreen} />}
 
@@ -373,6 +384,8 @@ const handleOpenPack = async () => {
         setSelectedCardId(null);
       }} />
 
+    {visibleSnapshot && <Crafting key={visibleSnapshot.player.telegramId} account={visibleSnapshot.player.telegramId}
+      stock={visibleSnapshot.collection.cards} refresh={refreshGameData}/>}
     {sync==="loading" && <p role="status">Обновляем коллекцию…</p>}
     {authStatus==="authenticated" && (sync==="failed" || (!visibleSnapshot && gameError)) &&
       <button className={sections.back} onClick={async()=>{
@@ -385,7 +398,7 @@ const handleOpenPack = async () => {
       <>
         {ownedCards.length === 0 ? sync!=="ready" ? null : (
           <div className="empty">
-            <strong>Коллекция пока пуста</strong>
+            <strong>{visibleSnapshot.collection.progress ? "Нет карт в наличии. Открытые карты доступны в каталоге." : "Коллекция пока пуста"}</strong>
             Карточки выпадают из наборов: открой первый набор, чтобы получить бойцов.
             <p>
               <button className="btn primary" onClick={() => openScreen("packs")}>
@@ -455,7 +468,7 @@ const handleOpenPack = async () => {
                     <CardFace id={card.id} />
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
-                    <p><b>Количество: {card.quantity}</b></p>
+                    <CopyCount quantity={card.quantity}/>
                   </button>
                 );
               })}
@@ -466,7 +479,7 @@ const handleOpenPack = async () => {
     ) : (
       <CollectionCatalog stock={visibleSnapshot.collection.cards} gridClass="card-grid"
         stale={sync!=="ready"} onFilter={()=>setSelectedCardId(null)}
-        renderCard={card=>(
+        renderCard={(card,quantity)=>(
                   <button
                     key={card.id}
                     className={`game-card ${selectedCardId === card.id ? "selected" : ""}`}
@@ -481,6 +494,7 @@ const handleOpenPack = async () => {
                     <CardFace id={card.id} />
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
+                    <CopyCount quantity={quantity}/>
                   </button>
         )}/>
     ))}
@@ -499,11 +513,8 @@ const handleOpenPack = async () => {
           <div><b>{selectedCard.stats.speed}</b><small>Скорость</small></div>
         </div>
 
-        <div style={{ marginTop: 16 }}>
-          <b>В коллекции: {
-            ownedCollection.find(item => item.id === selectedCard.id)?.quantity ?? 0
-          } шт.</b>
-        </div>
+        <CraftStatus id={selectedCard.id} stale={sync!=="ready" || Boolean(gameError)}
+          quantity={ownedCollection.find(item => item.id === selectedCard.id)?.quantity ?? 0}/>
 
         <div style={{ marginTop: 18 }}>
           <b>Способность · {selectedCard.ability.category}</b>
@@ -573,7 +584,7 @@ const handleOpenPack = async () => {
                 onLogout={authStatus==="authenticated" ? logout : undefined}>
                 {authStatus==="authenticated" && player ? <>
                   {visibleSnapshot ? <small>Наборы: {visibleSnapshot.packCount} · Коллекция: {visibleSnapshot.collection.totalCards} карточек,
-                    {" "}{visibleSnapshot.collection.progress}/{cards.length} уникальных</small>
+                    {" "}{visibleSnapshot.collection.progress}/{cards.length} открыто</small>
                     : <p role="status">{gameError || "Загружаем коллекцию…"}</p>}
                   <ProfileBattles key={player.telegramId} onOpenBattle={() => openScreen("battle")} />
                 </> : <TelegramAuthPanel/>}

@@ -8,7 +8,7 @@ import s from "./game-sections.module.css";
 import c from "./collection-catalog.module.css";
 
 type Card = typeof cards[number];
-type Stock = {id:string; quantity:number};
+type Stock = {id:string; quantity:number; discovered?:boolean};
 
 function CardBack({rarity,label}:{rarity:string;label:string}) {
   return <div className={c.slot} role="img" aria-label={`Закрытая карта · ${label}`}
@@ -29,13 +29,18 @@ function CardBack({rarity,label}:{rarity:string;label:string}) {
   </div>;
 }
 
-export function catalogSlots(stock:readonly Stock[], query:string, rarity:string, sort:string) {
-  const counts = new Map(stock.map(item=>[item.id,item.quantity]));
+export function catalogSlots(stock:readonly Stock[], query:string, rarity:string, sort:string, availability="") {
+  const counts = new Map(stock.map(item=>[item.id,item]));
   const text = query.trim().toLowerCase();
   const rank = (card:Card)=>rarities.findIndex(r=>r.id===card.rarity);
-  return cards.map(card=>({card, quantity:counts.get(card.id) ?? 0}))
-    .filter(({card,quantity})=>(!rarity || card.rarity===rarity) && (!text ||
-      (quantity>0 && [card.name,card.characterName].some(name=>name.toLowerCase().includes(text)))))
+  return cards.map(card=>{
+    const item=counts.get(card.id);
+    const quantity=item?.quantity ?? 0;
+    return {card,quantity,known:quantity>0 || item?.discovered===true};
+  }).filter(({known,quantity})=>availability==="missing" ? known && !quantity :
+    availability==="locked" ? !known : availability==="known" ? known : true)
+    .filter(({card,known})=>(!rarity || card.rarity===rarity) && (!text ||
+      (known && [card.name,card.characterName].some(name=>name.toLowerCase().includes(text)))))
     .sort((a,b)=>sort==="quantity" ? b.quantity-a.quantity :
       (rank(a.card)-rank(b.card))*(sort==="desc"?-1:1));
 }
@@ -52,10 +57,11 @@ export function CollectionCatalog({stock,gridClass,renderCard,onFilter,stale}:Pr
   const [query,setQuery]=useState("");
   const [rarity,setRarity]=useState("");
   const [sort,setSort]=useState("asc");
-  const slots=catalogSlots(stock,query,rarity,sort).filter(item=>!stale || item.quantity>0);
+  const [availability,setAvailability]=useState("");
+  const slots=catalogSlots(stock,query,rarity,sort,availability).filter(item=>!stale || item.known);
   const people=new Map<string,Card[]>();
-  for (const {card,quantity} of slots) {
-    if (quantity<=0) continue;
+  for (const {card,known} of slots) {
+    if (!known) continue;
     const group=people.get(card.characterName) ?? [];
     group.push(card);
     people.set(card.characterName,group);
@@ -75,6 +81,12 @@ export function CollectionCatalog({stock,gridClass,renderCard,onFilter,stale}:Pr
         <select aria-label="Редкость" value={rarity} onChange={e=>{onFilter();setRarity(e.target.value);}}>
           <option value="">Все редкости</option>
           {rarities.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+        <select aria-label="Наличие" value={availability} onChange={e=>{onFilter();setAvailability(e.target.value);}}>
+          <option value="">Все карты</option>
+          <option value="known">Открытые</option>
+          <option value="missing">Нет в наличии</option>
+          <option value="locked">Закрытые</option>
         </select>
         <select aria-label="Сортировка" value={sort} onChange={e=>setSort(e.target.value)}>
           <option value="asc">Сначала обычные</option>
@@ -97,11 +109,11 @@ export function CollectionCatalog({stock,gridClass,renderCard,onFilter,stale}:Pr
       </details>}
       <div className={s.summary}>
         <span role="status">{slots.length ? `Карточек · ${slots.length}` : "Нет совпадений"}</span>
-        {(query || rarity) && <button onClick={()=>{search("");setRarity("");}}>Сбросить</button>}
+        {(query || rarity || availability) && <button onClick={()=>{search("");setRarity("");setAvailability("");}}>Сбросить</button>}
       </div>
     </div>
     <div className={gridClass}>
-      {slots.map(({card,quantity})=>quantity>0 ? renderCard(card,quantity) :
+      {slots.map(({card,quantity,known})=>known ? renderCard(card,quantity) :
         <CardBack key={card.id} rarity={card.rarity} label={card.rarityName}/>)}
     </div>
   </>;

@@ -1,3 +1,4 @@
+import { miniAppUrl } from "@/lib/battle-client/invite";
 import type { ReactNode } from "react";
 import { cards, rarities } from "@/lib/characters";
 import s from "./game-sections.module.css";
@@ -19,26 +20,27 @@ export function RarityGuide() {
 
 type Tab = "owned" | "catalog";
 export function CollectionHeader({stats, tab, onTab, error}: {
-  stats?: {totalCards:number; uniqueCards:number};
+  stats?: {totalCards:number; uniqueCards:number; progress?:number};
   tab:Tab; onTab:(tab:Tab)=>void; error?:string | null;
 }) {
   return <div className={s.controls}>
     {stats ? <>
       <div className={s.summary}>
         <span>Всего карт <b>{stats.totalCards}</b></span>
-        <span>Уникальных <b>{stats.uniqueCards}/{cards.length}</b></span>
+        <span>В наличии видов <b>{stats.uniqueCards}</b></span>
+        <span>Открыто <b>{stats.progress ?? stats.uniqueCards}/{cards.length}</b></span>
       </div>
-      <progress aria-label="Уникальные карточки" max={cards.length} value={stats.uniqueCards}/>
+      <progress aria-label="Открытые карточки" max={cards.length} value={stats.progress ?? stats.uniqueCards}/>
     </> : !error && "Данные загружаются с сервера"}
     {error && <p role="status">{error}</p>}
     <div className={s.switcher} role="group" aria-label="Раздел коллекции">
-      <button aria-pressed={tab==="owned"} onClick={()=>onTab("owned")}>Мои карточки</button>
+      <button aria-pressed={tab==="owned"} onClick={()=>onTab("owned")}>В наличии</button>
       <button aria-pressed={tab==="catalog"} onClick={()=>onTab("catalog")}>Каталог</button>
     </div>
   </div>;
 }
 
-export type Mode = "pve" | "pvpCreate" | "pvpFind";
+export type Mode = "pve" | "pvpCreate" | "pvpFriend" | "pvpFind";
 export function BattleHall({stats,busy,onChoose,children,preview=false}: {
   stats?:{xp:number;xpToday:number;dailyCap:number} | null;
   busy:boolean; onChoose:(mode:Mode)=>void; children?:ReactNode; preview?:boolean;
@@ -62,7 +64,10 @@ export function BattleHall({stats,busy,onChoose,children,preview=false}: {
     </div>
     <div className={s.choice}>
       <h3><svg aria-hidden viewBox="0 0 32 32"><path d="M22 21 4 3l1 6 14 14m-1 2 7-7m-4 3 8 8M10 21 28 3l-1 6-14 14m1 2-7-7m4 3-8 8"/></svg>PvP с другом</h3>
-      <small>{preview ? "Обе кнопки открывают тестовый выбор состава." : "Отправь другу ссылку на вызов или найди соперника, который уже ждёт боя."}</small>
+      <small>{preview ? "Приглашения работают только в этой тренировке." : "Создать вызов — открытый поиск. Для закрытого боя выбери приглашение по ссылке."}</small>
+      {(preview || miniAppUrl()) && <button type="button" disabled={busy} onClick={()=>onChoose("pvpFriend")}>
+        <b>Вызвать друга</b><span>10 мин</span>
+      </button>}
       <div className={s.actions}>
         <button type="button" disabled={busy} onClick={()=>onChoose("pvpCreate")}>Создать вызов</button>
         <button type="button" disabled={busy} onClick={()=>onChoose("pvpFind")}>Найти соперника</button>

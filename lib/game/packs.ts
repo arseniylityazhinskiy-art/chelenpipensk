@@ -9,7 +9,7 @@ import { STARTER_GRANT_REQUEST_ID, ensureStarterPacks } from "@/lib/game/starter
 export const CATALOG_VERSION = "1.6";
 export const STARTER_PACKS = 20;
 
-export type OwnedCard = PackCard & { quantity: number };
+export type OwnedCard = PackCard & { quantity: number; discovered: boolean };
 export type GameProfile = {
   player: Pick<CurrentPlayer, "telegramId" | "displayName" | "username" | "avatarUrl" | "xp">;
   packCount: number;
@@ -29,7 +29,12 @@ export async function getGameProfile(player: CurrentPlayer, pool: Pick<Pool, "qu
     pool.query<CollectionRow>(
       `SELECT card_id AS "cardId", quantity
          FROM public.player_collection
-        WHERE player_id = $1 AND catalog_version = $2`,
+        WHERE player_id = $1 AND catalog_version = $2
+       UNION ALL
+       SELECT DISTINCT o.card_id, 0 FROM public.pack_openings o
+        WHERE o.player_id=$1 AND o.catalog_version IN ('1.5', $2)
+          AND NOT EXISTS (SELECT FROM public.player_collection c
+             WHERE c.player_id=$1 AND c.catalog_version=$2 AND c.card_id=o.card_id)`,
       [player.id, CATALOG_VERSION],
     ),
   ]);
@@ -37,6 +42,7 @@ export async function getGameProfile(player: CurrentPlayer, pool: Pick<Pool, "qu
   const cards: OwnedCard[] = catalog.cards.map((card) => ({
     ...card,
     quantity: quantities.get(card.id) ?? 0,
+    discovered: quantities.has(card.id),
   }));
   const totalCards = cards.reduce((sum, card) => sum + card.quantity, 0);
   const uniqueCards = cards.filter((card) => card.quantity > 0).length;
@@ -50,7 +56,7 @@ export async function getGameProfile(player: CurrentPlayer, pool: Pick<Pool, "qu
       xp: player.xp,
     },
     packCount: Number(walletResult.rows[0]?.packCount ?? 0),
-    collection: { totalCards, uniqueCards, progress: uniqueCards, cards },
+    collection: { totalCards, uniqueCards, progress: cards.filter(card => card.discovered).length, cards },
   };
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { inviteLabels } from "@/lib/battle-client/invite";
 import { BattleHall } from "../game-sections";
 import sections from "../game-sections.module.css";
 import { useEffect, useRef } from "react";
@@ -25,9 +26,14 @@ const INTENT_TITLE: Record<TeamIntent["kind"], { title: string; subtitle: string
     subtitle: "Собери тройку и начинай: ИИ ответит сразу, ожидания нет.",
     confirm: "Начать бой",
   },
+  pvpFriend: {
+    title: "PvP · по ссылке",
+    subtitle: "Только по ссылке. Первый получатель сможет принять вызов в течение 10 минут.",
+    confirm: "Вызвать друга",
+  },
   pvpCreate: {
     title: "PvP · создать вызов",
-    subtitle: "Собери тройку и отправь ссылку другу — он встанет в пару.",
+    subtitle: "Открытый вызов доступен в случайном поиске.",
     confirm: "Создать вызов",
   },
   pvpFind: {
@@ -36,9 +42,9 @@ const INTENT_TITLE: Record<TeamIntent["kind"], { title: string; subtitle: string
     confirm: "Найти соперника",
   },
   pvpJoin: {
-    title: "PvP · принято приглашение",
+    title: "PvP · приглашение",
     subtitle: "Собери тройку и присоединяйся к вызову друга.",
-    confirm: "Присоединиться",
+    confirm: "Принять бой",
   },
 };
 
@@ -63,6 +69,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
     deckLoading,
     deckError,
     selected,
+    inviteMessage,
     inviteId,
     refresh,
     openTeam,
@@ -176,6 +183,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
         ) : (
           <BattleArena
             stale={!!loadError}
+            needsSync={controller.needsSync}
             view={battle}
             busy={busy}
             error={actionError}
@@ -221,7 +229,8 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
         {inviteId && (
           <div className="bt-guest">
             <div className="bt-kicker">Приглашение</div>
-            <b>Тебя вызывают на PvP-бой</b>
+            <b role="status">{inviteMessage || "Проверяем вызов…"}</b>
+            {inviteMessage === inviteLabels.open && <>
             <small className="bt-muted">
               Собери тройку и присоединяйся — состав соперника увидишь уже в бою.
             </small>
@@ -231,8 +240,11 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
                 className="bt-btn primary"
                 onClick={() => openTeam({ kind: "pvpJoin", battleId: inviteId })}
               >
-                Принять вызов
+                Выбрать тройку
               </button>
+            </div>
+            </>}
+            <div className="bt-row">
               <button type="button" className="bt-btn ghost" onClick={clearInvite}>
                 Скрыть
               </button>

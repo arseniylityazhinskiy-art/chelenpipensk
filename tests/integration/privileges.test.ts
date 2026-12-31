@@ -1,3 +1,4 @@
+import { craftCard } from "@/lib/game/craft";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -142,4 +143,12 @@ describe("роль приложения chelenpipensk_app", () => {
       await expect(appPool.query(statement), statement).rejects.toMatchObject({ code: "42501" });
     }
   });
+});
+
+it("runtime can craft but cannot edit or erase the journal",async()=>{
+  const p=await createPlayer(getPool());
+  await grantCard(getPool(),p.id,"C001",3);
+  await craftCard(p.id,"C001",REQUEST_ID,appPool);
+  for (const sql of ["DELETE FROM card_crafts","UPDATE card_crafts SET spent=3"])
+    await expect(appPool.query(sql)).rejects.toMatchObject({code:"42501"});
 });

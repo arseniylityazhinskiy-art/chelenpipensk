@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { actionLabel, arenaModel, fighterNames } from "@/lib/battle-client/view-model";
 import type { BattleActionKind, BattleView } from "@/lib/battle-client/types";
 import { cards } from "@/lib/characters";
@@ -10,11 +10,12 @@ import { BattleLog } from "./battle-log";
 
 type BattleArenaProps = {
   stale?: boolean;
+  needsSync?: boolean;
   view: BattleView;
   busy: boolean;
   error: string | null;
   hint: string | null;
-  onMove: (kind: BattleActionKind, target?: string, allyTarget?: string) => void;
+  onMove: (kind: BattleActionKind, target?: string, allyTarget?: string) => void | Promise<void>;
   onResign: () => void;
   onRefresh: () => void;
 };
@@ -61,29 +62,45 @@ export function BattleArena(props: BattleArenaProps) {
   return <ArenaTurn arena={arena} key={model.selectionKey} {...props} model={model} />;
 }
 
-function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh, model }:
+function ArenaTurn({ arena, view, busy: externalBusy, needsSync, error, hint, onMove, onResign, onRefresh, model }:
   BattleArenaProps & { arena: ReturnType<typeof useFeedback>; model: ReturnType<typeof arenaModel> }) {
   const names = useMemo(() => fighterNames(view), [view]);
   const [active, setSelection] = useState<Pending>(initial);
+  const [sending, setSending] = useState(false);
+  const locked = useRef(false);
+  const busy = externalBusy || sending || !!needsSync;
   const pair = active.kind === "ability" ? model.ability.pairEnemies : null;
   const targets = pair && active.target ? pair
     : active.kind === "ability" ? model.targets.ability : model.targets.attack;
   const targetable = model.myTurn && !busy && (active.kind === "attack" || active.kind === "ability");
 
-  const send = (kind: BattleActionKind, target?: string) => {
-    if (busy || !model.myTurn) return;
-    if (kind === "ability" && pair) {
-      if (!model.ability.enabled || !target || !targets.includes(target)) return;
+  // Local to this selectionKey. A new turn never inherits the old highlights.
+  const [submitted, setSubmitted] = useState<string[]>([]);
+  const chosen = (uid: string) => sending ? submitted.includes(uid) : active.target === uid;
+
+  const send = async (kind: BattleActionKind, target?: string) => {
+    if (locked.current || busy || !model.myTurn || !model.actionsEnabled[kind].enabled) return;
+    const paired = kind === "ability" && pair;
+    if (paired) {
+      if (!target || !targets.includes(target)) return;
       if (!active.target) {
         setSelection({ kind, target });
         return;
       }
-      setSelection(initial);
-      onMove(kind, target, active.target);
-      return;
     }
-    setSelection({ kind, target: target ?? null });
-    onMove(kind, target);
+    const ally = paired ? active.target : null;
+    locked.current = true;
+    setSending(true);
+    setSubmitted([target ?? model.activeUid, ally].filter((id): id is string => !!id));
+    setSelection({kind, target: ally ?? target ?? null});
+    try {
+      if (ally) await onMove(kind, target, ally);
+      else await onMove(kind, target);
+    } finally {
+      locked.current = false;
+      setSending(false);
+      setSelection(initial);
+    }
   };
 
   const choose = (kind: BattleActionKind) => {
@@ -128,13 +145,17 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
               fighter={fighter}
               acting={model.activeUid === fighter.uid}
               targetable={targetable && targets.includes(fighter.uid)}
-              chosen={active.target === fighter.uid}
+              chosen={chosen(fighter.uid)}
               onSelect={(uid) => send(active.kind, uid)}
             />
           ))}
         </div>
 
-        <div className="bt-crossing" aria-hidden="true"><Sigil icon="duel" /></div>
+        <div className="bt-crossing" role="status" aria-atomic="true">
+          {sending ? <span className="bt-sending">Выполняем ход…</span>
+            : pair && active.target ? <strong>✓ Союзник выбран · выбери противника</strong>
+            : <Sigil icon="duel" />}
+        </div>
         <div className="bt-team-label">
           <span>Твоя команда</span>
           <span>{model.mine.filter((fighter) => fighter.alive).length} в строю</span>
@@ -146,7 +167,7 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
               fighter={fighter}
               acting={model.activeUid === fighter.uid}
               targetable={targetable && targets.includes(fighter.uid)}
-              chosen={active.target === fighter.uid}
+              chosen={chosen(fighter.uid)}
               onSelect={(uid) => send(active.kind, uid)}
             />
           ))}
@@ -157,7 +178,7 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
         {error && (
           <div className="bt-error" role="alert">
             <span>{error}</span>
-            <small>Состояние боя не изменилось.</small>
+            {needsSync && <button type="button" className="bt-btn" disabled={externalBusy} onClick={onRefresh}>Обновить бой</button>}
           </div>
         )}
         {!error && hint && (
@@ -167,10 +188,11 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
         )}
 
         <div className="bt-actions">
-          <div className="bt-row bt-commands" role="group" aria-label="Действия бойца">
+          <div className="bt-row bt-commands" aria-busy={sending} role="group" aria-label="Действия бойца">
             <button
               type="button"
               className={`bt-btn ${active.kind === "attack" ? "primary" : ""}`}
+              data-sending={sending && active.kind === "attack"}
               disabled={busy || !model.actionsEnabled.attack.enabled}
               aria-pressed={active.kind === "attack"}
               onClick={() => choose("attack")}
@@ -181,6 +203,7 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
             <button
               type="button"
               className={`bt-btn ${active.kind === "ability" ? "primary" : ""}`}
+              data-sending={sending && active.kind === "ability"}
               disabled={busy || !model.actionsEnabled.ability.enabled}
               aria-pressed={active.kind === "ability"}
               onClick={() => choose("ability")}
@@ -191,6 +214,7 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
             <button
               type="button"
               className="bt-btn"
+              data-sending={sending && active.kind === "defend"}
               disabled={busy || !model.actionsEnabled.defend.enabled}
               onClick={() => send("defend")}
               title="Стоимость 1 ОД, −30% от следующего попадания"
@@ -200,6 +224,7 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
             <button
               type="button"
               className="bt-btn ghost"
+              data-sending={sending && active.kind === "pass"}
               disabled={busy || !model.actionsEnabled.pass.enabled}
               onClick={() => send("pass")}
               title="Пропуск бесплатный и завершает ход"
@@ -211,7 +236,8 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
           {model.myTurn && !model.actionsEnabled.ability.enabled && model.actionsEnabled.ability.reason && (
             <small className="bt-reason">Способность недоступна: {model.actionsEnabled.ability.reason}</small>
           )}
-          {!model.myTurn ? (
+          {sending ? <strong className="bt-sending" aria-hidden="true">{actionLabel(active.kind)} · ждём ответ…</strong>
+          : needsSync ? null : !model.myTurn ? (
             <p className="bt-muted" style={{ margin: 0, fontSize: 12 }}>
               Ждём хода соперника — экран обновится сам.
             </p>
@@ -259,7 +285,7 @@ function ArenaTurn({ arena, view, busy, error, hint, onMove, onResign, onRefresh
       </div>
 
       <div className="bt-row bt-utilities">
-        <button type="button" className="bt-btn ghost" onClick={onRefresh} disabled={busy}>
+        <button type="button" className="bt-btn ghost" onClick={onRefresh} disabled={externalBusy || sending}>
           Обновить
         </button>
         <button type="button" className="bt-btn danger" onClick={onResign} disabled={busy}>

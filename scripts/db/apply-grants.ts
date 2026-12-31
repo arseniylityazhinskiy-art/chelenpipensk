@@ -39,12 +39,14 @@ export const GRANTS_CONFIRMATION_VARIABLE = "CONFIRM_DB_GRANTS";
 /** Служебные базы кластера: роли и права к ним не применяются. */
 export const SYSTEM_DATABASES = new Set(["postgres", "template0", "template1"]);
 
-/** Таблицы, на которые grants.sql выдаёт права роли приложения. */
+/** Таблицы, на которые скрипт выдаёт права роли приложения. */
+export const CRAFT_GRANT = "GRANT SELECT, INSERT ON TABLE public.card_crafts TO chelenpipensk_app;";
 export const GRANTED_TABLES = [
   "auth_rate_limits",
   "battle_actions",
   "battle_rewards",
   "battle_sessions",
+  "card_crafts",
   "catalog_releases",
   "pack_openings",
   "pack_transactions",
@@ -278,6 +280,10 @@ const PRIVILEGE_EXPECTATIONS: { table: string; privilege: string; allowed: boole
   { table: "pack_transactions", privilege: "SELECT", allowed: true },
   { table: "pack_transactions", privilege: "DELETE", allowed: false },
   { table: "pack_openings", privilege: "INSERT", allowed: true },
+  { table: "card_crafts", privilege: "SELECT", allowed: true },
+  { table: "card_crafts", privilege: "INSERT", allowed: true },
+  { table: "card_crafts", privilege: "UPDATE", allowed: false },
+  { table: "card_crafts", privilege: "DELETE", allowed: false },
   { table: "catalog_releases", privilege: "SELECT", allowed: true },
   { table: "catalog_releases", privilege: "UPDATE", allowed: false },
   { table: "auth_rate_limits", privilege: "DELETE", allowed: true },
@@ -361,6 +367,7 @@ export async function applyRolesAndGrants(target: DeploymentTarget): Promise<Gra
 
     await applyScript(client, ROLES_SCRIPT, "scripts/db/roles.sql");
     await applyScript(client, GRANTS_SCRIPT, "scripts/db/grants.sql");
+    await client.query(CRAFT_GRANT);
 
     const privilegesChecked = await verifyPrivileges(client, target.database);
 

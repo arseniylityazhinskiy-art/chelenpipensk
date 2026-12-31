@@ -6,13 +6,16 @@ import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/de
 import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
 import pack from "@/app/components/pack-stage.module.css";
 import { CollectionCatalog } from "@/app/components/collection-catalog";
+import { CopyCount, Crafting, CraftStatus } from "@/app/components/crafting";
 import { CollectionHeader, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
+import { Tutorial } from "@/app/components/tutorial";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
 import Head from "next/head";
 import type { GetServerSideProps } from "next";
 import { useState } from "react";
 import { CardFace } from "@/app/components/card-face";
+import { inviteLabels } from "@/lib/battle-client/invite";
 import { TeamPicker } from "@/app/components/battle/team-picker";
 import { BattleArena } from "@/app/components/battle/battle-arena";
 import { battleStyles } from "@/app/components/battle/battle-styles";
@@ -37,6 +40,7 @@ export const getServerSideProps: GetServerSideProps = async ({res}) => {
 const pool = cards.filter(c => ["C005","C008","C011","C017","C022","C029","C034","C038"].includes(c.id));
 const collectionCards = pool.map(card=>({...card,quantity:1}));
 const scenes = [
+  {name:"Две цели · ожидание", teamA:["C065","C009","C026"]},
   {name:"Огонь и скорость", teamA:["C005","C010","C026"]},
   {name:"Яд и ослабление", teamA:["C043","C002","C021"]},
   {name:"Лечение и щит", teamA:["C074","C002","C026"], wounded:true},
@@ -70,10 +74,14 @@ export default function GamePreview() {
   const [album,setAlbum] = useState(()=>pool.map((card,i)=>({...card,quantity:i===0?2:1})));
   const [error, setError] = useState<string | null>(null);
   const [tab,setTab] = useState<"owned"|"catalog">("owned");
+  const [host,setHost] = useState<string[]>([]);
+  const [invitation,setInvitation] = useState<keyof typeof inviteLabels | "choose">("own");
   const [mode,setMode] = useState<Mode | null>(null);
   function navigate(next: Screen) {
     setScreen(next);
     setMode(null);
+    setHost([]);
+    setInvitation("own");
     setDetail(null);
     setMatch(null);
     setExample(null);
@@ -91,7 +99,8 @@ export default function GamePreview() {
   function renderCard(card:typeof cards[number],quantity:number) {
     return <button key={card.id} onClick={()=>{setDetail(card);window.scrollTo(0,0);}}>
       <CardFace id={card.id}/>
-      <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName} · ×{quantity}
+      <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName}
+      <CopyCount quantity={quantity}/>
     </button>;
   }
   return <main className={css.demo} lang="ru">
@@ -102,6 +111,7 @@ export default function GamePreview() {
     <style>{battleStyles}</style>
     <GameHeader accountLabel="Профиль · демо" onOpen={navigate} />
     <div className={css.banner}>Тестовый режим · Без аккаунта, сохранения и наград</div>
+    <Tutorial home={screen==="home"} profile={screen==="profile"}/>
     <div ref={content}>
     {screen === "home" ? <><GameHome preview onOpen={navigate} /><RarityGuide /></> : <>
       <div className={css.tabs} role="group" aria-label="Режимы демо">
@@ -130,14 +140,16 @@ export default function GamePreview() {
     : <>
       <p aria-live="polite">Вы играете за обе стороны. Сейчас ходит состав {match.activeUid && match.fighters[match.activeUid].side ? "Б" : "А"}.</p>
       <BattleArena view={localView(match)} busy={false} hint={null} error={error}
-        onMove={(kind,target,allyTarget) => {
+        onMove={async (kind,target,allyTarget) => {
           if (!match.activeUid) return;
           try {
             const next = structuredClone(match);
             applyAction(next, match.activeUid, kind === "attack" ? {kind,target:target!}
               : kind === "ability" ? {kind,target,allyTarget} : {kind});
-            setMatch(next);
+            // Only the demo simulates transport latency. Ignore abandoned scenes.
             setError(null);
+            await new Promise(resolve=>window.setTimeout(resolve,match.fighters["0-0"].cardId==="C065" ? 1400 : 380));
+            setMatch(current=>current===match ? next : current);
           } catch (e) {
             setError(e instanceof Error ? e.message : "Ход недоступен");
           }
@@ -164,17 +176,40 @@ export default function GamePreview() {
           }}>{scene.name}</button>)}
         </div>
       </section>
-    : <TeamPicker title={mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
+    : mode==="pvpFriend" && host.length && invitation !== "choose" ?
+      <section className={sections.hall}>
+        <div className={pack.stock}>
+          <h3 role="status">{inviteLabels[invitation]}</h3>
+          <p>Демо · 10 минут на принятие. Ссылки и сообщения не отправляются.</p>
+          {invitation==="own" && <button onClick={()=>setInvitation("open")}>Открыть как друг</button>}
+          {invitation==="open" && <button onClick={()=>setInvitation("choose")}>Выбрать тройку</button>}
+          {(["expired","cancelled","taken"] as const).map(state=>
+            <button key={state} onClick={()=>setInvitation(state)}>{inviteLabels[state]}</button>)}
+          <button onClick={()=>setInvitation("own")}>К приглашению</button>
+          <button onClick={roster}>На арену</button>
+        </div>
+      </section>
+    : <TeamPicker title={mode==="pvpFriend" ? host.length ? "Тройка друга · демо" : "Вызов по ссылке · демо" : mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
       deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
-      confirmLabel="Начать бой" deckMinimum={mode==="pve" ? TEAM_SIZE : deck.minimumSize}
+      confirmLabel={mode==="pvpFriend" ? host.length ? "Принять бой" : "Вызвать друга" : "Начать бой"} deckMinimum={mode==="pve" ? TEAM_SIZE : deck.minimumSize}
       onToggle={card => setTeam(current => toggleRosterCard(current,card))}
-      onConfirm={() => setMatch(createBattle({
-        seed: "card-preview", teamA: team.map(c => c.id), teamB: ["C041","C054","C075"],
-      }))}
+      onConfirm={() => {
+        const ids = team.map(c=>c.id);
+        if (mode==="pvpFriend" && !host.length) {
+          setHost(ids);
+          setTeam([]);
+          window.scrollTo(0,0);
+          return;
+        }
+        setMatch(createBattle({
+          seed: "card-preview", teamA: host.length ? host : ids, teamB: host.length ? ids : ["C041","C054","C075"],
+        }));
+      }}
       onCancel={roster} onReload={roster} onOpenDeck={()=>navigate("team")} />
     : detail ? <article>
       <CardFace id={detail.id} mode="detail" />
       <h2>{detail.name}</h2>
+      <CraftStatus id={detail.id} quantity={album.find(c=>c.id===detail.id)?.quantity ?? 0} onReturn={()=>setDetail(null)}/>
       <p>{detail.characterName} · {detail.rarityName}</p>
       <p>{detail.ability.category} · {detail.ability.cost} ОД · КД {detail.ability.cooldown}</p>
       <p>{detail.ability.text}</p>
@@ -191,14 +226,25 @@ export default function GamePreview() {
         <button onClick={()=>{setTab("catalog");setAlbum(cards.map(c=>({...c,quantity:1})));}}>Полная</button>{" "}
         <button onClick={()=>{setTab("catalog");setAlbum(pool.map((c,i)=>({...c,quantity:i===0?2:1})));}}>Смешанная</button>
       </div>
-      <CollectionHeader stats={{totalCards:album.reduce((n,c)=>n+c.quantity,0),uniqueCards:album.length}} tab={tab}
+      <div className={sections.controls}>
+        <button onClick={()=>{setTab("catalog");setAlbum(cards.slice(0,8).map((c,i)=>({...c,quantity:[3,4,3,3,6,2,0,1][i]})));}}>
+          Демо крафта · 4 редкости
+        </button>
+      </div>
+      <Crafting demo stock={album} exchange={(source,reward)=>setAlbum(previous=>{
+        const updated=previous.map(c=>c.id===source ? {...c,quantity:c.quantity-3} :
+          c.id===reward ? {...c,quantity:c.quantity+1} : c);
+        if (!updated.some(c=>c.id===reward)) updated.push({...cards.find(c=>c.id===reward)!,quantity:1});
+        return updated;
+      })}/>
+      <CollectionHeader stats={{totalCards:album.reduce((n,c)=>n+c.quantity,0),uniqueCards:album.filter(c=>c.quantity>0).length,progress:album.length}} tab={tab}
         onTab={setTab} />
       {tab==="catalog" ?
-        <CollectionCatalog key={album.length} gridClass={css.grid} stock={album}
+        <CollectionCatalog key={album.length} gridClass={css.grid} stock={album.map(c=>({...c,discovered:true}))}
           onFilter={()=>setDetail(null)} renderCard={renderCard}/> :
         <section className={css.grid}>
-          {!album.length && <p>Коллекция пока пуста</p>}
-          {album.map(c=>renderCard(c,c.quantity))}
+          {!album.some(c=>c.quantity>0) && <p>Нет карт в наличии</p>}
+          {album.filter(c=>c.quantity>0).map(c=>renderCard(c,c.quantity))}
         </section>}
     </section>}
     </>}
