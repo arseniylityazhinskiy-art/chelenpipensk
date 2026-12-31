@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useComputerPlayback } from "./computer-playback";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
 import * as api from "@/lib/battle-client/api";
 import { readInvite, inviteLabels } from "@/lib/battle-client/invite";
@@ -36,6 +37,7 @@ export function useBattleController() {
   const { status: authStatus, retry } = useTelegramAuth();
 
   const [battle, setBattle] = useState<BattleView | null>(null);
+  const { playback, play, skip } = useComputerPlayback(battle);
   const [stats, setStats] = useState<BattleStats | null>(null);
   const [initialLoaded, setInitialLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -197,13 +199,17 @@ export function useBattleController() {
 
   const startBattle = useCallback(
     async (mode: BattleMode, cards: string[], privateMatch = false) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
       setBusy(true);
       setActionError(null);
       const result = await api.createBattle(mode, cards, privateMatch);
+      busyRef.current = false;
       setBusy(false);
       if (result.ok) {
         setLastTeam(cards);
         setIntent(null);
+        play(result.data, 0);
         await finishTurn(result.data.battle);
         return;
       }
@@ -211,7 +217,7 @@ export function useBattleController() {
       if (result.error.info.hint) setHint(result.error.info.hint);
       if (result.error.info.refresh) void refresh();
     },
-    [finishTurn, refresh],
+    [finishTurn, refresh, play],
   );
 
   const confirmTeam = useCallback(async () => {
@@ -250,7 +256,7 @@ export function useBattleController() {
 
   const move = useCallback(
     async (kind: BattleActionKind, target?: string, allyTarget?: string) => {
-      if (!battle || busyRef.current || needsSync) return;
+      if (!battle || busyRef.current || needsSync || playback) return;
       busyRef.current = true;
       revision.current++;
       setBusy(true);
@@ -265,6 +271,7 @@ export function useBattleController() {
           turn: battle.turnNo, kind, target, allyTarget, requestId: api.newRequestId(),
         });
         if (result.ok) {
+          play(result.data, battle.turnNo + 1);
           await finishTurn(result.data.battle);
           return;
         }
@@ -290,7 +297,7 @@ export function useBattleController() {
         setBusy(false);
       }
     },
-    [battle, finishTurn, needsSync],
+    [battle, finishTurn, needsSync, playback, play],
   );
 
   const resign = useCallback(async () => {
@@ -320,7 +327,7 @@ export function useBattleController() {
   }, [battle, lastTeam, openTeam, startBattle]);
 
   // Поллинг PvP: ожидание соперника и его ходы приходят сами.
-  const pollKey = battle && shouldPoll(battle.status) ? `${battle.id}:${battle.status}` : null;
+  const pollKey = !playback && battle && shouldPoll(battle.status) ? `${battle.id}:${battle.status}` : null;
   const pollStatus = battle?.status ?? null;
   useEffect(() => {
     if (!pollKey || !pollStatus) return;
@@ -392,10 +399,11 @@ export function useBattleController() {
   const screen = useMemo(() => {
     if (loading) return "loading" as const;
     if (intent) return "team" as const;
+    if (playback) return "battle" as const;
     if (battle && (battle.status === "waiting" || battle.status === "active")) return "battle" as const;
     if (!inviteId && battle && !dismissed && battle.status !== "waiting" && battle.status !== "active") return "result" as const;
     return "hub" as const;
-  }, [loading, intent, battle, dismissed, inviteId]);
+  }, [loading, intent, battle, dismissed, inviteId, playback]);
 
   const clearBattle = useCallback(() => {
     setDismissed(true);
@@ -405,11 +413,13 @@ export function useBattleController() {
 
   return {
     authStatus,
-    battle,
+    battle: playback?.view ?? battle,
+    playback,
+    skip,
     stats,
     screen,
     loading,
-    busy,
+    busy: busy || !!playback,
     needsSync,
     loadError,
     actionError,

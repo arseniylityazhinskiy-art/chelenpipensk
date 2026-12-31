@@ -278,6 +278,17 @@ export const battleStyles = `
   .bt-sending::before { animation:bt-wait .85s linear infinite; }
   .bt-arena .chosen .bt-aim { animation:bt-mark .32s ease-out; }
 }
+.bt-arena[data-computer] .bt-fighter.acting {
+  outline:2px solid #ffda88; outline-offset:1px;
+  box-shadow:inset 0 0 18px #d9993940;
+}
+.bt-arena[data-computer] .bt-crossing strong {
+  min-width:44%; padding:4px 8px; color:#ffdf99; border-block:1px solid #80633c;
+  background:linear-gradient(90deg,transparent,#473722,transparent);
+}
+.bt-arena[data-computer] .bt-crossing small { display:block; color:#fff1d7; }
+.bt-arena[data-computer] [data-flash] { white-space:pre-line; text-align:center; font-size:14px; }
+.bt-arena[data-computer] .bt-actions-bar .bt-row { justify-content:space-between; }
 @keyframes bt-wait { to { transform:rotate(360deg); } }
 @keyframes bt-mark { 50% { transform:scale(1.2); } }
 @media(prefers-reduced-motion:reduce){

@@ -23,7 +23,7 @@ export function Mark({tone}:{tone:Tone}) {
   </svg>;
 }
 
-export function useFeedback(view:BattleView, stale:boolean) {
+export function useFeedback(view:BattleView, stale:boolean, playing = false) {
   const running = useRef<Animation[]>([]);
   const previous = useRef<BattleView | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -44,8 +44,9 @@ export function useFeedback(view:BattleView, stale:boolean) {
     if (!stale && from?.id===view.id && from.actions>view.actions) return;
     previous.current = stale || document.hidden ? null : view;
     if (!previous.current || !root.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!playing && view.mode === "pve" && from && view.actions > from.actions + 1) return;
     const effects:Animation[] = [];
-    for (const cue of feedback(from,view)) {
+    for (const cue of feedback(from,view,playing)) {
       const fighter = Array.from(root.current.querySelectorAll<HTMLElement>("[data-fighter]"))
         .find(el=>el.dataset.fighter===cue.target);
       const flash = fighter?.querySelector<HTMLElement>("[data-flash]");
@@ -53,10 +54,10 @@ export function useFeedback(view:BattleView, stale:boolean) {
       const hurt = cue.label.startsWith("−");
       flash.textContent = cue.label;
       flash.dataset.flash = hurt ? "hit" : cue.label ? "heal" : "";
-      if (cue.label) effects.push(flash.animate([
+      if (flash.textContent) effects.push(flash.animate([
         {opacity:0,transform:"translateY(7px)"},{opacity:1,offset:.14},
         {opacity:1,offset:.68},{opacity:0,transform:"translateY(-14px)"}
-      ],{duration:950,easing:"ease-out"}));
+      ],{duration:playing ? 710 : 950,easing:"ease-out"}));
       if (hurt) effects.push(fighter.animate([{transform:"none"},{transform:"translateX(-3px)"},
         {transform:"translateX(2px)"},{transform:"none"}],190));
       const tones = cue.tones.filter(t=>t!=="hit");
@@ -82,6 +83,6 @@ export function useFeedback(view:BattleView, stale:boolean) {
       running.current.forEach(a=>a.cancel());
       running.current = effects;
     }
-  },[view,stale]);
+  },[view,stale,playing]);
   return root;
 }

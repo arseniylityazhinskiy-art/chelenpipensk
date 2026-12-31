@@ -23,7 +23,7 @@ type BattlePanelProps = {
 const INTENT_TITLE: Record<TeamIntent["kind"], { title: string; subtitle: string; confirm: string }> = {
   pve: {
     title: "PvE · против ИИ",
-    subtitle: "Собери тройку и начинай: ИИ ответит сразу, ожидания нет.",
+    subtitle: "Собери тройку и начинай: действия ИИ видны по очереди.",
     confirm: "Начать бой",
   },
   pvpFriend: {
@@ -182,6 +182,8 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           />
         ) : (
           <BattleArena
+            playback={controller.playback}
+            onSkip={controller.skip}
             stale={!!loadError}
             needsSync={controller.needsSync}
             view={battle}

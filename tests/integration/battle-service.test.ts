@@ -23,7 +23,7 @@ import {
   submitMove,
   type BattlePayload,
 } from "@/lib/battle/service";
-import { CARD_V11_BY_ID } from "@/lib/battle/v11";
+import { CARD_V11_BY_ID, createBattle as engineBattle, applyAction, chooseAiAction } from "@/lib/battle/v11";
 import { createPlayer, grantCard, getPackCount } from "./harness/fixtures";
 
 /**
@@ -142,6 +142,8 @@ describe("боевая служба v1.1", () => {
     expect(payload.battle.teams.b[0]?.cardId).not.toBe(PLAYER_TEAM[0]);
 
     const reloaded = await loadBattle(pool, player.id, payload.battle.id);
+    expect(reloaded.computerSteps).toBeUndefined();
+    expect(payload.computerSteps?.length ?? 0).toBe(payload.battle.turnNo);
     expect(reloaded.battle.turnNo).toBe(payload.battle.turnNo);
     expect(reloaded.battle.teams).toEqual(payload.battle.teams);
     expect(reloaded.battle.log).toEqual(payload.battle.log);
@@ -149,6 +151,7 @@ describe("боевая служба v1.1", () => {
     // Не больше одного незавершённого боя: повторное создание возвращает его же.
     if (payload.battle.status === "active") {
       const again = await createBattle(player, { mode: "pve", cards: PLAYER_TEAM });
+      expect(again.computerSteps).toBeUndefined();
       expect(again.replayed).toBe(true);
       expect(again.battle.id).toBe(payload.battle.id);
     }
@@ -247,6 +250,7 @@ describe("боевая служба v1.1", () => {
     ).rejects.toMatchObject({ code: "not-started" });
 
     const joined = await joinBattle(guest, { cards: OPPONENT_TEAM, sessionId: waiting.battle.id }, pool);
+    expect(joined.computerSteps).toBeUndefined();
     expect(joined.battle.status).toBe("active");
     expect(joined.battle.teams.b.map((fighter) => fighter.cardId)).toEqual(OPPONENT_TEAM);
 
@@ -774,4 +778,44 @@ describe("приглашения по ссылке", () => {
     if(join.status==="fulfilled") await resignBattle(a,id);
     else expect(join.reason).toMatchObject({code:"not-found"});
   });
+});
+
+it("PvE: each computer frame matches the engine, including the lethal batch and AoE", async () => {
+  const player = await createPlayer(pool);
+  const teamA = ["C065", "C006", "C021"], teamB = ["C005", "C070", "C075"];
+  const seed = "3".padStart(64, "0");
+  const team = (ids: string[]) => JSON.stringify(ids.map(cardId => ({ cardId })));
+  const { rows: [{ id }] } = await pool.query(
+    `INSERT INTO battle_sessions(mode,status,catalog_version,player_a,team_a,team_b,seed,expires_at)
+     VALUES ('pve','active',$1,$2,$3,$4,$5,now()+interval '1 hour') RETURNING id`,
+    [catalog.version,player.id,team(teamA),team(teamB),seed]);
+  const state = engineBattle({ seed, teamA, teamB });
+  let version = 0;
+  const input = {turn: version, requestId: randomUUID(), action: {kind:"pass" as const}};
+  const payload = await submitMove(player,id,input,pool);
+  applyAction(state,"0-0",input.action);
+  version++;
+  const steps = payload.computerSteps!;
+  expect(steps[0].turn.actorUid).toBe(steps[1].turn.actorUid);
+  expect(steps[4].targets).toEqual(expect.arrayContaining(["1-0","1-1","1-2","0-0"]));
+  for (const step of steps) {
+    const uid = state.activeUid!;
+    expect(step.turnNo).toBe(version++);
+    expect(step.turn).toMatchObject({actorUid:uid,od:state.od,side:1});
+    for (const f of [...step.teams.a,...step.teams.b]) {
+      const original = state.fighters[f.uid];
+      expect(f).toMatchObject({hp:original.hp,shield:original.shield,alive:original.alive,effects:original.effects.map(({id,value,turns})=>({id,value,turns}))});
+    }
+    const action = chooseAiAction(state,uid);
+    expect(step.kind).toBe(action.kind);
+    applyAction(state,uid,action);
+  }
+  expect(state.status).toBe("finished");
+  expect(payload.battle).toMatchObject({turnNo:version,outcome:"win_b",packReward:0});
+  expect(payload.battle.log).toEqual(state.log.slice(-40));
+  expect(await actionCount(id)).toBe(version);
+  expect(await loadBattle(pool,player.id,id)).toEqual({battle:payload.battle});
+  await expect(submitMove(player,id,input,pool)).rejects.toMatchObject({code:"finished"});
+  expect(await actionCount(id)).toBe(version);
+  expect(JSON.stringify(steps)).not.toContain(seed);
 });
