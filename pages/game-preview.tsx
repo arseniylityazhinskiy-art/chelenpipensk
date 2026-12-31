@@ -6,7 +6,7 @@ import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/de
 import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
 import pack from "@/app/components/pack-stage.module.css";
 import { CollectionCatalog } from "@/app/components/collection-catalog";
-import { Crafting } from "@/app/components/crafting";
+import { CopyCount, Crafting, CraftStatus } from "@/app/components/crafting";
 import { CollectionHeader, RarityGuide, BattleHall, type Mode } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
 import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/components/game-menu";
@@ -92,7 +92,8 @@ export default function GamePreview() {
   function renderCard(card:typeof cards[number],quantity:number) {
     return <button key={card.id} onClick={()=>{setDetail(card);window.scrollTo(0,0);}}>
       <CardFace id={card.id}/>
-      <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName} · {quantity ? "×"+quantity : "Нет в наличии · 0"}
+      <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName}
+      <CopyCount quantity={quantity}/>
     </button>;
   }
   return <main className={css.demo} lang="ru">
@@ -176,7 +177,7 @@ export default function GamePreview() {
     : detail ? <article>
       <CardFace id={detail.id} mode="detail" />
       <h2>{detail.name}</h2>
-      {!album.find(c=>c.id===detail.id)?.quantity && <p>Нет в наличии · 0</p>}
+      <CraftStatus id={detail.id} quantity={album.find(c=>c.id===detail.id)?.quantity ?? 0} onReturn={()=>setDetail(null)}/>
       <p>{detail.characterName} · {detail.rarityName}</p>
       <p>{detail.ability.category} · {detail.ability.cost} ОД · КД {detail.ability.cooldown}</p>
       <p>{detail.ability.text}</p>
@@ -194,7 +195,7 @@ export default function GamePreview() {
         <button onClick={()=>{setTab("catalog");setAlbum(pool.map((c,i)=>({...c,quantity:i===0?2:1})));}}>Смешанная</button>
       </div>
       <div className={sections.controls}>
-        <button onClick={()=>{setTab("catalog");setAlbum(cards.slice(0,7).map((c,i)=>({...c,quantity:[3,4,3,3,6,2,0][i]})));}}>
+        <button onClick={()=>{setTab("catalog");setAlbum(cards.slice(0,8).map((c,i)=>({...c,quantity:[3,4,3,3,6,2,0,1][i]})));}}>
           Демо крафта · 4 редкости
         </button>
       </div>

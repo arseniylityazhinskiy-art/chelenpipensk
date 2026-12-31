@@ -33,7 +33,7 @@ export function CollectionHeader({stats, tab, onTab, error}: {
     </> : !error && "Данные загружаются с сервера"}
     {error && <p role="status">{error}</p>}
     <div className={s.switcher} role="group" aria-label="Раздел коллекции">
-      <button aria-pressed={tab==="owned"} onClick={()=>onTab("owned")}>Мои карточки</button>
+      <button aria-pressed={tab==="owned"} onClick={()=>onTab("owned")}>В наличии</button>
       <button aria-pressed={tab==="catalog"} onClick={()=>onTab("catalog")}>Каталог</button>
     </div>
   </div>;

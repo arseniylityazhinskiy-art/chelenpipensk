@@ -5,7 +5,7 @@ import pack from "./components/pack-stage.module.css";
 import { CardFace } from "@/app/components/card-face";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Crafting } from "./components/crafting";
+import { CopyCount, Crafting, CraftStatus } from "./components/crafting";
 import { CollectionCatalog } from "./components/collection-catalog";
 import { CollectionHeader, RarityGuide } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
@@ -458,7 +458,7 @@ const handleOpenPack = async () => {
                     <CardFace id={card.id} />
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
-                    <p><b>Количество: {card.quantity}</b></p>
+                    <CopyCount quantity={card.quantity}/>
                   </button>
                 );
               })}
@@ -484,7 +484,7 @@ const handleOpenPack = async () => {
                     <CardFace id={card.id} />
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
-                    {!quantity && <p>Нет в наличии · 0</p>}
+                    <CopyCount quantity={quantity}/>
                   </button>
         )}/>
     ))}
@@ -503,12 +503,8 @@ const handleOpenPack = async () => {
           <div><b>{selectedCard.stats.speed}</b><small>Скорость</small></div>
         </div>
 
-        <div style={{ marginTop: 16 }}>
-          <b>В коллекции: {
-            ownedCollection.find(item => item.id === selectedCard.id)?.quantity ?? 0
-          } шт.</b>
-          {!ownedCollection.some(item=>item.id===selectedCard.id) && <p>Нет в наличии. Получи карту снова, чтобы играть.</p>}
-        </div>
+        <CraftStatus id={selectedCard.id} stale={sync!=="ready" || Boolean(gameError)}
+          quantity={ownedCollection.find(item => item.id === selectedCard.id)?.quantity ?? 0}/>
 
         <div style={{ marginTop: 18 }}>
           <b>Способность · {selectedCard.ability.category}</b>

@@ -16,3 +16,25 @@
 .forge button+button { background:#25262a; color:#fff0d0 }
 .forge button:disabled { opacity:.65; cursor:wait }
 .forge :focus-visible { outline:2px solid #ffd899; outline-offset:2px }
+.count {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px 7px;
+  margin:7px auto 0; color:#e2d5c3; font:700 12px/1.35 "Card Manrope",Arial,sans-serif;
+}
+.count b {
+  padding:3px 10px; border:1px solid #957449; background:#251e16; color:#ffe3a6;
+  border-radius:9px; font-size:15px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.count[data-count="0"] b { background:#181a1f; border-color:#797e88; color:#eee }
+.status {
+  margin:14px auto; padding:13px; text-align:left; overflow-wrap:anywhere;
+  background:linear-gradient(130deg,#29231c,#131419 70%); border:1px solid #786449;
+  border-radius:14px; color:#faefda; font:14px/1.45 "Card Manrope",Arial,sans-serif;
+}
+.status strong { color:#ffda98; font:700 18px/1.3 "Card Lora",Georgia,serif }
+.status p { margin:6px 0; color:#e2dbd0 }
+.status button[type="button"] {
+  display:block; margin-top:10px; width:100%; min-height:44px; padding:8px;
+  border:1px solid #d8ae66; border-radius:10px; background:linear-gradient(#ffe6af,#daaf70);
+  font:700 14px/1.4 "Card Manrope",Arial,sans-serif; color:#241606; cursor:pointer; white-space:normal;
+}
+.status button:focus-visible,.forge article:focus { outline:2px solid #ffda98; outline-offset:3px }

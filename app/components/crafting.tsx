@@ -75,7 +75,7 @@ export function Crafting(props: Props) {
     }
   }
 
-  return <details open={restored} className={s.forge}>
+  return <details id="collection-craft" tabIndex={-1} open={restored} className={s.forge}>
     <summary>Крафт · 3 → 1 <span>Доступно карт: {eligible.length}</span></summary>
     <p>Три одинаковые карты в обмен на одну случайную следующей редкости. Может выпасть знакомая карта. Легендарные обменять нельзя.</p>
     {props.demo && <p>Демо · фиксированный пример, без сохранения.</p>}
@@ -87,7 +87,7 @@ export function Crafting(props: Props) {
       eligible.map(({id,quantity})=>{
         const card = cards.find(c=>c.id===id)!;
         const next = craftOptions(id)[0];
-        return <article key={id} data-source={id}>
+        return <article key={id} id={"craft-" + id} tabIndex={-1} data-source={id}>
           <div className={s.line}>
             <div><CardFace id={id} mode="portrait"/></div>
             <div><b>{card.name}</b><small>{card.characterName} · ×{quantity}</small></div>
@@ -104,4 +104,45 @@ export function Crafting(props: Props) {
       })}
     {reward && <Reveal id={reward} craft demo={props.demo} onClose={()=>show("")}/>}
   </details>;
+}
+
+export function CopyCount({quantity}: {quantity: number}) {
+  return <span className={s.count} data-count={quantity}>
+    <b aria-label={`Количество экземпляров: ${quantity}`}>×{quantity}</b>
+    {quantity === 0 && <span>Нет в наличии</span>}
+  </span>;
+}
+
+export function CraftStatus({id, quantity, stale, onReturn}: Stock & {stale?: boolean; onReturn?: () => void}) {
+  const target = craftOptions(id)[0];
+  const missing = craftCost - quantity;
+
+  function goToCraft() {
+    onReturn?.();
+    // Preview replaces the detail screen with the collection on return.
+    requestAnimationFrame(() => {
+      const panel = document.getElementById("collection-craft");
+      if (!(panel instanceof HTMLDetailsElement)) return;
+      panel.open = true;
+      const destination = document.getElementById("craft-" + id) ?? panel;
+      // Focus the row, never a spend button (including a pending retry).
+      destination.focus({preventScroll:true});
+      destination.scrollIntoView({block:"center", behavior:"instant"});
+    });
+  }
+
+  return <section className={s.status} aria-label="Обмен карты" aria-live="polite">
+    <strong>Обмен {craftCost} → 1</strong>
+    {stale ? <p>Обнови коллекцию, чтобы проверить остаток и доступность обмена.</p> : <>
+      <p>Экземпляров: {quantity}{quantity === 0 && " · Нет в наличии"}</p>
+      {!target ? <b>Максимальная редкость · обмен недоступен</b> : <>
+        <p>Случайная карта · <b style={{color:getRarityColor(target.rarity)}}>{target.rarityName}</b></p>
+        {missing > 0 ? <b>Обмен недоступен · не хватает {missing} {missing === 1 ? "копии" : "копий"}</b> :
+          <>
+            <b>Обмен доступен · останется {quantity - craftCost}</b>
+            <button type="button" onClick={goToCraft}>Перейти к обмену</button>
+          </>}
+      </>}
+    </>}
+  </section>;
 }
