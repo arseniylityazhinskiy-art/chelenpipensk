@@ -4,6 +4,7 @@ import {
   buildBattleInviteLink,
   buildTelegramShareLink,
   isBattleId,
+  miniAppUrl,
   parseBattleInvite,
 } from "@/lib/battle-client/invite";
 
@@ -49,4 +50,14 @@ describe("ссылки для приглашения", () => {
     expect(share).toContain(encodeURIComponent("https://game.example/?battle="));
     expect(battlePath(ID)).toBe(`/?battle=${ID}`);
   });
+});
+
+it("разрешает только адрес Mini App и безопасно читает startapp", () => {
+  expect(miniAppUrl("MyGameBot","")).toBe("https://t.me/MyGameBot");
+  expect(miniAppUrl("MyGameBot","duel")).toBe("https://t.me/MyGameBot/duel");
+  expect(miniAppUrl("evil.net/Bot","")).toBeNull();
+  expect(miniAppUrl("MyGameBot","../foo")).toBeNull();
+  expect(parseBattleInvite("?battle=%ZZ")).toBeNull();
+  expect(parseBattleInvite("?tgWebAppStartParam=battle_"+ID)).toBe(ID);
+  expect(parseBattleInvite("", "battle_"+ID+"/more")).toBeNull();
 });

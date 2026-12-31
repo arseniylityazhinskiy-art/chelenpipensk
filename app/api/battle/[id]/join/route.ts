@@ -1,4 +1,4 @@
-import { joinBattle } from "@/lib/battle/service";
+import { invitationStatus, joinBattle } from "@/lib/battle/service";
 import {
   battleFailure,
   battleJson,
@@ -26,6 +26,17 @@ export async function POST(request: Request, context: RouteContext) {
 
   try {
     return battleJson(await joinBattle(player, { cards: parsed.body.cards, sessionId: id }));
+  } catch (error) {
+    return battleFailure(error);
+  }
+}
+
+export async function GET(_request: Request, context: RouteContext) {
+  const player = await currentPlayerOrResponse();
+  if (player instanceof Response) return player;
+  try {
+    const { id } = await context.params;
+    return battleJson({ state: await invitationStatus(player, id) });
   } catch (error) {
     return battleFailure(error);
   }

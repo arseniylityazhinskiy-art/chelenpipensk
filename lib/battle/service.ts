@@ -144,6 +144,7 @@ export type SubmitMoveInput = {
 };
 
 type SessionRow = {
+  isPrivate: boolean;
   id: string;
   mode: BattleMode;
   status: BattleStatus;
@@ -168,6 +169,7 @@ type RewardRow = { amount: number; xp: number };
 type PlayerRow = { id: string; displayName: string };
 
 const SESSION_COLUMNS = `id::text AS id,
+         is_private AS "isPrivate",
          mode,
          status,
          catalog_version AS "catalogVersion",
@@ -760,6 +762,7 @@ function composeView(
   const active = row.status === "active";
   return {
     id: row.id,
+    ...(row.isPrivate ? { isPrivate: true } : {}),
     mode: row.mode,
     status: row.status,
     catalogVersion: row.catalogVersion,
@@ -945,6 +948,7 @@ async function createBattleRow(
   playerId: string,
   mode: BattleMode,
   teamA: string[],
+  isPrivate: boolean,
 ): Promise<string> {
   const seed = randomBytes(32).toString("hex");
   const teamB = mode === "pve" ? opponentTeam(seed, teamA) : null;
@@ -953,10 +957,10 @@ async function createBattleRow(
 
   const inserted = await client.query<{ id: string }>(
     `INSERT INTO public.battle_sessions
-       (mode, status, catalog_version, player_a, player_b, team_a, team_b, seed, expires_at)
-     VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6::jsonb, $7, now() + make_interval(secs => $8))
+       (mode, status, catalog_version, player_a, player_b, team_a, team_b, seed, expires_at, is_private)
+     VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6::jsonb, $7, now() + make_interval(secs => $8), $9)
      RETURNING id::text AS id`,
-    [mode, status, catalog.version, playerId, teamJson(teamA), teamB ? teamJson(teamB) : null, seed, ttl],
+    [mode, status, catalog.version, playerId, teamJson(teamA), teamB ? teamJson(teamB) : null, seed, ttl, isPrivate],
   );
 
   const id = inserted.rows[0]?.id;
@@ -999,10 +1003,12 @@ async function playComputer(
 
 export async function createBattle(
   player: CurrentPlayer,
-  input: { mode: unknown; cards: unknown },
+  input: { mode: unknown; cards: unknown; isPrivate?: unknown },
   pool: Pool = getPool(),
 ): Promise<BattlePayload> {
   const mode = normalizeMode(input.mode);
+  const { isPrivate = false } = input;
+  if (typeof isPrivate !== "boolean" || (isPrivate && mode !== "pvp")) throw new BattleError("invalid-request");
   const cardIds = normalizeCards(input.cards);
 
   const client = await pool.connect();
@@ -1024,7 +1030,7 @@ export async function createBattle(
     }
 
     const teamA = await resolveTeam(client, player.id, cardIds);
-    const sessionId = await createBattleRow(client, player.id, mode, teamA);
+    const sessionId = await createBattleRow(client, player.id, mode, teamA, isPrivate);
 
     if (mode === "pve") {
       const created = (await loadSessionRow(client, sessionId)) as SessionRow;
@@ -1053,6 +1059,21 @@ export async function createBattle(
 }
 
 /** Присоединение к PvP-партии: по ссылке или автоподбор ожидающего соперника. */
+// A link authorizes no reads of players, lineups or the battle log.
+export async function invitationStatus(player: CurrentPlayer, id: string, pool = getPool()) {
+  const result = await pool.query<{state: string}>(`
+    SELECT CASE
+      WHEN player_b IS NOT NULL THEN 'taken'
+      WHEN status = 'abandoned' THEN 'cancelled'
+      WHEN status = 'expired' OR expires_at <= clock_timestamp() THEN 'expired'
+      WHEN status <> 'waiting' THEN 'taken'
+      WHEN player_a = $2 THEN 'own'
+      ELSE 'open' END AS state
+    FROM public.battle_sessions WHERE id = $1 AND mode = 'pvp'`,
+    [requireUuid(id, "not-found"), player.id]);
+  return result.rows[0]?.state ?? "missing";
+}
+
 export async function joinBattle(
   player: CurrentPlayer,
   input: { cards: unknown; sessionId?: unknown },
@@ -1070,6 +1091,11 @@ export async function joinBattle(
 
     const existing = await findUnfinished(client, player.id);
     if (existing) {
+      if (requested && existing !== requested.toLowerCase()) throw new BattleError("in-progress");
+      if (requested) {
+        const current = await loadSessionRow(client, existing);
+        if (current?.playerA === player.id && current.status === "waiting") throw new BattleError("in-progress");
+      }
       await client.query("COMMIT");
       committed = true;
       return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
@@ -1079,6 +1105,28 @@ export async function joinBattle(
       throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
     }
 
+    // Lock decks before the session, just like craft. Deck removals lock
+    // the deck row but not necessarily the player. Never reveal host cards.
+    if (requested) {
+      const host = await loadSessionRow(client, requested);
+      if (!host || host.mode !== "pvp" || host.status !== "waiting" || host.playerA === player.id)
+        throw new BattleError("not-found");
+      await client.query("SELECT id FROM public.player_decks WHERE player_id IN ($1,$2) ORDER BY id FOR UPDATE",
+        [host.playerA, player.id]);
+      if (await deckSize(client, player.id) < PVP_MIN_DECK_SIZE) throw new BattleError("invalid-team");
+      try {
+        if (host.catalogVersion !== catalog.version || await deckSize(client, host.playerA) < PVP_MIN_DECK_SIZE)
+          throw new BattleError("invalid-team");
+        await resolveTeam(client, host.playerA, cardIdsOf(host.teamA));
+      } catch (error) {
+        if (!(error instanceof BattleError) || error.code !== "invalid-team") throw error;
+        await client.query(`UPDATE public.battle_sessions SET status='abandoned', finished_at=now(), updated_at=now()
+          WHERE id=$1 AND status='waiting' AND expires_at > clock_timestamp()`, [requested]);
+        await client.query("COMMIT");
+        committed = true;
+        throw new BattleError("not-found");
+      }
+    }
     const teamB = await resolveTeam(client, player.id, cardIds);
     const ttl = BATTLE_TTL_SECONDS.pvpActive;
 
@@ -1094,7 +1142,7 @@ export async function joinBattle(
               AND status = 'waiting'
               AND mode = 'pvp'
               AND player_a <> $1
-              AND expires_at > now()
+              AND expires_at > clock_timestamp()
             RETURNING id::text AS id`,
           [player.id, teamJson(teamB), ttl, requested],
         )
@@ -1108,9 +1156,10 @@ export async function joinBattle(
             WHERE id = (
               SELECT id FROM public.battle_sessions
                WHERE mode = 'pvp'
+                 AND NOT is_private
                  AND status = 'waiting'
                  AND player_a <> $1
-                 AND expires_at > now()
+                 AND expires_at > clock_timestamp()
                ORDER BY created_at
                LIMIT 1
                FOR UPDATE SKIP LOCKED
@@ -1265,6 +1314,7 @@ export async function resignBattle(
   player: CurrentPlayer,
   rawSessionId: string,
   pool: Pool = getPool(),
+  waitingOnly = false,
 ): Promise<BattlePayload> {
   const sessionId = requireUuid(rawSessionId, "not-found");
 
@@ -1275,6 +1325,7 @@ export async function resignBattle(
     const locked = await lockSessionRow(client, sessionId);
     if (!locked) throw new BattleError("not-found");
     if (sideOf(locked, player.id) === null) throw new BattleError("not-a-participant");
+    if (waitingOnly && locked.status !== "waiting") throw new BattleError("stale-turn");
     if (locked.status !== "waiting" && locked.status !== "active") {
       throw new BattleError(locked.status === "finished" ? "finished" : "expired");
     }

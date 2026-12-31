@@ -22,24 +22,45 @@ export function isBattleId(value: unknown): value is string {
  * `search` — `window.location.search` (`?battle=…`), `startParam` — `initDataUnsafe.start_param`.
  */
 export function parseBattleInvite(search: string, startParam?: string | null): string | null {
-  const query = search.startsWith("?") ? search.slice(1) : search;
-  for (const pair of query.split("&")) {
-    if (!pair) continue;
-    const [rawKey, rawValue = ""] = pair.split("=");
-    if (decodeURIComponent(rawKey) !== "battle") continue;
-    const value = decodeURIComponent(rawValue);
-    // Пустой или битый параметр не отменяет разбор start_param: Telegram
-    // дописывает `?battle=` к ссылке сам, и это не должно ломать приглашение.
-    if (isBattleId(value)) return value.toLowerCase();
-  }
-
-  if (typeof startParam === "string" && startParam.startsWith(START_PARAM_PREFIX)) {
-    const value = startParam.slice(START_PARAM_PREFIX.length);
+  const params = new URLSearchParams(search);
+  const start = startParam || params.get("tgWebAppStartParam");
+  if (start?.startsWith(START_PARAM_PREFIX)) {
+    const value = start.slice(START_PARAM_PREFIX.length);
     return isBattleId(value) ? value.toLowerCase() : null;
   }
-
-  return null;
+  const values = params.getAll("battle");
+  return values.length === 1 && isBattleId(values[0]) ? values[0].toLowerCase() : null;
 }
+
+export function readInvite() {
+  if (typeof window === "undefined") return null;
+  const telegram = (window as Window & {
+    Telegram?: { WebApp?: { initDataUnsafe?: { start_param?: unknown } } }
+  }).Telegram;
+  const start = telegram?.WebApp?.initDataUnsafe?.start_param;
+  return parseBattleInvite(window.location.search, typeof start === "string" ? start : null);
+}
+
+export function miniAppUrl(bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME,
+  app = process.env.NEXT_PUBLIC_TELEGRAM_APP_SHORT_NAME ?? "") {
+  if (!bot || !/^[a-z][a-z0-9_]{1,28}bot$/i.test(bot)) return null;
+  if (app && !/^[a-z0-9_]{3,30}$/i.test(app)) return null;
+  return "https://t.me/" + bot + (app ? "/" + app : "");
+}
+
+export function telegramInvitation(id: string) {
+  const base = miniAppUrl();
+  return base && isBattleId(id) ? base + "?startapp=battle_" + id : "";
+}
+
+export const inviteLabels = {
+  open: "Тебя вызывают на PvP-бой",
+  cancelled: "Вызов отменён",
+  expired: "Срок вызова истёк",
+  taken: "Вызов уже принят",
+  own: "Это твой вызов",
+  missing: "Вызов не найден",
+};
 
 /** Ссылка вида `https://host/?battle=<uuid>` без хвостовых слэшей в origin. */
 export function buildBattleInviteLink(origin: string, battleId: string): string {

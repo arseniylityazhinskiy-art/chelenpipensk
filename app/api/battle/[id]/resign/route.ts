@@ -16,7 +16,9 @@ export async function POST(request: Request, context: RouteContext) {
   const { id } = await context.params;
 
   try {
-    return battleJson(await resignBattle(player, id));
+    return battleJson(new URL(request.url).searchParams.has("waiting")
+      ? await resignBattle(player, id, undefined, true)
+      : await resignBattle(player, id));
   } catch (error) {
     return battleFailure(error);
   }

@@ -14,6 +14,7 @@ import Head from "next/head";
 import type { GetServerSideProps } from "next";
 import { useState } from "react";
 import { CardFace } from "@/app/components/card-face";
+import { inviteLabels } from "@/lib/battle-client/invite";
 import { TeamPicker } from "@/app/components/battle/team-picker";
 import { BattleArena } from "@/app/components/battle/battle-arena";
 import { battleStyles } from "@/app/components/battle/battle-styles";
@@ -71,10 +72,14 @@ export default function GamePreview() {
   const [album,setAlbum] = useState(()=>pool.map((card,i)=>({...card,quantity:i===0?2:1})));
   const [error, setError] = useState<string | null>(null);
   const [tab,setTab] = useState<"owned"|"catalog">("owned");
+  const [host,setHost] = useState<string[]>([]);
+  const [invitation,setInvitation] = useState<keyof typeof inviteLabels | "choose">("own");
   const [mode,setMode] = useState<Mode | null>(null);
   function navigate(next: Screen) {
     setScreen(next);
     setMode(null);
+    setHost([]);
+    setInvitation("own");
     setDetail(null);
     setMatch(null);
     setExample(null);
@@ -166,13 +171,35 @@ export default function GamePreview() {
           }}>{scene.name}</button>)}
         </div>
       </section>
-    : <TeamPicker title={mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
+    : mode==="pvpFriend" && host.length && invitation !== "choose" ?
+      <section className={sections.hall}>
+        <div className={pack.stock}>
+          <h3 role="status">{inviteLabels[invitation]}</h3>
+          <p>Демо · 10 минут на принятие. Ссылки и сообщения не отправляются.</p>
+          {invitation==="own" && <button onClick={()=>setInvitation("open")}>Открыть как друг</button>}
+          {invitation==="open" && <button onClick={()=>setInvitation("choose")}>Выбрать тройку</button>}
+          {(["expired","cancelled","taken"] as const).map(state=>
+            <button key={state} onClick={()=>setInvitation(state)}>{inviteLabels[state]}</button>)}
+          <button onClick={()=>setInvitation("own")}>К приглашению</button>
+          <button onClick={roster}>На арену</button>
+        </div>
+      </section>
+    : <TeamPicker title={mode==="pvpFriend" ? host.length ? "Тройка друга · демо" : "Вызов по ссылке · демо" : mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
       deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
-      confirmLabel="Начать бой" deckMinimum={mode==="pve" ? TEAM_SIZE : deck.minimumSize}
+      confirmLabel={mode==="pvpFriend" ? host.length ? "Принять бой" : "Вызвать друга" : "Начать бой"} deckMinimum={mode==="pve" ? TEAM_SIZE : deck.minimumSize}
       onToggle={card => setTeam(current => toggleRosterCard(current,card))}
-      onConfirm={() => setMatch(createBattle({
-        seed: "card-preview", teamA: team.map(c => c.id), teamB: ["C041","C054","C075"],
-      }))}
+      onConfirm={() => {
+        const ids = team.map(c=>c.id);
+        if (mode==="pvpFriend" && !host.length) {
+          setHost(ids);
+          setTeam([]);
+          window.scrollTo(0,0);
+          return;
+        }
+        setMatch(createBattle({
+          seed: "card-preview", teamA: host.length ? host : ids, teamB: host.length ? ids : ["C041","C054","C075"],
+        }));
+      }}
       onCancel={roster} onReload={roster} onOpenDeck={()=>navigate("team")} />
     : detail ? <article>
       <CardFace id={detail.id} mode="detail" />

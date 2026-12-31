@@ -4,7 +4,7 @@ import { CardFace } from "@/app/components/card-face";
 
 import { useEffect, useState } from "react";
 import { remainingLabel } from "@/lib/battle-client/view-model";
-import { buildBattleInviteLink, buildTelegramShareLink } from "@/lib/battle-client/invite";
+import { buildBattleInviteLink, buildTelegramShareLink, telegramInvitation } from "@/lib/battle-client/invite";
 import type { BattleView } from "@/lib/battle-client/types";
 
 type WaitingPanelProps = {
@@ -27,8 +27,22 @@ export function WaitingPanel({ view, busy, error, onCancel, onRefresh }: Waiting
 
   const remaining = remainingLabel(view.expiresAt, now);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const invite = origin ? buildBattleInviteLink(origin, view.id) : "";
+  const invite = view.isPrivate ? telegramInvitation(view.id) : origin ? buildBattleInviteLink(origin, view.id) : "";
   const share = invite ? buildTelegramShareLink(invite) : "";
+
+  const openShare = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const app = (window as Window & {
+      Telegram?: { WebApp?: { openTelegramLink?: (url:string)=>void } }
+    }).Telegram?.WebApp;
+    if (app?.openTelegramLink) {
+      try {
+        app.openTelegramLink(share);
+        event.preventDefault();
+      } catch {
+        // Older clients can still follow the t.me/share/url anchor.
+      }
+    }
+  };
 
   const copy = async () => {
     if (!invite) return;
@@ -46,15 +60,15 @@ export function WaitingPanel({ view, busy, error, onCancel, onRefresh }: Waiting
       <div className="bt-card">
         <div className="bt-title">
           <div>
-            <div className="bt-kicker">PvP · вызов создан</div>
+            <div className="bt-kicker">PvP · {view.isPrivate ? "твой вызов по ссылке" : "открытый вызов"}</div>
             <h2>Ждём соперника</h2>
           </div>
           {remaining && <span className="bt-timer">{remaining}</span>}
         </div>
 
         <p className="bt-muted" style={{ lineHeight: 1.6 }}>
-          Отправь ссылку другу — он откроет игру, выберет состав и встанет в пару. Если никто не
-          присоединится, вызов истечёт сам, и ты снова сможешь начать бой.
+          {view.isPrivate ? "Отправь ссылку другу. Принять бой сможет первый получатель, даже если ссылку переслали. В поиске вызов не виден."
+            : "Этот вызов доступен всем в поиске соперника."}
         </p>
 
         {error && (
@@ -64,11 +78,11 @@ export function WaitingPanel({ view, busy, error, onCancel, onRefresh }: Waiting
         )}
 
         <div className="bt-row">
-          <button type="button" className="bt-btn primary" onClick={() => void copy()} disabled={!invite}>
+          {invite && <button type="button" className="bt-btn primary" onClick={() => void copy()} disabled={!invite}>
             {copied ? "Ссылка скопирована" : "Скопировать ссылку"}
-          </button>
+          </button>}
           {share && (
-            <a className="bt-btn" href={share} target="_blank" rel="noreferrer">
+            <a className="bt-btn" href={share} onClick={openShare} target="_blank" rel="noreferrer">
               Поделиться в Telegram
             </a>
           )}

@@ -13,6 +13,7 @@ import { rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
 import { DeckEditor } from "@/app/components/battle/deck-editor";
+import { readInvite } from "@/lib/battle-client/invite";
 import { BattlePanel } from "@/app/components/battle/battle-panel";
 import { Friends, Profile } from "./components/social";
 import { ProfileBattles } from "@/app/components/battle/profile-battles";
@@ -183,6 +184,13 @@ export default function Home() {
   const [revealedCardId, setRevealedCardId] = useState<string | null>(null);
   const [collectionTab, setCollectionTab] = useState<"owned" | "catalog">("owned");
   const [collectionSort, setCollectionSort] = useState("rarity_desc");
+  useEffect(() => {
+    if (authStatus !== "authenticated" || !readInvite()) return;
+    let mounted = true;
+    queueMicrotask(() => { if (mounted) setScreen("battle"); });
+    return () => { mounted = false; };
+  }, [authStatus]);
+
   const inBattle = screen === "battle";
   const profileVersion = useRef(0);
   const refreshGameData = async () => {

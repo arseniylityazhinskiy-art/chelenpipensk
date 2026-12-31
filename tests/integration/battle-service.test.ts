@@ -6,7 +6,8 @@ import { Pool } from "pg";
 import catalog from "@/lib/catalog.json";
 import { getPool } from "@/lib/db";
 import type { CurrentPlayer } from "@/lib/auth/session";
-import { addCardToDeck } from "@/lib/game/decks";
+import { craftCard } from "@/lib/game/craft";
+import { addCardToDeck, removeCardFromDeck } from "@/lib/game/decks";
 import {
   BATTLE_TTL_SECONDS,
   BATTLE_XP,
@@ -15,6 +16,7 @@ import {
   createBattle,
   currentBattle,
   joinBattle,
+  invitationStatus,
   listBattleHistory,
   loadBattle,
   resignBattle,
@@ -707,5 +709,69 @@ describe("обычные наборы за победы", () => {
       weights[rarity] = (weights[rarity] ?? 0) + 1;
     }
     expect(weights).toEqual({common:50, uncommon:25, rare:15, epic:8, legendary:2});
+  });
+});
+
+describe("приглашения по ссылке", () => {
+  const invite = async (host: CurrentPlayer) =>
+    (await createBattle(host, { mode: "pvp", cards: PLAYER_TEAM, isPrivate: true })).battle;
+  const accept = (player: CurrentPlayer, sessionId: string) =>
+    joinBattle(player, { sessionId, cards: PLAYER_TEAM });
+
+  it("не пересекается с публичным подбором и допускает одного получателя", async () => {
+    const [a,b,c,d,e] = await Promise.all(Array.from({length:5}, () => playerWithDeck()));
+    const {id,isPrivate} = await invite(a);
+    expect(isPrivate).toBe(true);
+    expect((await invite(a)).id).toBe(id);
+    expect(await invitationStatus(a,id)).toBe("own");
+    expect(await invitationStatus(b,id)).toBe("open");
+    await expect(accept(a,id)).rejects.toMatchObject({code:"in-progress"});
+    const publicMatch = await createBattle(d,{mode:"pvp",cards:PLAYER_TEAM});
+    expect((await joinBattle(e,{cards:PLAYER_TEAM})).battle.id).toBe(publicMatch.battle.id);
+    const results = await Promise.allSettled([accept(b,id),accept(c,id)]);
+    expect(results.filter(r=>r.status==="fulfilled")).toHaveLength(1);
+    const winner = results[0].status==="fulfilled" ? b : c;
+    expect(await invitationStatus(e,id)).toBe("taken");
+    const replay = await accept(winner,id);
+    expect(replay.replayed).toBe(true);
+    expect(replay.battle.id).toBe(id);
+    expect(replay.battle.clock).toBeDefined();
+    await expect(resignBattle(a,id,pool,true)).rejects.toMatchObject({code:"stale-turn"});
+    expect((await currentBattle(a))?.battle.status).toBe("active");
+    await resignBattle(a,id);
+    await resignBattle(d,publicMatch.battle.id);
+  });
+
+  it("отмена и истечение без выдачи наград", async () => {
+    const a = await playerWithDeck(), b = await playerWithDeck();
+    const first = await invite(a);
+    await resignBattle(a,first.id,pool,true);
+    expect(await invitationStatus(b,first.id)).toBe("cancelled");
+    await expect(accept(b,first.id)).rejects.toMatchObject({code:"not-found"});
+    const second = await invite(a);
+    await pool.query("UPDATE battle_sessions SET expires_at=now()-interval '1 second',created_at=now()-interval '11 minutes' WHERE id=$1",[second.id]);
+    expect(await invitationStatus(b,second.id)).toBe("expired");
+    await expect(accept(b,second.id)).rejects.toMatchObject({code:"not-found"});
+    expect((await currentBattle(a))?.battle.reward).toBeNull();
+  });
+
+  it("проверяет обе колоды при подтверждении", async () => {
+    const a = await playerWithDeck(), b = await playerWithDeck();
+    const {id} = await invite(a);
+    await expect(joinBattle(b,{sessionId:id,cards:OPPONENT_TEAM})).rejects.toMatchObject({code:"invalid-team"});
+    await removeCardFromDeck(a.id,PLAYER_TEAM[0]);
+    await expect(accept(b,id)).rejects.toMatchObject({code:"not-found"});
+    expect(await invitationStatus(b,id)).toBe("cancelled");
+  });
+
+  it("крафт последней тройки одновременно со вступлением", async () => {
+    const a = await playerWithDeck(), b = await playerWithDeck();
+    await pool.query("UPDATE player_collection SET quantity=3 WHERE player_id=$1 AND card_id=$2",[a.id,PLAYER_TEAM[0]]);
+    const {id} = await invite(a);
+    const [trade,join] = await Promise.allSettled([craftCard(a.id,PLAYER_TEAM[0],randomUUID()),accept(b,id)]);
+    expect(trade.status).toBe("fulfilled");
+    expect(await invitationStatus(b,id)).toBe(join.status==="fulfilled" ? "taken" : "cancelled");
+    if(join.status==="fulfilled") await resignBattle(a,id);
+    else expect(join.reason).toMatchObject({code:"not-found"});
   });
 });

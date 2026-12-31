@@ -86,8 +86,8 @@ export function fetchBattle(battleId: string): Promise<ApiResult<BattlePayload>>
   return request<BattlePayload>(`/api/battle/${encodeURIComponent(battleId)}`);
 }
 
-export function createBattle(mode: BattleMode, cards: string[]): Promise<ApiResult<BattlePayload>> {
-  return request<BattlePayload>("/api/battle", jsonPost({ mode, cards }));
+export function createBattle(mode: BattleMode, cards: string[], isPrivate = false): Promise<ApiResult<BattlePayload>> {
+  return request<BattlePayload>("/api/battle", jsonPost({ mode, cards, ...(isPrivate ? { isPrivate } : {}) }));
 }
 
 /** Присоединиться к вызову: по ссылке — конкретная партия, без неё — автоподбор. */
@@ -118,8 +118,8 @@ export function submitMove(
   );
 }
 
-export function resignBattle(battleId: string): Promise<ApiResult<BattlePayload>> {
-  return request<BattlePayload>(`/api/battle/${encodeURIComponent(battleId)}/resign`, jsonPost({}));
+export function resignBattle(battleId: string, waiting = false): Promise<ApiResult<BattlePayload>> {
+  return request<BattlePayload>(`/api/battle/${encodeURIComponent(battleId)}/resign${waiting ? "?waiting" : ""}`, jsonPost({}));
 }
 
 export function fetchHistory(): Promise<ApiResult<{ battles: BattleHistoryEntry[] }>> {

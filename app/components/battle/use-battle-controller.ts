@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
 import * as api from "@/lib/battle-client/api";
-import { parseBattleInvite } from "@/lib/battle-client/invite";
+import { readInvite, inviteLabels } from "@/lib/battle-client/invite";
 import { nextPollDelay, shouldPoll } from "@/lib/battle-client/poll";
 import { toggleRosterCard } from "@/lib/battle-client/roster";
 import type {
@@ -25,23 +25,10 @@ import type {
  */
 export type TeamIntent =
   | { kind: "pve" }
+  | { kind: "pvpFriend" }
   | { kind: "pvpCreate" }
   | { kind: "pvpFind" }
   | { kind: "pvpJoin"; battleId: string };
-
-type TelegramWindow = Window & {
-  Telegram?: { WebApp?: { initDataUnsafe?: { start_param?: string } } };
-};
-
-function telegramStartParam(): string | null {
-  if (typeof window === "undefined") return null;
-  return (window as TelegramWindow).Telegram?.WebApp?.initDataUnsafe?.start_param ?? null;
-}
-
-function readInvite(): string | null {
-  if (typeof window === "undefined") return null;
-  return parseBattleInvite(window.location.search, telegramStartParam());
-}
 
 export type BattleController = ReturnType<typeof useBattleController>;
 
@@ -73,6 +60,7 @@ export function useBattleController() {
 
   const applyBattle = useCallback((next: BattleView, options: { resetDismiss?: boolean } = {}) => {
     // Новый бой (другой id) всегда показываем, даже если итог прошлого был закрыт.
+    if (next.status === "active" || next.status === "waiting") setInviteId(null);
     const isNew = !knownIds.current.has(next.id);
     knownIds.current.add(next.id);
     setBattle(previous => {
@@ -136,6 +124,21 @@ export function useBattleController() {
     };
   }, []);
 
+  const [inviteMessage, setInviteMessage] = useState("");
+  useEffect(() => {
+    if (!inviteId || authStatus !== "authenticated") return;
+    const controller = new AbortController();
+    fetch("/api/battle/" + inviteId + "/join", { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const { state }: { state: keyof typeof inviteLabels } = await response.json();
+        if (!controller.signal.aborted) setInviteMessage(inviteLabels[state]);
+      }).catch(() => {
+        if (!controller.signal.aborted) setInviteMessage("Не удалось проверить вызов. Обнови страницу.");
+      });
+    return () => controller.abort();
+  }, [inviteId, authStatus, actionError]);
+
   const loadDeck = useCallback(async () => {
     setDeckLoading(true);
     try {
@@ -184,10 +187,10 @@ export function useBattleController() {
   );
 
   const startBattle = useCallback(
-    async (mode: BattleMode, cards: string[]) => {
+    async (mode: BattleMode, cards: string[], privateMatch = false) => {
       setBusy(true);
       setActionError(null);
-      const result = await api.createBattle(mode, cards);
+      const result = await api.createBattle(mode, cards, privateMatch);
       setBusy(false);
       if (result.ok) {
         setLastTeam(cards);
@@ -203,12 +206,12 @@ export function useBattleController() {
   );
 
   const confirmTeam = useCallback(async () => {
-    if (!intent) return;
+    if (!intent || busyRef.current) return;
     const cards = selected.map((card) => card.id);
     if (cards.length !== 3) return;
 
-    if (intent.kind === "pve" || intent.kind === "pvpCreate") {
-      await startBattle(intent.kind === "pve" ? "pve" : "pvp", cards);
+    if (intent.kind === "pve" || intent.kind === "pvpCreate" || intent.kind === "pvpFriend") {
+      await startBattle(intent.kind === "pve" ? "pve" : "pvp", cards, intent.kind === "pvpFriend");
       return;
     }
 
@@ -226,6 +229,10 @@ export function useBattleController() {
       setInviteId(null);
       await finishTurn(result.data.battle);
       return;
+    }
+    if (intent.kind === "pvpJoin" && result.error.status === 404) {
+      setInviteMessage("");
+      setIntent(null);
     }
     setActionError(result.error.info.message);
     if (result.error.info.hint) setHint(result.error.info.hint);
@@ -264,7 +271,7 @@ export function useBattleController() {
     if (!battle || busyRef.current) return;
     setBusy(true);
     setActionError(null);
-    const result = await api.resignBattle(battle.id);
+    const result = await api.resignBattle(battle.id, battle.status === "waiting");
     setBusy(false);
     if (result.ok) {
       await finishTurn(result.data.battle);
@@ -275,6 +282,10 @@ export function useBattleController() {
 
   const again = useCallback(async () => {
     if (!battle) return;
+    if (battle.isPrivate) {
+      openTeam({kind:"pvpFriend"});
+      return;
+    }
     if (lastTeam.length !== 3) {
       openTeam({ kind: battle.mode === "pve" ? "pve" : "pvpCreate" });
       return;
@@ -343,9 +354,9 @@ export function useBattleController() {
     if (loading) return "loading" as const;
     if (intent) return "team" as const;
     if (battle && (battle.status === "waiting" || battle.status === "active")) return "battle" as const;
-    if (battle && !dismissed && battle.status !== "waiting" && battle.status !== "active") return "result" as const;
+    if (!inviteId && battle && !dismissed && battle.status !== "waiting" && battle.status !== "active") return "result" as const;
     return "hub" as const;
-  }, [loading, intent, battle, dismissed]);
+  }, [loading, intent, battle, dismissed, inviteId]);
 
   const clearBattle = useCallback(() => {
     setDismissed(true);
@@ -368,6 +379,7 @@ export function useBattleController() {
     deckLoading,
     deckError,
     selected,
+    inviteMessage,
     inviteId,
     lastTeam,
     refresh,

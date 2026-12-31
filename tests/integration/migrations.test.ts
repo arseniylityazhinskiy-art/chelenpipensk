@@ -133,6 +133,7 @@ describe("развёртывание схемы на чистой базе", () 
       "202612230001_catalog_1_6.sql",
       "202612290001_player_catalog_1_6.sql",
       "202612300001_card_crafts.sql",
+      "202612310001_private_pvp.sql",
     ]);
   });
 
