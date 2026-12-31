@@ -4,7 +4,7 @@ import { CardFace } from "@/app/components/card-face";
 
 import { useEffect, useState } from "react";
 import { remainingLabel } from "@/lib/battle-client/view-model";
-import { buildBattleInviteLink, buildTelegramShareLink, telegramInvitation } from "@/lib/battle-client/invite";
+import { buildTelegramShareLink, telegramInvitation } from "@/lib/battle-client/invite";
 import type { BattleView } from "@/lib/battle-client/types";
 
 type WaitingPanelProps = {
@@ -26,9 +26,9 @@ export function WaitingPanel({ view, busy, error, onCancel, onRefresh }: Waiting
   }, []);
 
   const remaining = remainingLabel(view.expiresAt, now);
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const invite = view.isPrivate ? telegramInvitation(view.id) : origin ? buildBattleInviteLink(origin, view.id) : "";
-  const share = invite ? buildTelegramShareLink(invite) : "";
+  const expired = remaining === "истекло";
+  const invite = expired ? "" : telegramInvitation(view.id);
+  const share = expired ? "" : buildTelegramShareLink(view.id);
 
   const openShare = (event: React.MouseEvent<HTMLAnchorElement>) => {
     const app = (window as Window & {
@@ -70,6 +70,10 @@ export function WaitingPanel({ view, busy, error, onCancel, onRefresh }: Waiting
           {view.isPrivate ? "Отправь ссылку другу. Принять бой сможет первый получатель, даже если ссылку переслали. В поиске вызов не виден."
             : "Этот вызов доступен всем в поиске соперника."}
         </p>
+
+        {!invite && <p role="status" className="bt-muted">
+          {expired ? "Срок вызова истёк. Обнови состояние боя." : "Ссылка для Telegram пока недоступна."}
+        </p>}
 
         {error && (
           <div className="bt-error" role="alert">

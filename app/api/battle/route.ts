@@ -1,4 +1,4 @@
-import { miniAppUrl } from "@/lib/battle-client/invite";
+import { privateInvitesEnabled } from "@/lib/battle-client/invite";
 import { currentBattle, createBattle } from "@/lib/battle/service";
 import {
   battleFailure,
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
   try {
     const { mode, cards, isPrivate } = parsed.body;
-    if (isPrivate && !miniAppUrl()) return battleJson({ error: "Invites unavailable" }, 503);
+    if (isPrivate && !privateInvitesEnabled()) return battleJson({ error: "Invites unavailable" }, 503);
     const payload = await createBattle(player, { mode, cards, isPrivate });
     return battleJson(payload, payload.replayed ? 200 : 201);
   } catch (error) {

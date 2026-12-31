@@ -23,7 +23,9 @@ export function isBattleId(value: unknown): value is string {
  */
 export function parseBattleInvite(search: string, startParam?: string | null): string | null {
   const params = new URLSearchParams(search);
-  const start = startParam || params.get("tgWebAppStartParam");
+  const starts = params.getAll("tgWebAppStartParam");
+  if (!startParam && starts.length > 1) return null;
+  const start = startParam || starts[0];
   if (start?.startsWith(START_PARAM_PREFIX)) {
     const value = start.slice(START_PARAM_PREFIX.length);
     return isBattleId(value) ? value.toLowerCase() : null;
@@ -48,6 +50,11 @@ export function miniAppUrl(bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME,
   return "https://t.me/" + bot + (app ? "/" + app : "");
 }
 
+// Creating private matches requires a separate rollout after old queues are retired.
+export function privateInvitesEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_PRIVATE_PVP_ENABLED === "true" && !!miniAppUrl();
+}
+
 export function telegramInvitation(id: string) {
   const base = miniAppUrl();
   return base && isBattleId(id) ? base + "?startapp=battle_" + id : "";
@@ -62,14 +69,10 @@ export const inviteLabels = {
   missing: "Вызов не найден",
 };
 
-/** Ссылка вида `https://host/?battle=<uuid>` без хвостовых слэшей в origin. */
-export function buildBattleInviteLink(origin: string, battleId: string): string {
-  const base = origin.replace(/\/+$/, "");
-  return `${base}/?battle=${battleId}`;
-}
-
-/** Ссылка «поделиться» для Telegram; текст короткий, чтобы влезал в превью. */
-export function buildTelegramShareLink(inviteUrl: string, text = "Вызываю тебя на бой в «ЧленПипенске»!"): string {
+/** Share only canonical Telegram launches, never the current browser origin. */
+export function buildTelegramShareLink(id: string, text = "Вызываю тебя на бой в «ЧленПипенске»!"): string {
+  const inviteUrl = telegramInvitation(id);
+  if (!inviteUrl) return "";
   return `https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent(text)}`;
 }
 

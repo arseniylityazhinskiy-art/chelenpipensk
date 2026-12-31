@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   battlePath,
-  buildBattleInviteLink,
+  privateInvitesEnabled, telegramInvitation,
   buildTelegramShareLink,
   isBattleId,
   miniAppUrl,
@@ -38,18 +38,32 @@ describe("разбор приглашения", () => {
   });
 });
 
-describe("ссылки для приглашения", () => {
-  it("собирает ссылку без двойных слэшей", () => {
-    expect(buildBattleInviteLink("https://game.example/", ID)).toBe(`https://game.example/?battle=${ID}`);
-    expect(buildBattleInviteLink("https://game.example", ID)).toBe(`https://game.example/?battle=${ID}`);
-  });
+afterEach(() => vi.unstubAllEnvs());
 
-  it("кодирует ссылку для Telegram и внутренний путь", () => {
-    const share = buildTelegramShareLink(`https://game.example/?battle=${ID}`);
-    expect(share.startsWith("https://t.me/share/url?url=")).toBe(true);
-    expect(share).toContain(encodeURIComponent("https://game.example/?battle="));
-    expect(battlePath(ID)).toBe(`/?battle=${ID}`);
-  });
+it("не отправляет веб-адрес или неподтверждённый адрес бота", () => {
+  vi.stubEnv("NEXT_PUBLIC_TELEGRAM_BOT_USERNAME", "");
+  vi.stubEnv("NEXT_PUBLIC_PRIVATE_PVP_ENABLED", "true");
+  expect(privateInvitesEnabled()).toBe(false);
+  expect(buildTelegramShareLink(ID)).toBe("");
+  expect(parseBattleInvite(`?tgWebAppStartParam=battle_${ID}&tgWebAppStartParam=other`)).toBeNull();
+});
+
+it("разделяет публичную ссылку и включение приватных вызовов", () => {
+  vi.stubEnv("NEXT_PUBLIC_TELEGRAM_BOT_USERNAME", "ChelenPipenskBot");
+  vi.stubEnv("NEXT_PUBLIC_TELEGRAM_APP_SHORT_NAME", "");
+  vi.stubEnv("NEXT_PUBLIC_PRIVATE_PVP_ENABLED", undefined);
+  expect(privateInvitesEnabled()).toBe(false);
+  const url = `https://t.me/ChelenPipenskBot?startapp=battle_${ID}`;
+  expect(telegramInvitation(ID)).toBe(url);
+  expect(buildTelegramShareLink("https://game.example/?battle=" + ID)).toBe("");
+  const share = new URL(buildTelegramShareLink(ID, "Бой & +"));
+  expect(share.searchParams.get("url")).toBe(url);
+  expect(share.searchParams.get("text")).toBe("Бой & +");
+  expect(battlePath(ID)).toBe(`/?battle=${ID}`);
+  vi.stubEnv("NEXT_PUBLIC_PRIVATE_PVP_ENABLED", "true");
+  expect(privateInvitesEnabled()).toBe(true);
+  vi.stubEnv("NEXT_PUBLIC_TELEGRAM_APP_SHORT_NAME", "duel");
+  expect(telegramInvitation(ID)).toBe(`https://t.me/ChelenPipenskBot/duel?startapp=battle_${ID}`);
 });
 
 it("разрешает только адрес Mini App и безопасно читает startapp", () => {

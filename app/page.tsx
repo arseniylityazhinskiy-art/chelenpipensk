@@ -13,7 +13,7 @@ import { rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
 import { DeckEditor } from "@/app/components/battle/deck-editor";
-import { readInvite } from "@/lib/battle-client/invite";
+import { readInvite, telegramInvitation } from "@/lib/battle-client/invite";
 import { BattlePanel } from "@/app/components/battle/battle-panel";
 import { Friends, Profile } from "./components/social";
 import { ProfileBattles } from "@/app/components/battle/profile-battles";
@@ -185,8 +185,17 @@ export default function Home() {
   const [revealedCardId, setRevealedCardId] = useState<string | null>(null);
   const [collectionTab, setCollectionTab] = useState<"owned" | "catalog">("owned");
   const [collectionSort, setCollectionSort] = useState("rarity_desc");
+  const [externalInvite, setExternalInvite] = useState<string | null>(null);
   useEffect(() => {
-    if (authStatus !== "authenticated" || !readInvite()) return;
+    const id = readInvite();
+    if (authStatus === "checking") return;
+    if (authStatus !== "authenticated") {
+      if (new URLSearchParams(window.location.search).has("battle")) {
+        queueMicrotask(() => setExternalInvite(id ?? ""));
+      }
+      return;
+    }
+    if (!id) return;
     let mounted = true;
     queueMicrotask(() => { if (mounted) setScreen("battle"); });
     return () => { mounted = false; };
@@ -350,6 +359,7 @@ const handleOpenPack = async () => {
     friends: "Друзья",
     profile: "Профиль",
   };
+  const telegramLink = externalInvite && telegramInvitation(externalInvite);
   const accountLabel = authStatus === "authenticated"
     ? "Профиль · авторизован"
     : authStatus === "checking"
@@ -364,6 +374,16 @@ const handleOpenPack = async () => {
       <div className="wrap">
         <GameHeader accountLabel={accountLabel} onOpen={openScreen} />
         {authStatus==="authenticated" && player && <Tutorial key={player.telegramId} account={player.telegramId} home={screen==="home"} profile={screen==="profile"}/>}
+        {externalInvite !== null && authStatus !== "authenticated" && authStatus !== "checking" && (
+          <section className="panel" aria-label="Приглашение на бой">
+            <h2>Приглашение на бой</h2>
+            {!externalInvite ? <p>Некорректная ссылка. Попроси новое приглашение.</p>
+              : telegramLink ? <>
+                <p>Открой игру в Telegram, чтобы проверить вызов и выбрать команду. Бой начнётся после подтверждения.</p>
+                <a className="btn" href={telegramLink} rel="noreferrer">Открыть в Telegram</a>
+              </> : <p>Запуск через Telegram пока недоступен. Попроси новую ссылку позже.</p>}
+          </section>
+        )}
         <div ref={content}>
         {screen === "home" && <GameHome onOpen={openScreen} />}
 
