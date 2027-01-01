@@ -31,7 +31,7 @@ const BY_CODE: Record<string, BattleErrorInfo> = {
   },
   "invalid-team": {
     message: "Состав не проходит правила боя.",
-    hint: "Нужно три карты из колоды и не больше двух версий одного персонажа.",
+    hint: "Нужно три доступные карты из коллекции и не больше двух версий одного персонажа.",
     retryable: false,
     refresh: false,
   },

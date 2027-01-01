@@ -117,7 +117,7 @@ describe("запросы боевого API", () => {
     const stats = {
       xp: 30,
       xpToday: 30,
-      dailyCap: 300,
+      levelPacks: 0,
       battles: { total: 1, wins: 1, losses: 0, draws: 0, pve: 1, pvp: 0, unfinished: 0 },
     };
     mockFetch(Response.json(stats));

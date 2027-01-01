@@ -1,5 +1,6 @@
 "use client";
 
+import { levelInfo } from "@/lib/game/levels";
 import type { Rival, RivalPage } from "@/lib/battle/opponents";
 import { useEffect, useState, type ReactNode } from "react";
 import { historyRows } from "@/lib/battle-client/view-model";
@@ -43,7 +44,7 @@ export function Profile({person,children,onLogout}:{person?:Person|null;children
 }
 
 const demoRivals: Rival[] = ["Северный Страж","Искательница забытых созвездий"].map((name,i)=>({
-  name, match:String(i), total:3, wins:1, losses:1, draws:1, last:`2026-12-0${9-i}T12:00:00Z`,
+  name, level: i ? 10 : 5, match:String(i), total:3, wins:1, losses:1, draws:1, last:`2026-12-0${9-i}T12:00:00Z`,
 }));
 
 function sample(rival: Rival|null): RivalPage {
@@ -83,7 +84,7 @@ function RivalList({demo,rival,page,onSelect,onPage}:{
       <button key={r.match} className={s.rival} onClick={()=>onSelect(r)}>
         <Portrait person={{displayName:r.name}}/>
         <span><bdi>{r.name}</bdi>
-          <small>Встречи · {r.total} · {new Date(r.last).toLocaleDateString("ru-RU")}</small>
+          <small>Уровень {r.level} · Встречи · {r.total} · {new Date(r.last).toLocaleDateString("ru-RU")}</small>
           <small>Победы {r.wins} · Поражения {r.losses} · Ничьи {r.draws}</small>
         </span><span aria-hidden="true">›</span>
       </button>) : <p>Здесь появятся соперники после завершённых боёв PvP.</p>
@@ -131,16 +132,26 @@ export function RecordView({stats,history,error,onRetry,onOpenBattle}:RecordProp
   const [expanded,setExpanded] = useState(false);
   const rows = historyRows(history ?? []);
   const b = stats?.battles;
+  const rank = stats && levelInfo(stats.xp);
   return <>
     {error && <div role="alert" className={s.panel}>{error}
       {onRetry && <button onClick={onRetry}>Повторить</button>}
     </div>}
     {!error && (!stats || !history) && <p role="status">Загружаем боевую статистику…</p>}
-    {stats && b && <div className={s.panel}>
+    {stats && b && rank && <div className={s.panel}>
       <h3>Боевой профиль</h3>
+      <div className={s.rank}>
+        <b aria-hidden="true">{rank.level}</b>
+        <div><strong>Уровень {rank.level}</strong>
+          <small>{rank.title}{rank.milestone > 0 && <span aria-label="Знак отличия"> ✦ {rank.milestone}</span>}</small>
+        </div>
+      </div>
       <div className={s.xp}>{stats.xp} XP</div>
-      {stats.dailyCap>0 && <progress aria-label="Опыт за сегодня" value={stats.xpToday} max={stats.dailyCap}/>}
-      <small>Сегодня: {stats.xpToday} / {stats.dailyCap} XP (UTC) · до лимита {Math.max(0,stats.dailyCap-stats.xpToday)}</small>
+      <progress aria-label={`До уровня ${rank.level + 1}`} value={stats.xp-rank.start} max={rank.next-rank.start}/>
+      <small>До уровня {rank.level + 1} ещё {rank.next-stats.xp} XP · порог {rank.next} XP</small>
+      <p>Следующий уровень · {rank.reward===3 ? "3 набора и знак отличия" : "1 набор"}</p>
+      {stats.levelPacks !== undefined && <small>Всего получено наборов за уровни · {stats.levelPacks}</small>}
+      <small>Сегодня +{stats.xpToday} XP (UTC) · Опыт копится и не меняет силу карт.</small>
       <div className={s.stats}>
         {[[b.total,"боёв"],[b.wins,"побед"],[b.losses,"поражений"],[b.draws,"ничьих"]].map(([value,label])=>
           <div key={label} className="bt-stat"><b>{value}</b><small>{label}</small></div>)}

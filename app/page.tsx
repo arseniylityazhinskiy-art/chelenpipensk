@@ -13,7 +13,7 @@ import sections from "@/app/components/game-sections.module.css";
 import { rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
-import { DeckEditor, RestNote, type DeckFilters } from "@/app/components/battle/deck-editor";
+import { RestNote } from "@/app/components/battle/deck-editor";
 import { readInvite, telegramInvitation } from "@/lib/battle-client/invite";
 import { BattlePanel } from "@/app/components/battle/battle-panel";
 import { Friends, Profile } from "./components/social";
@@ -26,15 +26,6 @@ type GameSnapshot = {
   player: {telegramId:string};
   packCount: number;
   collection: { totalCards: number; uniqueCards: number; progress: number; cards: (typeof cards[number] & { quantity: number; restRemaining?: number; discovered?: boolean })[] };
-};
-type DeckSnapshot = {
-  deckId: string;
-  catalogVersion: string;
-  count: number;
-  minimumSize: number;
-  isReady: boolean;
-  cards: ((typeof cards[number]) & { position: number; ownedQuantity: number })[];
-  collection: ((typeof cards[number]) & { quantity: number })[];
 };
 const EMPTY_OWNED_CARDS: GameSnapshot["collection"]["cards"] = [];
 
@@ -167,7 +158,7 @@ h2 { font-size:23px;margin:6px 0 0; }
 
 export default function Home() {
   const { status: authStatus, player, logout } = useTelegramAuth();
-  const [returnDeck, setReturnDeck] = useState<DeckFilters>();
+
   const [screen, setScreen] = useState<Screen>("home");
   const content = useSectionMotion(screen);
   const [rarityFilter, setRarityFilter] = useState("Все");
@@ -175,11 +166,7 @@ export default function Home() {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [gameSnapshot, setGameSnapshot] = useState<GameSnapshot | null>(null);
   const [gameError, setGameError] = useState<string | null>(null);
-  const deckSaving = useRef(false);
-  const [deckSnapshot, setDeckSnapshot] = useState<DeckSnapshot | null>(null);
-  const [deckError, setDeckError] = useState<string | null>(null);
-  const [deckBusyCardId, setDeckBusyCardId] = useState<string | null>(null);
-  const [deckReloadKey, setDeckReloadKey] = useState(0);
+
   const [isOpeningPack, setIsOpeningPack] = useState(false);
   const pendingRequestId = useRef<string | null>(null);
   const visibleSnapshot = authStatus === "authenticated" && player && gameSnapshot?.player.telegramId===player.telegramId ? gameSnapshot : null;
@@ -234,18 +221,7 @@ export default function Home() {
       .catch(() => { if (active && version === profileVersion.current) setGameError("Серверные данные игры сейчас недоступны."); });
     return () => { active = false; };
   }, [authStatus, inBattle]);
-  useEffect(() => {
-    if (authStatus !== "authenticated" || screen !== "team" || deckSaving.current) return;
-    let active = true;
-    void fetch("/api/game/deck", { credentials: "same-origin", cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Не удалось загрузить колоду с сервера.");
-        return await response.json() as DeckSnapshot;
-      })
-      .then((data) => { if (active) { setDeckSnapshot(data); setDeckError(null); } })
-      .catch(() => { if (active) setDeckError("Колода сейчас недоступна. Попробуй загрузить раздел ещё раз."); });
-    return () => { active = false; };
-  }, [authStatus, screen, deckReloadKey]);
+
 const ownedCards = ownedCollection;
 const filteredOwnedCards = useMemo(() => {
   if (rarityFilter === "Все") return ownedCards;
@@ -315,49 +291,11 @@ const handleOpenPack = async () => {
     setIsOpeningPack(false);
   }
 };
-  const changeDeckCard = async (method: "POST" | "DELETE", cardId: string) => {
-    if (authStatus !== "authenticated" || deckSaving.current) return;
-    deckSaving.current = true;
-    setDeckBusyCardId(cardId);
-    setDeckError(null);
-    try {
-      const response = await fetch("/api/game/deck/cards", {
-        method,
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cardId }),
-      });
-      const data = await response.json() as DeckSnapshot & { code?: string; error?: string };
-      if (!response.ok) {
-        const messages: Record<string, string> = {
-          "not-owned": "Этой карточки нет в твоей коллекции.",
-          "character-limit": "В колоде уже две версии этого персонажа.",
-          "rarity-limit": "В колоде уже максимум карт этой редкости.",
-          "deck-full": "В колоде не может быть больше десяти карт.",
-          "invalid-card": "Карточка не входит в утверждённый каталог.",
-          "not-in-deck": "Карточка уже отсутствует в колоде.",
-        };
-        throw new Error(messages[data.code ?? ""] ?? data.error ?? "Не удалось изменить колоду.");
-      }
-      setDeckSnapshot(data);
-    } catch (error) {
-      setDeckError(error instanceof Error ? error.message : "Не удалось изменить колоду.");
-      try {
-        const latest = await fetch("/api/game/deck", { credentials: "same-origin", cache: "no-store" });
-        if (!latest.ok) throw new Error();
-        setDeckSnapshot(await latest.json() as DeckSnapshot);
-      } catch { setDeckSnapshot(null); }
-    } finally {
-      deckSaving.current = false;
-      setDeckBusyCardId(null);
-    }
-  };
-  const openScreen = (next: Screen, filters?: DeckFilters) => {
-    setReturnDeck(filters);
+  const openScreen = (next: Screen) => {
+
     setScreen(next);
     setSelectedCardId(null);
-    if (next === "team") { setDeckSnapshot(null); setDeckError(null); setDeckReloadKey((key) => key + 1); }
+
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
 
@@ -365,7 +303,7 @@ const handleOpenPack = async () => {
     home: "Главная",
     collection: "Коллекция",
     packs: "Наборы",
-    team: "Моя колода",
+
     battle: "Битва",
     friends: "Друзья",
     profile: "Профиль",
@@ -408,7 +346,7 @@ const handleOpenPack = async () => {
             
 {screen === "collection" && (
   <section className={sections.collection}>
-    {returnDeck && <button className="btn" onClick={()=>openScreen("team",returnDeck)}>← К колоде</button>}
+
     <CollectionHeader stats={visibleSnapshot?.collection} tab={collectionTab} error={authStatus==="authenticated" ? gameError :
         authStatus==="checking" ? "Проверяем сессию…" : "Открой игру в Telegram, чтобы увидеть коллекцию."}
       onTab={tab => {
@@ -589,22 +527,8 @@ const handleOpenPack = async () => {
 
 {revealedCardId && <Reveal id={revealedCardId} onClose={()=>setRevealedCardId(null)}/>}
 
-            {screen === "team" && (
-              <section>
-                {authStatus !== "authenticated" ? (
-                  <div className="empty"><strong>Войди через Telegram</strong>Редактирование колоды доступно авторизованному игроку.</div>
-                ) : deckError && !deckSnapshot ? (
-                  <div className="empty" role="status">{deckError}<button className="btn" onClick={() => setDeckReloadKey((key) => key + 1)}>Загрузить снова</button></div>
-                ) : !deckSnapshot ? (
-                  <div className="empty">Загружаем колоду с сервера…</div>
-                ) : (
-                  <DeckEditor deck={deckSnapshot} error={deckError} busyId={deckBusyCardId}
-                    initial={returnDeck} onCollection={filters=>openScreen("collection",filters)} onChange={changeDeckCard} onBattle={()=>openScreen("battle")} />
-                )}
-              </section>
-            )}
             {screen === "battle" && (
-              <BattlePanel onExit={() => openScreen("home")} onOpenDeck={() => openScreen("team")} />
+              <BattlePanel onExit={() => openScreen("home")} onCollection={() => openScreen("collection")} />
             )}
             {screen === "friends" && (authStatus==="authenticated" && player
               ? <Friends key={player.telegramId} onOpenBattle={()=>openScreen("battle")}/>

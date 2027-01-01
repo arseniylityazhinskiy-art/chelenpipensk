@@ -29,6 +29,7 @@ const EXPECTED_TABLES = [
 ];
 
 const EXPECTED_NAMED_INDEXES = [
+  "pack_transactions_level_uq",
   "auth_rate_limits_window_started_idx",
   "battle_rewards_player_created_idx",
   "battle_sessions_expiry_idx",
@@ -118,6 +119,7 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "card_crafts_trade_check",
   "pack_transactions_amount_by_kind_check",
   "pack_transactions_kind_check",
+  "pack_transactions_level_check",
   "player_sessions_expiry_check",
   "player_sessions_revocation_check",
 ];
@@ -136,6 +138,7 @@ describe("развёртывание схемы на чистой базе", () 
       "202612310001_private_pvp.sql",
       "202701010001_tutorial.sql",
       "202701020001_card_rest.sql",
+      "202701030001_level_grants.sql",
     ]);
   });
 
@@ -171,9 +174,9 @@ describe("развёртывание схемы на чистой базе", () 
       expect(names, `индекс ${index}`).toContain(index);
     }
 
-    // 14 индексов первичных ключей + 10 уникальных ограничений + 11 именованных
+    // 14 индексов первичных ключей + 10 уникальных ограничений + 12 именованных
     // (в том числе частичные индексы боёв: один незавершённый бой на игрока).
-    expect(names).toHaveLength(35);
+    expect(names).toHaveLength(36);
   });
 
   it("создаёт первичные и уникальные ключи", async () => {
@@ -216,8 +219,8 @@ describe("развёртывание схемы на чистой базе", () 
     for (const constraint of EXPECTED_CHECK_CONSTRAINTS) {
       expect(names, `ограничение ${constraint}`).toContain(constraint);
     }
-    // 26 именованных (в том числе все ограничения боёв) + 16 автоматически названных.
-    expect(names).toHaveLength(42);
+    // 27 именованных (в том числе все ограничения боёв) + 16 автоматически названных.
+    expect(names).toHaveLength(43);
     expect(names).toContain("player_collection_rest_remaining_check");
     expect(names).toContain("battle_sessions_rules_version_check");
   });

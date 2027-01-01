@@ -118,7 +118,7 @@ describe("итог и подготовка состава", () => {
     expect(html).toContain("Раундов: 7");
   });
 
-  it("предупреждает о короткой колоде для PvP", () => {
+  it("даёт выбрать три карты для PvP", () => {
     const html = renderToStaticMarkup(
       <TeamPicker
         title="PvP"
@@ -130,16 +130,15 @@ describe("итог и подготовка состава", () => {
         busy={false}
         actionError={null}
         confirmLabel="Создать вызов"
-        deckMinimum={6}
         onToggle={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
         onReload={() => {}}
-        onOpenDeck={() => {}}
+        onCollection={() => {}}
       />,
     );
 
-    expect(html).toContain("минимум 6");
+    expect(html).not.toContain("минимум 6");
     expect(html).toContain("0/3");
   });
 });

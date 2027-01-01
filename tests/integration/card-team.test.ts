@@ -18,8 +18,8 @@ test("team selection renders persisted IDs once per slot, independent of owned c
   const html = renderToStaticMarkup(createElement(TeamPicker, {
     title: "Тест", subtitle: "", deck, loading: false, error: null, busy: false,
     selected: deck.cards.slice(0,3), actionError: null, confirmLabel: "Начать",
-    deckMinimum: deck.minimumSize, onToggle: noop, onConfirm: noop,
-    onCancel: noop, onReload: noop, onOpenDeck: noop,
+    onToggle: noop, onConfirm: noop,
+    onCancel: noop, onReload: noop, onCollection: noop,
   }));
   expect(html.match(/data-mode="mini"/g)).toHaveLength(6);
   expect(html.match(/data-mode="portrait"/g)).toHaveLength(3);

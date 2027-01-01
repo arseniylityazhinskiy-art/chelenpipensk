@@ -93,7 +93,7 @@ export function BattleResult({ view, stats, busy, onAgain, onHub, onHome, demo, 
       {finished && view.packReward !== undefined &&
         <strong data-pack-reward={view.packReward} role="status">
           {demo && "Пример · "}{view.mode.toUpperCase()} · {view.packReward
-            ? `+${view.packReward} ${view.packReward === 1 ? "набор" : "набора"}` : "Без наборов"}
+            ? `+${view.packReward} ${view.packReward === 1 ? "набор" : "набора"}` : "Без наборов за бой"}
         </strong>}
       {demo ? <small>Локальный бой · без наград и сохранения</small> :
         <div className={css.reward} role="status" aria-atomic="true">
@@ -101,8 +101,9 @@ export function BattleResult({ view, stats, busy, onAgain, onHub, onHome, demo, 
             <strong>{!finished || timedOut && result.tone === "loss" || amount === 0
               ? "Без опыта" : "Начисление опыта не подтверждено"}</strong>}
           {reward && <small>Всего опыта: {reward.totalXp}</small>}
-          {daily && <small>Опыт за сегодня: {daily.xpToday} / {daily.dailyCap} (UTC)
-            {daily.xpToday >= daily.dailyCap && " · Лимит достигнут"}</small>}
+          {view.reward?.levelUp && <strong>Новый уровень {view.reward.levelUp.level} · +{view.reward.levelUp.packs}
+            {view.reward.levelUp.packs === 1 ? " набор" : " набора"} за уровень</strong>}
+          {daily && <small>Опыт за сегодня: {daily.xpToday} XP (UTC)</small>}
         </div>}
       {error && <p role="alert">{error}</p>}
       <div className={css.actions}>

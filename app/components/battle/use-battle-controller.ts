@@ -13,7 +13,7 @@ import type {
   BattleStats,
   BattleView,
   DeckCard,
-  DeckSnapshot,
+
 } from "@/lib/battle-client/types";
 
 /**
@@ -34,7 +34,7 @@ export type TeamIntent =
 export type BattleController = ReturnType<typeof useBattleController>;
 
 export function useBattleController() {
-  const { status: authStatus, retry } = useTelegramAuth();
+  const { status: authStatus, retry, player } = useTelegramAuth();
 
   const [battle, setBattle] = useState<BattleView | null>(null);
   const { playback, play, skip } = useComputerPlayback(battle);
@@ -45,13 +45,26 @@ export function useBattleController() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [intent, setIntent] = useState<TeamIntent | null>(null);
-  const [deck, setDeck] = useState<DeckSnapshot | null>(null);
+  const [deck, setDeck] = useState<{ cards: DeckCard[]; count: number } | null>(null);
   const [deckLoading, setDeckLoading] = useState(false);
   const [deckError, setDeckError] = useState<string | null>(null);
   const [selected, setSelected] = useState<DeckCard[]>([]);
   const [dismissed, setDismissed] = useState(false);
   const [inviteId, setInviteId] = useState<string | null>(null);
   const [lastTeam, setLastTeam] = useState<string[]>([]);
+  const account = player?.telegramId;
+  const loadVersion = useRef(0);
+  useEffect(() => {
+    if (!account || !battle || !["active", "finished"].includes(battle.status)) return;
+    const own = battle.you.side === 0 ? battle.teams.a : battle.teams.b;
+    if (own.length !== 3) return;
+    const ids = own.map(card => card.cardId);
+    try {
+      const key = "last-lineup:" + account;
+      const value = JSON.stringify(ids);
+      if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
+    } catch { /* Storage is optional. */ }
+  }, [battle, account]);
 
   const busyRef = useRef(false);
   const revision = useRef(0);
@@ -151,34 +164,34 @@ export function useBattleController() {
   }, [inviteId, authStatus, actionError]);
 
   const loadDeck = useCallback(async () => {
+    const version = ++loadVersion.current;
     setDeckLoading(true);
+    setDeck(null);
+    setDeckError(null);
+    setLastTeam([]);
     try {
-      const response = await fetch("/api/game/deck", { credentials: "same-origin", cache: "no-store" });
-      if (!response.ok) throw new Error("deck");
-      const data = (await response.json()) as DeckSnapshot & { cards?: DeckSnapshot["cards"] };
-      const cards = data.cards ?? [];
-      setDeck({ ...data, cards });
-      setDeckError(null);
-      // Предзаполняем состав прошлой командой, если её карты ещё в колоде.
-      setSelected(previous => previous.filter(c => cards.some(d => d.id === c.id && !d.restRemaining)));
-      if (lastTeam.length === 3) {
-        const fromLast = lastTeam
-          .map((cardId) => cards.find((card) => card.id === cardId && !card.restRemaining))
-          .filter((card): card is DeckCard => Boolean(card));
-        if (fromLast.length === 3) {
-          setSelected((previous) => (previous.length > 0 ? previous : fromLast));
-        }
-      }
+      const response = await fetch("/api/game/profile", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("collection");
+      const data = await response.json();
+      if (version !== loadVersion.current) return;
+      if (!account || data.player.telegramId !== account) throw new Error("account");
+      const cards: DeckCard[] = data.collection.cards.filter((c: DeckCard) => (c.quantity ?? 0) > 0);
+      setDeck({ cards, count: cards.length });
+      setSelected(previous => previous.flatMap(c => cards.filter(d => d.id === c.id && !d.restRemaining)));
+      try {
+        const ids = JSON.parse(localStorage.getItem("last-lineup:" + account) ?? "null");
+        if (Array.isArray(ids) && ids.length === 3 && ids.every(id => typeof id === "string")) setLastTeam(ids);
+      } catch { /* Missing local history never blocks manual selection. */ }
     } catch {
-      setDeck(null);
-      setDeckError("Колода сейчас недоступна. Попробуй загрузить ещё раз.");
+      if (version === loadVersion.current) setDeckError("Коллекция сейчас недоступна. Попробуй загрузить ещё раз.");
     } finally {
-      setDeckLoading(false);
+      if (version === loadVersion.current) setDeckLoading(false);
     }
-  }, [lastTeam]);
+  }, [account]);
 
   const openTeam = useCallback(
     (nextIntent: TeamIntent) => {
+      setSelected([]);
       setIntent(nextIntent);
       setActionError(null);
       setHint(null);
@@ -209,7 +222,6 @@ export function useBattleController() {
       busyRef.current = false;
       setBusy(false);
       if (result.ok) {
-        setLastTeam(cards);
         setIntent(null);
         play(result.data, 0);
         await finishTurn(result.data.battle);
@@ -235,14 +247,15 @@ export function useBattleController() {
 
     setBusy(true);
     setActionError(null);
+    busyRef.current = true;
     const result =
       intent.kind === "pvpJoin"
         ? await api.joinBattle(cards, intent.battleId)
         : await api.findOpponent(cards);
+    busyRef.current = false;
     setBusy(false);
 
     if (result.ok) {
-      setLastTeam(cards);
       setIntent(null);
       setInviteId(null);
       await finishTurn(result.data.battle);

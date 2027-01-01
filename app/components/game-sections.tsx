@@ -42,7 +42,7 @@ export function CollectionHeader({stats, tab, onTab, error}: {
 
 export type Mode = "pve" | "pvpCreate" | "pvpFriend" | "pvpFind";
 export function BattleHall({stats,busy,onChoose,children,preview=false}: {
-  stats?:{xp:number;xpToday:number;dailyCap:number} | null;
+  stats?:{xp:number;xpToday:number} | null;
   busy:boolean; onChoose:(mode:Mode)=>void; children?:ReactNode; preview?:boolean;
 }) {
   return <div className={s.modes}>
@@ -50,7 +50,7 @@ export function BattleHall({stats,busy,onChoose,children,preview=false}: {
     <h2>Выбери бой</h2>
     {stats && <div className={s.summary}>
       <span>Опыт: <b>{stats.xp} XP</b></span>
-      <span>Сегодня: <b>{stats.xpToday}/{stats.dailyCap}</b></span>
+      <span>Сегодня: <b>{stats.xpToday} XP</b></span>
     </div>}
     <p>{preview ? "Демо без ИИ и сети. Ты управляешь обеими командами. Вызовы не отправляются."
       : "Оба режима идут по одним правилам. Незавершённый бой может быть только один."}</p>

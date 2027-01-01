@@ -1,9 +1,11 @@
 import "server-only";
+import { levelOf } from "@/lib/game/levels";
 import type { Pool } from "pg";
 
 export type Rival = {
   match: string;
   name: string;
+  level: number;
   total: number;
   wins: number;
   losses: number;
@@ -45,13 +47,13 @@ export async function opponents(pool: Pool, player: string, page: number, match:
       [player, match, size+1, page*size]);
     return { meetings: rows.slice(0,size), more: rows.length>size };
   }
-  const {rows} = await pool.query<Rival>(`${mine}
-    SELECT min(m.id::text) AS match, p.display_name AS name, max(m.finished_at) AS last,
+  const {rows} = await pool.query<Omit<Rival, "level"> & { xp: number }>(`${mine}
+    SELECT min(m.id::text) AS match, p.display_name AS name, p.xp, max(m.finished_at) AS last,
       count(*)::int AS total, count(*) FILTER (WHERE verdict='win')::int AS wins,
       count(*) FILTER (WHERE verdict='loss')::int AS losses,
       count(*) FILTER (WHERE verdict='draw')::int AS draws
     FROM mine m JOIN public.players p ON p.id=m.rival
     GROUP BY p.id,p.display_name ORDER BY last DESC, match DESC LIMIT $2 OFFSET $3`,
     [player, size+1, page*size]);
-  return { rivals: rows.slice(0,size), more: rows.length>size };
+  return { rivals: rows.slice(0,size).map(({xp,...rival}) => ({...rival,level:levelOf(xp)})), more: rows.length>size };
 }

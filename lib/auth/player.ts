@@ -1,4 +1,5 @@
 import "server-only";
+import { grantLevels } from "@/lib/game/level-grants";
 import type { Pool, PoolClient } from "pg";
 import { getPool } from "@/lib/db";
 import { createSession, type CurrentPlayer } from "@/lib/auth/session";
@@ -39,6 +40,7 @@ export async function createOrUpdatePlayerAndSession(
     // Existing wallets, including empty ones, are never replenished on login.
     await ensureStarterPacks(client, player.id);
 
+    await grantLevels(client, player.id, player.xp);
     const session = await createSession(client, player.id, now);
     await client.query("COMMIT");
 

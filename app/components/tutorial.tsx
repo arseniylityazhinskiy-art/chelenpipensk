@@ -191,7 +191,7 @@ function Practice({lesson,advance}:{lesson:Lesson;advance:(value:Lesson)=>void})
     {step==="attack" && <p>Скорость +{speed.value}, огонь наносит {burn.value} урона в начале хода цели. Оба эффекта длятся {EFFECT_TURNS} хода цели. Выбери врага для атаки за 1 ОД.</p>}
     {step==="defend" && <p>Удар прошёл. Потрать последнее очко на защиту. Она уменьшает следующее попадание на {DEFENSE_REDUCTION*100}% и снимается.</p>}
     {step==="finish" && <p>Ход закончен. Остальные ходы пройдут автоматически. Обе команды будут атаковать.</p>}
-    {step==="result" && <p>Раунд {state.round}. У соперника не осталось бойцов. Теперь открой настоящие наборы и собери колоду. Повторить урок можно в профиле.</p>}
+    {step==="result" && <p>Раунд {state.round}. У соперника не осталось бойцов. Теперь открой настоящие наборы и выбери трёх бойцов из коллекции. Повторить урок можно в профиле.</p>}
     {sides.map(side=><section key={side}>
       <small>{side?"Соперник":"Твоя команда"}</small>
       <div className={s.line}>{Object.values(state.fighters).filter(f=>f.side===side).map(f=>{
