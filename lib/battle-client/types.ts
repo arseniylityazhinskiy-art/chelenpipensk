@@ -171,6 +171,7 @@ export type BattleIntent = {
 
 /** Карта колоды так, как её отдаёт `GET /api/game/deck` (лишние поля игнорируем). */
 export type DeckCard = {
+  quantity?: number;
   restRemaining?: number;
   id: string;
   name: string;

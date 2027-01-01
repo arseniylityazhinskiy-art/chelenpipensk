@@ -285,11 +285,28 @@ describe("боевая служба v1.1", () => {
     }
   });
 
-  it("PvP требует колоду минимум из шести карт", async () => {
-    const player = await playerWithDeck(PLAYER_DECK.slice(0, 3));
-    await expect(createBattle(player, { mode: "pvp", cards: PLAYER_DECK.slice(0, 3) })).rejects.toMatchObject({
-      code: "invalid-team",
-    });
+  it.each(["pve","pvp"] as const)("three owned cards without decks: %s", async mode => {
+    const player = await createPlayer(pool);
+    for (const id of PLAYER_TEAM) await grantCard(pool, player.id, id);
+    const created = await createBattle(player, { mode, cards: PLAYER_TEAM });
+    expect(created.battle.teams.a.map(c => c.cardId)).toEqual(PLAYER_TEAM);
+    if (mode === "pvp") {
+      const guest = await createPlayer(pool);
+      for (const id of OPPONENT_TEAM) await grantCard(pool, guest.id, id);
+      const joined = await joinBattle(guest, { cards: OPPONENT_TEAM });
+      expect(joined.battle.id).toBe(created.battle.id);
+    }
+    expect((await pool.query("SELECT id FROM player_decks WHERE player_id=$1",[player.id])).rowCount).toBe(0);
+  });
+
+  it("checks caps against owned IDs even without a saved deck", async () => {
+    const player = await createPlayer(pool);
+    for (const ids of [["C005","C010","C011"],["C004","C009","C014"],["C001","C002","C003"]]) {
+      for (const id of ids) await grantCard(pool, player.id, id);
+      for (const mode of ["pve","pvp"] as const)
+        await expect(createBattle(player,{mode,cards:ids})).rejects.toMatchObject({code:"invalid-team"});
+      await expect(joinBattle(player,{cards:ids})).rejects.toMatchObject({code:"invalid-team"});
+    }
   });
 
   it("отклоняет чужой состав, неверную цель и завершает бой сдачей", async () => {
@@ -759,11 +776,18 @@ describe("приглашения по ссылке", () => {
     expect((await currentBattle(a))?.battle.reward).toBeNull();
   });
 
-  it("проверяет обе колоды при подтверждении", async () => {
+  it("проверяет коллекции независимо от старых колод", async () => {
     const a = await playerWithDeck(), b = await playerWithDeck();
     const {id} = await invite(a);
     await expect(joinBattle(b,{sessionId:id,cards:OPPONENT_TEAM})).rejects.toMatchObject({code:"invalid-team"});
     await removeCardFromDeck(a.id,PLAYER_TEAM[0]);
+    expect((await accept(b,id)).battle.status).toBe("active");
+  });
+
+  it("rejects stale host inventory on invitation", async () => {
+    const a = await playerWithDeck(), b = await playerWithDeck();
+    const {id} = await invite(a);
+    await pool.query("UPDATE player_collection SET quantity=0 WHERE player_id=$1 AND card_id=$2",[a.id,PLAYER_TEAM[0]]);
     await expect(accept(b,id)).rejects.toMatchObject({code:"not-found"});
     expect(await invitationStatus(b,id)).toBe("cancelled");
   });
@@ -848,4 +872,18 @@ it("PvE keeps a pre-update C065 decision and records only new AI decisions after
   expect(rows[0].decision).toEqual({uid,action});
   expect(rows[2].decision.action).toEqual(next);
   expect(await loadBattle(pool,player.id,id)).toEqual({battle:result.battle});
+});
+
+it("a craft outside the waiting team cannot cancel a challenge, even with no deck", async () => {
+  const host = await createPlayer(pool);
+  const guest = await createPlayer(pool);
+  for (const id of PLAYER_TEAM) {
+    await grantCard(pool, host.id, id);
+    await grantCard(pool, guest.id, id);
+  }
+  await grantCard(pool, host.id, "C016", 3);
+  const { battle } = await createBattle(host, { mode: "pvp", cards: PLAYER_TEAM });
+  await craftCard(host.id, "C016", randomUUID());
+  const joined = await joinBattle(guest, { sessionId: battle.id, cards: PLAYER_TEAM });
+  expect(joined.battle.status).toBe("active");
 });

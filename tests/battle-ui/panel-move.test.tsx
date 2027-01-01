@@ -18,7 +18,7 @@ vi.mock("@/app/components/battle/battle-arena", () => ({
 }));
 
 it("BattlePanel forwards both C065 targets and preserves single and untargeted moves", () => {
-  renderToStaticMarkup(<BattlePanel onExit={vi.fn()} onOpenDeck={vi.fn()} />);
+  renderToStaticMarkup(<BattlePanel onExit={vi.fn()} onCollection={vi.fn()} />);
   const props: ComponentProps<typeof BattleArena> = vi.mocked(BattleArena).mock.calls[0][0];
   props.onMove("ability", "1-2", "0-1");
   props.onMove("ability", "0-2", "1-0");

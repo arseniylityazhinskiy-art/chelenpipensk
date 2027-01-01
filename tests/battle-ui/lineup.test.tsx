@@ -8,18 +8,18 @@ const members = cards.filter(c=>["C005","C008","C011"].includes(c.id));
 const deck = { count:3, minimumSize:6, maximumSize:10, isReady:false, cards:members };
 const noop = () => {};
 
-function picker(minimum:number, selected=members) {
+function picker(selected=members) {
   return renderToStaticMarkup(<TeamPicker title="Бой" subtitle="" deck={deck} loading={false}
     error={null} selected={selected} busy={false} actionError={null} confirmLabel="Подтвердить"
-    deckMinimum={minimum} onToggle={noop} onCancel={noop} onConfirm={noop} onReload={noop} onOpenDeck={noop}/>);
+    onToggle={noop} onCancel={noop} onConfirm={noop} onReload={noop} onCollection={noop}/>);
 }
 
-test("three owned cards are sufficient only for the PvE gate",()=>{
-  const pve=picker(3);
+test("three owned cards are sufficient for both modes",()=>{
+  const pve=picker();
   expect(pve).toContain("3/3");
   expect(pve.match(/aria-pressed="true"/g)).toHaveLength(3);
   expect(pve).not.toMatch(/<button[^>]+disabled[^>]*>Подтвердить/);
-  for (const html of [picker(6),picker(3,members.slice(0,2)),picker(3,[members[0],members[1],cards[20]])]) {
+  for (const html of [picker(members.slice(0,2)),picker([members[0],members[1],cards[20]])]) {
     expect(html).toMatch(/<button[^>]+disabled[^>]*>Подтвердить/);
   }
 });
