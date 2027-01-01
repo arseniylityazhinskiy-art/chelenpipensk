@@ -255,7 +255,7 @@ describe("GET /api/battle/stats", () => {
     vi.mocked(battleStats).mockResolvedValue({
       xp: 40,
       xpToday: 40,
-      dailyCap: 300,
+      levelPacks: 0,
       battles: { total: 2, wins: 1, losses: 1, draws: 0, pve: 1, pvp: 1, unfinished: 0 },
     });
 

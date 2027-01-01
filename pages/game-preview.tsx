@@ -314,7 +314,7 @@ function DemoRecord({onBattle}:{onBattle:()=>void}) {
     </div>
     <RecordView key={state} onOpenBattle={onBattle} onRetry={()=>setState("Матчи")}
       error={state==="Ошибка"?"Демо · Не удалось загрузить профиль":null}
-      stats={ready?{xp:empty?0:240,xpToday:0,dailyCap:300,
+      stats={ready?{xp:empty?0:840,xpToday:empty?0:315,levelPacks:empty?0:6,
         battles:{total:count,wins:count/3,losses:count/3,draws:count/3,pve:count/2,pvp:count/2,unfinished:0}}:null}
       history={ready?(empty?[]:sample):null}/>
   </Profile>;

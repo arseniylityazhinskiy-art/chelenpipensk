@@ -320,7 +320,7 @@ export function resultModel(view: BattleView): ResultModel {
       subtitle: modeLabel(view.mode),
       tone: "win",
       reward: view.reward ? { amount: view.reward.amount, totalXp: view.reward.xp } : null,
-      note: view.reward && view.reward.amount === 0 ? "Дневной лимит опыта уже израсходован." : null,
+      note: null,
       details,
     };
   }

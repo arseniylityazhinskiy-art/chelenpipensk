@@ -1,4 +1,5 @@
 import "server-only";
+import { grantLevels } from "@/lib/game/level-grants";
 import { ensureStarterPacks } from "@/lib/game/starter-packs";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -58,8 +59,7 @@ import { basicDamage, CURRENT_RULES, type RulesVersion, CARD_V11_BY_ID } from ".
  *      `battle_actions(session_id, request_id)`, частичные индексы активных
  *      партий, `battle_rewards`) отсекают повторы на уровне данных.
  *
- * Опыт начисляется в `awardXp` и ограничен
- * утверждённым дневным потолком по UTC-суткам.
+ * Опыт начисляется один раз при завершении.
  */
 
 export const BATTLE_MODES = ["pve", "pvp"] as const;
@@ -73,19 +73,10 @@ export const BATTLE_TTL_SECONDS = {
   pvpActive: 2 * 60 * 60,
 } as const;
 
-/**
- * Дневной лимит относится только к опыту.
- *
- * Значения утверждены владельцем проекта: победа 30, ничья 25, поражение 20.
- * Порядок величин задан правилом «участие тоже ценно»: проигравший получает
- * меньше победителя, но не в разы, поэтому договорные PvP-обмены победами не
- * выгоднее честной игры. Потолок — 300 XP за сутки UTC.
- */
 export const BATTLE_XP = {
   win: 30,
   draw: 25,
   loss: 20,
-  dailyCap: 300,
 } as const;
 
 /** Предохранитель: столько действий ИИ сервер сделает за один запрос максимум. */
@@ -170,7 +161,7 @@ type SessionRow = {
 
 type ActionRow = { turnNo: number; side: number; requestId: string; decision: unknown };
 type StoredActionRow = { uid: string; action: BattleIntent };
-type RewardRow = { amount: number; xp: number };
+type RewardRow = { amount: number; xp: number; level: number | null; packs: number | null };
 type PlayerRow = { id: string; displayName: string };
 
 const SESSION_COLUMNS = `id::text AS id,
@@ -549,7 +540,7 @@ function summaryView(state: BattleState, actions: number): BattleSummary {
  * `now() AT TIME ZONE 'UTC'` даёт настенное время UTC, `date_trunc('day', …)`
  * отрезает от него полночь, а обратное `AT TIME ZONE 'UTC'` превращает её в
  * `timestamptz`. Без этих преобразований `date_trunc('day', now())` зависел бы
- * от настройки сервера и лимит сбрасывался бы не в 00:00 UTC.
+ * от настройки сервера. Это только статистика.
  */
 async function battleXpToday(client: Queryable, playerId: string): Promise<number> {
   const result = await client.query<{ earned: number }>(
@@ -576,8 +567,7 @@ async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutco
 
   for (const participant of participants) {
     if (technical && participant.side !== (outcome === "win_a" ? 0 : 1)) continue;
-    const base = xpForOutcome(outcome, participant.side);
-    const amount = Math.min(base, BATTLE_XP.dailyCap - (await battleXpToday(client, participant.playerId)));
+    const amount = xpForOutcome(outcome, participant.side);
     if (amount <= 0) continue;
 
     const inserted = await client.query(
@@ -588,10 +578,15 @@ async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutco
       [row.id, participant.playerId, randomUUID(), amount],
     );
     if ((inserted.rowCount ?? 0) > 0) {
-      await client.query(`UPDATE public.players SET xp = xp + $2, updated_at = now() WHERE id = $1`, [
-        participant.playerId,
-        amount,
-      ]);
+      const updated = await client.query<{ xp:number }>(
+        `UPDATE public.players SET xp = xp + $2, updated_at = now() WHERE id = $1 RETURNING xp`,
+        [participant.playerId, amount],
+      );
+      const xp = updated.rows[0].xp;
+      if (xp >= 100) {
+        await ensureStarterPacks(client, participant.playerId);
+        await grantLevels(client, participant.playerId, xp, { id: row.id, gained: amount });
+      }
     }
   }
 }
@@ -704,14 +699,20 @@ async function loadParticipants(
 
 async function loadReward(queryable: Queryable, sessionId: string, playerId: string): Promise<BattleView["reward"]> {
   const result = await queryable.query<RewardRow>(
-    `SELECT r.amount, p.xp
+    `SELECT r.amount, p.xp, g.level, g.packs
        FROM public.battle_rewards AS r
        JOIN public.players AS p ON p.id = r.player_id
+       LEFT JOIN LATERAL (
+         SELECT max(xp_level) AS level, sum(amount)::int AS packs
+           FROM public.pack_transactions
+          WHERE player_id=r.player_id AND xp_level IS NOT NULL AND level_session=r.session_id
+       ) g ON true
       WHERE r.session_id = $1 AND r.player_id = $2 AND r.reward_kind = 'xp'`,
     [sessionId, playerId],
   );
   const reward = result.rows[0];
-  return reward ? { kind: "xp", amount: Number(reward.amount), xp: Number(reward.xp) } : null;
+  return reward ? { kind: "xp", amount: Number(reward.amount), xp: Number(reward.xp),
+    ...(reward.level && reward.packs ? { levelUp: {level: reward.level, packs: reward.packs} } : {}) } : null;
 }
 
 type Snapshot = {
@@ -1505,7 +1506,7 @@ export async function listBattleHistory(
 export type BattleStats = {
   xp: number;
   xpToday: number;
-  dailyCap: number;
+  levelPacks: number;
   battles: {
     total: number;
     wins: number;
@@ -1555,14 +1556,17 @@ export async function battleStats(playerId: string, pool: Pool = getPool()): Pro
       [playerId],
     ),
     battleXpToday(pool, playerId),
-    pool.query<{ xp: number }>(`SELECT xp FROM public.players WHERE id = $1`, [playerId]),
+    pool.query<{ xp: number; packs: number }>(
+      `SELECT xp, (SELECT COALESCE(sum(amount),0)::int FROM public.pack_transactions
+                    WHERE player_id=$1 AND xp_level IS NOT NULL) AS packs
+         FROM public.players WHERE id = $1`, [playerId]),
   ]);
 
   const row = totals.rows[0];
   return {
     xp: Number(xp.rows[0]?.xp ?? 0),
     xpToday,
-    dailyCap: BATTLE_XP.dailyCap,
+    levelPacks: xp.rows[0]?.packs ?? 0,
     battles: {
       total: Number(row?.total ?? 0),
       wins: Number(row?.wins ?? 0),

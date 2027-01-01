@@ -9,7 +9,7 @@ import { BATTLE_XP } from "@/lib/battle/service";
 
 /**
  * Награда за бой — утверждённое владельцем правило: победа 30, ничья 25,
- * поражение 20 XP, дневной потолок 300 XP за сутки UTC.
+ * поражение 20 XP.
  *
  * Тест фиксирует именно числа, а не их соотношения: любое изменение баланса
  * награды должно быть осознанным решением владельца, а не побочным эффектом
@@ -22,19 +22,10 @@ describe("BATTLE_XP — утверждённые значения награды
     expect(BATTLE_XP.loss).toBe(20);
   });
 
-  it("сохраняет дневной потолок 300 XP (UTC)", () => {
-    expect(BATTLE_XP.dailyCap).toBe(300);
-  });
-
   it("держит порядок «победа > ничья > поражение» и награду за проигрыш меньше победы", () => {
     expect(BATTLE_XP.win).toBeGreaterThan(BATTLE_XP.draw);
     expect(BATTLE_XP.draw).toBeGreaterThan(BATTLE_XP.loss);
     expect(BATTLE_XP.loss).toBeGreaterThan(0);
   });
 
-  it("не даёт одному бою превысить дневной потолок", () => {
-    for (const amount of [BATTLE_XP.win, BATTLE_XP.draw, BATTLE_XP.loss]) {
-      expect(amount).toBeLessThanOrEqual(BATTLE_XP.dailyCap);
-    }
-  });
 });

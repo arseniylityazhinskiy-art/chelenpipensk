@@ -10,7 +10,6 @@ import { craftCard } from "@/lib/game/craft";
 import { addCardToDeck, removeCardFromDeck } from "@/lib/game/decks";
 import {
   BATTLE_TTL_SECONDS,
-  BATTLE_XP,
   BattleError,
   battleStats,
   createBattle,
@@ -78,7 +77,7 @@ function firstEnemyTarget(payload: BattlePayload): string {
 
 /**
  * Готовит «прошлый» бой игрока с уже начисленным опытом.
- * Нужен, чтобы проверить дневной потолок без десятка настоящих партий.
+ * Нужен, чтобы проверить статистику дня без десятка настоящих партий.
  */
 async function seedBattleXp(playerId: string, amount: number): Promise<void> {
   const created = await pool.query<{ id: string }>(
@@ -326,9 +325,9 @@ describe("боевая служба v1.1", () => {
     ).rejects.toMatchObject({ code: "finished" });
   });
 
-  it("опыт прошлых суток UTC не уменьшает сегодняшний потолок", async () => {
+  it("опыт прошлых суток UTC не входит в статистику дня", async () => {
     const player = await playerWithDeck();
-    await seedBattleXp(player.id, BATTLE_XP.dailyCap);
+    await seedBattleXp(player.id, 300);
     await pool.query(
       `UPDATE public.battle_rewards SET created_at = created_at - interval '1 day' WHERE player_id = $1`,
       [player.id],
@@ -336,12 +335,12 @@ describe("боевая служба v1.1", () => {
 
     const stats = await battleStats(player.id, pool);
     expect(stats.xpToday).toBe(0);
-    expect(stats.dailyCap).toBe(BATTLE_XP.dailyCap);
+    expect(stats).not.toHaveProperty("dailyCap");
   });
 
   it("границу суток считает по UTC, а не по timezone сессии", async () => {
     const player = await playerWithDeck();
-    await seedBattleXp(player.id, BATTLE_XP.dailyCap);
+    await seedBattleXp(player.id, 300);
     // Награда «сегодняшняя по UTC» — 01:00 текущих суток UTC. При UTC+14
     // локальные сутки начинаются позже (10:00 UTC), поэтому расчёт по timezone
     // сессии счёл бы эту награду вчерашней и показал бы полный запас.
@@ -352,7 +351,7 @@ describe("боевая служба v1.1", () => {
       [player.id],
     );
 
-    expect((await battleStats(player.id, pool)).xpToday).toBe(BATTLE_XP.dailyCap);
+    expect((await battleStats(player.id, pool)).xpToday).toBe(300);
 
     const shiftedPool = poolWithTimeZone("Pacific/Kiritimati");
     try {
@@ -362,7 +361,7 @@ describe("боевая служба v1.1", () => {
       // Тот же расчёт на соединении с UTC+14 обязан дать тот же ответ:
       // граница суток берётся из UTC-времени, а не из TimeZone сессии.
       const shifted = await battleStats(player.id, shiftedPool);
-      expect(shifted.xpToday).toBe(BATTLE_XP.dailyCap);
+      expect(shifted.xpToday).toBe(300);
 
       // Контроль самой ловушки: при UTC+14 наивная граница суток не совпадает
       // с UTC-полночью, поэтому date_trunc('day', now()) отрезал бы награду
@@ -386,7 +385,7 @@ describe("боевая служба v1.1", () => {
     expect(history.some((entry) => entry.id === created.battle.id)).toBe(true);
 
     const stats = await battleStats(player.id, pool);
-    expect(stats.dailyCap).toBe(BATTLE_XP.dailyCap);
+    expect(stats).not.toHaveProperty("dailyCap");
     expect(stats.battles.total).toBeGreaterThanOrEqual(0);
 
     const current = await currentBattle(player);
@@ -520,9 +519,9 @@ it.each([0, 291, 300])("PvP: бездействие обоих, третья п�
     const winner = players[1 - loser]!;
     const replay = await loadBattle(pool, winner.id, id);
     expect(replay.battle.log).toEqual(battle.log);
-    expect(replay.battle.reward?.amount ?? 0).toBe(Math.min(30, 300 - spent));
+    expect(replay.battle.reward?.amount ?? 0).toBe(30);
     expect((await listBattleHistory(winner.id, pool)).find(e => e.id === id)?.summary?.endedBy).toBe("timeout");
-    expect((await pool.query("SELECT * FROM battle_rewards WHERE session_id=$1", [id])).rowCount).toBe(spent === 300 ? 0 : 1);
+    expect((await pool.query("SELECT * FROM battle_rewards WHERE session_id=$1", [id])).rowCount).toBe(1);
   } finally {
     clock.mockRestore();
   }
@@ -657,16 +656,30 @@ describe("обычные наборы за победы", () => {
     return battle;
   }
 
-  it("PvE: два выигрыша после лимита XP, старый бой без выдачи, старт один раз", async () => {
+  it("credits a milestone in the finishing transaction, with stable replay", async () => {
     const a = await createPlayer(pool);
-    await seedBattleXp(a.id, BATTLE_XP.dailyCap);
+    await pool.query("UPDATE players SET xp=699 WHERE id=$1",[a.id]);
+    const id = await fixture(a);
+    await play(id, [a], 0);
+    for (let i=0;i<2;i++) {
+      expect((await loadBattle(pool,a.id,id)).battle.reward).toMatchObject({
+        xp:729,amount:30,levelUp:{level:5,packs:3}
+      });
+      expect(await getPackCount(pool,a.id)).toBe(27);
+    }
+    expect((await battleStats(a.id,pool)).levelPacks).toBe(6);
+  });
+
+  it("PvE: два выигрыша сверх 300 XP, старый бой без выдачи, старт один раз", async () => {
+    const a = await createPlayer(pool);
+    await seedBattleXp(a.id, 300);
     expect((await listBattleHistory(a.id, pool))[0].packReward).toBe(0);
     for (const count of [21, 22]) {
       const id = await fixture(a);
       expect(await play(id, [a], 0)).toMatchObject({ outcome: "win_a", packReward: 1 });
       expect((await loadBattle(pool, a.id, id)).battle.packReward).toBe(1);
       expect((await getGameProfile(a, pool)).packCount).toBe(count);
-      expect((await battleStats(a.id, pool)).xpToday).toBe(BATTLE_XP.dailyCap);
+      expect((await battleStats(a.id, pool)).xpToday).toBe(300 + (count-20)*30);
     }
     expect((await listBattleHistory(a.id, pool)).map(b => b.packReward)).toEqual([1, 1, 0]);
   });
@@ -676,13 +689,17 @@ describe("обычные наборы за победы", () => {
     const winner = players[side], loser = players[1-side];
     const id = await fixture(players[0], players[1]);
     expect((await getGameProfile(winner, pool)).packCount).toBe(20);
-    await seedBattleXp(winner.id, BATTLE_XP.dailyCap);
+    await pool.query("UPDATE players SET xp=690 WHERE id=$1",[winner.id]);
+    await pool.query("UPDATE players SET xp=95 WHERE id=$1",[loser.id]);
+    await seedBattleXp(winner.id, 300);
     await play(id, players, side, true);
     expect((await loadBattle(pool, winner.id, id)).battle.packReward).toBe(2);
     expect((await loadBattle(pool, loser.id, id)).battle.packReward).toBe(0);
     expect((await listBattleHistory(winner.id, pool)).find(b => b.id === id)?.packReward).toBe(2);
-    expect(await getPackCount(pool, winner.id)).toBe(21);
-    expect(await getPackCount(pool, loser.id)).toBe(0);
+    expect(await getPackCount(pool, winner.id)).toBe(27); // 20 - 1 + 2 + 6
+    expect(await getPackCount(pool, loser.id)).toBe(21); // starter + level 2
+    expect(await battleStats(winner.id,pool)).toMatchObject({xp:720,xpToday:330,levelPacks:6});
+    expect(await battleStats(loser.id,pool)).toMatchObject({xp:115,xpToday:20,levelPacks:1});
   });
 
   it("ничья, отмена вызова и сдача не дают наборов", async () => {
@@ -697,13 +714,14 @@ describe("обычные наборы за победы", () => {
 
   it("сбой записи журнала откатывает финальный ход, XP и кошелёк", async () => {
     const a = await createPlayer(pool), b = await createPlayer(pool);
+    await pool.query("UPDATE players SET xp=99 WHERE id=$1",[a.id]);
     const id = await fixture(a, b);
     await pool.query("INSERT INTO public.pack_transactions (id,player_id,request_id,kind,amount) VALUES ($1,$2,$3,'grant',1)",
       [id,b.id,randomUUID()]);
     await expect(play(id, [a,b], 0)).rejects.toMatchObject({ code: "23505" });
     expect((await loadBattle(pool, a.id, id)).battle.status).toBe("active");
     expect(await getPackCount(pool, a.id)).toBe(0);
-    expect((await battleStats(a.id, pool)).xpToday).toBe(0);
+    expect(await battleStats(a.id, pool)).toMatchObject({xp:99,xpToday:0,levelPacks:0});
   });
 
   it("не меняет веса обычного набора", () => {

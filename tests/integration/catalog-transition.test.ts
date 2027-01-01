@@ -67,6 +67,8 @@ it.each([false, true])("сохраняет прогресс и историю, �
   await migrate();
   expect(await snapshot()).toEqual(expected);
   await applySqlFiles(target,files.slice(5));
+  await applySqlFiles(target, ["202701030001_level_grants.sql"]);
+  for (const row of expected.transactions) Object.assign(row, {xp_level:null,level_session:null});
   expected.cards[0].rest_remaining=0;
   expected.players[0].tutorial_status="skipped";
   const profile = await getGameProfile(player, pool);
