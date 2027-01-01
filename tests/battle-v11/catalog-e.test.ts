@@ -5,7 +5,11 @@ import { applyAction, createBattle, cardOf, abilityTargetKind, replayBattle, typ
 
 it("matches the approved E simulation including all 80 ordered abilities", () => {
   expect(CURRENT_RULES).toBe(3);
-  expect(createHash("sha256").update(JSON.stringify(CARDS_V11)).digest("hex"))
+  expect(CARDS_V11[46]).toMatchObject({ id: "C047", name: "40 лет, а я ничего не успел" });
+  expect(V2_CARDS[46].name).toBe("Глоток свежести");
+  // Restore only the cosmetic rename for the original E simulation digest.
+  const approved = CARDS_V11.map(c => c.id === "C047" ? { ...c, name: "Глоток свежести" } : c);
+  expect(createHash("sha256").update(JSON.stringify(approved)).digest("hex"))
     .toBe("d90d722107663a98afc5c725d9d48eddc16700b808183de9c438c57ee137f6cc");
   for (const [i,card] of CARDS_V11.entries()) {
     expect(cardOf(card.id,1)).toEqual(ORIGINAL_CARDS[i]);

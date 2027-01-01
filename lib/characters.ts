@@ -6,9 +6,9 @@ export const characters = catalog.characters;
 
 function displayCards(rules: RulesVersion) {
   return catalog.cards.map(card => {
-    const { hp, atk, spd, ability } = cardsForRules(rules)[card.id];
+    const { name, hp, atk, spd, ability } = cardsForRules(rules)[card.id];
     return {
-      ...card,
+      ...card, name,
       stats: { hp, attack: basicDamage(atk, rules), speed: spd },
       ability: { ...ability, text: formatAbility(ability).text },
     };

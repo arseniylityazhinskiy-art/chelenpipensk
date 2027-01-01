@@ -92,7 +92,8 @@ export function applyBalanceE(card: CardData): CardData {
   const steps = card.id === "C006" ? [...original, original[0]] : original;
   if (steps.length !== values.length) throw new Error("Invalid E steps for " + card.id);
   return {
-    ...card, hp: Math.round(baseHp * 1.2), atk, spd,
+    ...card, name: card.id === "C047" ? "40 лет, а я ничего не успел" : card.name,
+    hp: Math.round(baseHp * 1.2), atk, spd,
     ability: {
       ...card.ability, cost, cooldown,
       steps: steps.map((step, i) => ({ ...step, value: values[i] })),

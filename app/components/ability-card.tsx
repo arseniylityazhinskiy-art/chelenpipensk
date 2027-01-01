@@ -2,7 +2,7 @@
 
 import type { RulesVersion } from "@/lib/battle/v11/cards";
 import { useRef, useState } from "react";
-import { cards, displayCard } from "@/lib/characters";
+import { displayCard } from "@/lib/characters";
 import { formatAbility } from "@/lib/ability-copy";
 import { CardFace } from "./card-face";
 import css from "./ability-card.module.css";
@@ -40,7 +40,7 @@ export function AbilityInfo({ids, label, rules}: {rules?: RulesVersion; ids:stri
       <button className={css.info} type="button" onClick={()=>dialog.current?.close()}>Закрыть</button>
       {selected && <>
         {ids.length > 1 && <select aria-label="Боец" value={selected} onChange={e=>setSelected(e.target.value)}>
-          {ids.map(id=><option key={id} value={id}>{id} · {cards.find(c=>c.id===id)?.name}</option>)}
+          {ids.map(id=><option key={id} value={id}>{id} · {displayCard(id, rules)?.name}</option>)}
         </select>}
         <AbilityCard rules={rules} key={selected} id={selected} reverse/>
       </>}

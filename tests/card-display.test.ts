@@ -1,11 +1,13 @@
 import { formatAbility } from "@/lib/ability-copy";
 import { expect, test } from "vitest";
 import catalog from "@/lib/catalog.json";
-import { cards } from "@/lib/characters";
+import { cards, displayCard } from "@/lib/characters";
 import { CARDS_V11, CARD_V11_BY_ID } from "@/lib/battle/v11/cards";
 
-test("all battle names match the registered cards", () => {
-  expect(catalog.cards.filter(c => CARD_V11_BY_ID[c.id]?.name !== c.name).map(c => c.id)).toEqual([]);
+test("only C047 has a new name and only from v3", () => {
+  expect(catalog.cards.filter(c => CARD_V11_BY_ID[c.id]?.name !== c.name).map(c => c.id)).toEqual(["C047"]);
+  for (const rules of [1, 2] as const) expect(displayCard("C047", rules)?.name).toBe("Глоток свежести");
+  expect(displayCard("C047", 3)?.name).toBe("40 лет, а я ничего не успел");
 });
 
 test("card details use v1.1 stats and abilities", () => {
@@ -17,7 +19,7 @@ test("card details use v1.1 stats and abilities", () => {
     const registered = catalog.cards.find(c => c.id === card.id)!;
     const { hp, atk, spd, ability } = CARD_V11_BY_ID[card.id];
     const { id, name, rarity, characterId, characterName } = registered;
-    const identity = { id, name, rarity, characterId, characterName };
+    const identity = { id, name: id === "C047" ? "40 лет, а я ничего не успел" : name, rarity, characterId, characterName };
     expect(card).toMatchObject(identity);
     expect(CARD_V11_BY_ID[id]).toMatchObject(identity);
     expect(card.stats).toEqual({ hp, attack: Math.round(atk * 80 / 100), speed: spd });

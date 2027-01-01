@@ -4,7 +4,7 @@ import type { RulesVersion } from "@/lib/battle/v11/cards";
 import { AbilityInfo } from "../ability-card";
 import { CardFace } from "@/app/components/card-face";
 
-import { rarities } from "@/lib/characters";
+import { displayCard, rarities } from "@/lib/characters";
 import ui from "./deck-editor.module.css";
 import { useMemo, useState } from "react";
 import { Attributes, Identity, rarityStyle } from "./deck-editor";
@@ -50,6 +50,7 @@ export function TeamPicker({
   onReload,
   onCollection,
 }: TeamPickerProps) {
+  const titleOf = (card: DeckCard) => displayCard(card.id, rules)?.name ?? card.name;
   const problem = useMemo(() => rosterProblem(selected), [selected]);
   const selectedIds = useMemo(() => new Set(selected.map((card) => card.id)), [selected]);
   const slots = emptySlots(selected);
@@ -62,7 +63,7 @@ export function TeamPicker({
   const repeatProblem = prior.length !== TEAM_SIZE ? "Не все карты в наличии" : rosterProblem(prior);
   const rank = (card: DeckCard) => rarities.findIndex(r=>r.id===card.rarity);
   const matches = available.filter(card =>
-    (!rarity || card.rarity===rarity) && [card.name, card.characterName, card.id, card.rarityName].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+    (!rarity || card.rarity===rarity) && [titleOf(card), card.characterName, card.id, card.rarityName].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a,b)=>(rank(a)-rank(b))*(order==="asc"?1:-1) || a.id.localeCompare(b.id));
 
   return (
@@ -79,9 +80,9 @@ export function TeamPicker({
         <div className={`bt-slots ${s.slots}`}>
           {selected.map(card => (
             <button key={card.id} type="button" className="bt-slot filled" style={rarityStyle(card)}
-              aria-label={`Убрать: ${card.name}`} onClick={()=>onToggle(card)} disabled={busy}>
+              aria-label={`Убрать: ${titleOf(card)}`} onClick={()=>onToggle(card)} disabled={busy}>
               <CardFace rules={rules} id={card.id} mode="portrait"/>
-              <strong>{card.name}</strong>
+              <strong>{titleOf(card)}</strong>
               <span className="bt-slot-exit">Убрать</span>
             </button>
           ))}
@@ -170,11 +171,11 @@ export function TeamPicker({
                 >
                   <CardFace rules={rules} id={card.id} />
                   <span>×{card.quantity ?? 1}</span>
-                  <Identity card={card}/>
+                  <Identity card={card} rules={rules}/>
                   <Attributes rules={rules} id={card.id}/>
                   <span className={s.pick}>{isSelected ? "✓ В составе" : reason ?? "+ Выбрать"}</span>
                 </button>
-                <AbilityInfo rules={rules} ids={[card.id]} label={card.name}/>
+                <AbilityInfo rules={rules} ids={[card.id]} label={titleOf(card)}/>
                 </div>
               );
             })}
