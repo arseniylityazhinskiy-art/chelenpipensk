@@ -96,7 +96,7 @@ export function Crafting(props: Props) {
             <b style={{color:getRarityColor(next.rarity)}}>1 × {next.rarityName}</b></p>
           {choice===id ? <>
             <p role="status">Останется: {quantity-craftCost}. {quantity===craftCost &&
-              "Карта останется открытой, но уйдёт из колоды. Вызов без нужной карты или с неполной колодой отменится. Для новых боёв снова получи карту."}</p>
+              "Карта останется открытой, но станет недоступна для боя. Ожидающий вызов с этой картой отменится. Для новых боёв снова получи карту."}</p>
             <button disabled={busy} onClick={()=>submit(id)}>Обменять 3 копии</button>
             <button disabled={busy} onClick={()=>choose("")}>Отмена</button>
           </> : <button disabled={busy} onClick={()=>choose(id)}>Выбрать для обмена</button>}

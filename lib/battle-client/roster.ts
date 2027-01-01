@@ -10,6 +10,8 @@ export const TEAM_SIZE = 3;
 export const MAX_VERSIONS_PER_CHARACTER = 2;
 
 export type RosterCard = {
+  rarity?: string;
+  quantity?: number;
   restRemaining?: number;
   id: string;
   characterId: string;
@@ -20,15 +22,22 @@ export function characterVersions(cards: RosterCard[], characterId: string): num
   return cards.filter((card) => card.characterId === characterId).length;
 }
 
+export function rarityProblem(cards: readonly { rarity?: string }[]): string | null {
+  if (cards.filter(c => c.rarity === "legendary").length > 1) return "Только одна легендарная карта";
+  if (cards.filter(c => c.rarity === "epic").length > 2) return "Не больше двух эпических карт";
+  return null;
+}
+
 /** Почему карту нельзя добавить в состав (null — можно). */
 export function addToRosterProblem(cards: RosterCard[], candidate: RosterCard): string | null {
+  if (candidate.quantity === 0) return "Нет в наличии";
   if (candidate.restRemaining) return restLabel(candidate.restRemaining);
   if (cards.length >= TEAM_SIZE) return `В составе уже ${TEAM_SIZE} карты`;
   if (cards.some((card) => card.id === candidate.id)) return "Эта карта уже в составе";
   if (characterVersions(cards, candidate.characterId) >= MAX_VERSIONS_PER_CHARACTER) {
     return `Не больше ${MAX_VERSIONS_PER_CHARACTER} версий одного персонажа`;
   }
-  return null;
+  return rarityProblem([...cards, candidate]);
 }
 
 /** Почему состав не готов к бою (null — готов). */
@@ -41,7 +50,8 @@ export function rosterProblem(cards: RosterCard[]): string | null {
   for (const count of counts.values()) {
     if (count > MAX_VERSIONS_PER_CHARACTER) return `Не больше ${MAX_VERSIONS_PER_CHARACTER} версий одного персонажа`;
   }
-  return null;
+  if (cards.some(c => c.quantity === 0)) return "Нет в наличии";
+  return rarityProblem(cards);
 }
 
 export function isRosterReady(cards: RosterCard[]): boolean {

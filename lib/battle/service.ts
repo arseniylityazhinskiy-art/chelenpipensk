@@ -2,6 +2,7 @@ import "server-only";
 import { ensureStarterPacks } from "@/lib/game/starter-packs";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { rarityProblem } from "@/lib/battle-client/roster";
 import catalog from "@/lib/catalog.json";
 import { restDuration } from "@/lib/game/card-rest";
 import { getPool } from "@/lib/db";
@@ -93,9 +94,6 @@ const MAX_COMPUTER_ACTIONS = 64;
 
 /** Сколько последних записей журнала отдаётся клиенту. */
 export const BATTLE_LOG_LIMIT = 40;
-
-/** Минимальный размер колоды для PvP (Freeze §4, Combat Spec §5). */
-export const PVP_MIN_DECK_SIZE = 6;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CARD_ID_PATTERN = /^C\d{3}$/;
@@ -329,18 +327,6 @@ async function findUnfinished(client: PoolClient, playerId: string): Promise<str
   return result.rows[0]?.id ?? null;
 }
 
-async function deckSize(client: PoolClient, playerId: string): Promise<number> {
-  const result = await client.query<{ count: number }>(
-    `SELECT count(*)::int AS count
-       FROM public.player_deck_cards AS dc
-       JOIN public.player_decks AS d ON d.id = dc.deck_id
-      WHERE d.player_id = $1 AND d.catalog_version = $2`,
-    [playerId, catalog.version],
-  );
-  return Number(result.rows[0]?.count ?? 0);
-}
-
-/** Карты команды обязаны лежать в колоде игрока и принадлежать ему. */
 async function resolveTeam(client: PoolClient, playerId: string, cardIds: string[]): Promise<string[]> {
   try {
     createEngineBattle({ seed: "team-check", teamA: cardIds, teamB: cardIds });
@@ -350,23 +336,18 @@ async function resolveTeam(client: PoolClient, playerId: string, cardIds: string
     });
   }
 
-  const result = await client.query<{ cardId: string; rest: number }>(
-    `SELECT dc.card_id AS "cardId", pc.rest_remaining AS rest
-       FROM public.player_deck_cards AS dc
-       JOIN public.player_decks AS d ON d.id = dc.deck_id
-       JOIN public.player_collection AS pc
-         ON pc.player_id = d.player_id
-        AND pc.catalog_version = d.catalog_version
-        AND pc.card_id = dc.card_id
-      WHERE d.player_id = $1
-        AND d.catalog_version = $2
-        AND pc.quantity > 0
-        AND dc.card_id = ANY($3::text[])`,
+  const reason = rarityProblem(cardIds.map(id => CARD_V11_BY_ID[id]));
+  if (reason) throw new BattleError("invalid-team", { reason });
+  const result = await client.query<{ rest: number }>(
+    `SELECT rest_remaining AS rest FROM public.player_collection
+      WHERE player_id = $1 AND catalog_version = $2
+        AND quantity > 0 AND card_id = ANY($3::text[])
+      ORDER BY card_id FOR UPDATE`,
     [playerId, catalog.version, cardIds],
   );
 
   if ((result.rowCount ?? 0) !== cardIds.length) {
-    throw new BattleError("invalid-team", { reason: "карты должны быть в колоде игрока" });
+    throw new BattleError("invalid-team", { reason: "нужны карты из своей коллекции в наличии" });
   }
   if (result.rows.some(card => card.rest > 0)) {
     throw new BattleError("invalid-team", { reason: "карта отдыхает, выбери другую тройку" });
@@ -1093,11 +1074,6 @@ export async function createBattle(
       return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
     }
 
-    await client.query("SELECT id FROM public.player_decks WHERE player_id=$1 FOR UPDATE", [player.id]);
-    if (mode === "pvp" && (await deckSize(client, player.id)) < PVP_MIN_DECK_SIZE) {
-      throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
-    }
-
     const teamA = await resolveTeam(client, player.id, cardIds);
     const sessionId = await createBattleRow(client, player.id, mode, teamA, isPrivate);
 
@@ -1171,22 +1147,12 @@ export async function joinBattle(
       return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
     }
 
-    if (!requested) await client.query("SELECT id FROM public.player_decks WHERE player_id=$1 FOR UPDATE", [player.id]);
-    if ((await deckSize(client, player.id)) < PVP_MIN_DECK_SIZE) {
-      throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
-    }
-
-    // Lock decks before the session, just like craft. Deck removals lock
-    // the deck row but not necessarily the player. Never reveal host cards.
     if (requested) {
       const host = await loadSessionRow(client, requested);
       if (!host || host.mode !== "pvp" || host.status !== "waiting" || host.playerA === player.id)
         throw new BattleError("not-found");
-      await client.query("SELECT id FROM public.player_decks WHERE player_id IN ($1,$2) ORDER BY id FOR UPDATE",
-        [host.playerA, player.id]);
-      if (await deckSize(client, player.id) < PVP_MIN_DECK_SIZE) throw new BattleError("invalid-team");
       try {
-        if (host.catalogVersion !== catalog.version || await deckSize(client, host.playerA) < PVP_MIN_DECK_SIZE)
+        if (host.catalogVersion !== catalog.version)
           throw new BattleError("invalid-team");
         await resolveTeam(client, host.playerA, cardIdsOf(host.teamA));
       } catch (error) {
@@ -1226,14 +1192,12 @@ export async function joinBattle(
                   updated_at = now()
             WHERE id = (
               SELECT s.id FROM public.battle_sessions s
-                JOIN public.player_decks d ON d.player_id=s.player_a AND d.catalog_version=s.catalog_version
+                JOIN public.players owner ON owner.id=s.player_a
                WHERE s.catalog_version=$4
-                 AND (SELECT count(*) FROM public.player_deck_cards dc WHERE dc.deck_id=d.id) >= $5
-                 AND (SELECT count(*) FROM public.player_deck_cards dc
-                       JOIN public.player_collection pc ON pc.player_id=s.player_a
-                        AND pc.catalog_version=s.catalog_version AND pc.card_id=dc.card_id
-                       WHERE dc.deck_id=d.id AND pc.quantity>0 AND pc.rest_remaining=0
-                         AND s.team_a @> jsonb_build_array(jsonb_build_object('cardId',dc.card_id))) = $6
+                 AND (SELECT count(*) FROM public.player_collection pc
+                       WHERE pc.player_id=s.player_a AND pc.catalog_version=s.catalog_version
+                         AND pc.quantity>0 AND pc.rest_remaining=0
+                         AND s.team_a @> jsonb_build_array(jsonb_build_object('cardId',pc.card_id))) = $5
                  AND mode = 'pvp'
                  AND NOT is_private
                  AND status = 'waiting'
@@ -1241,18 +1205,18 @@ export async function joinBattle(
                  AND expires_at > clock_timestamp()
                ORDER BY s.created_at
                LIMIT 1
-               FOR UPDATE OF d,s SKIP LOCKED
+               FOR UPDATE OF owner,s SKIP LOCKED
             )
             RETURNING id::text AS id`,
-          [player.id, teamJson(teamB), ttl, catalog.version, PVP_MIN_DECK_SIZE, TEAM_SIZE],
+          [player.id, teamJson(teamB), ttl, catalog.version, TEAM_SIZE],
         );
 
     const sessionId = updated.rows[0]?.id;
     if (!sessionId) throw new BattleError(requested ? "not-found" : "no-waiting-battle");
     if (!requested) {
-      // Read again under the deck lock in case a concurrent edit just committed.
+      // Recheck under the player lock shared with crafting.
       const host = await loadSessionRow(client, sessionId);
-      if (!host || await deckSize(client, host.playerA) < PVP_MIN_DECK_SIZE)
+      if (!host)
         throw new BattleError("no-waiting-battle");
       try {
         await resolveTeam(client, host.playerA, cardIdsOf(host.teamA));

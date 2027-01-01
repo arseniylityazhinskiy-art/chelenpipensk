@@ -16,8 +16,7 @@ import { modeLabel, statusLabel } from "@/lib/battle-client/view-model";
 type BattlePanelProps = {
   /** Вернуться на главную (кнопка «В игру»). */
   onExit: () => void;
-  /** Перейти к существующему экрану «Моя колода». */
-  onOpenDeck: () => void;
+  onCollection: () => void;
 };
 
 const INTENT_TITLE: Record<TeamIntent["kind"], { title: string; subtitle: string; confirm: string }> = {
@@ -52,7 +51,7 @@ const INTENT_TITLE: Record<TeamIntent["kind"], { title: string; subtitle: string
  * Экран «Битва»: хаб режимов, подготовка состава, ожидание PvP, арена и итог.
  * Заменяет заглушку «Арена готовится» и не трогает остальные игровые экраны.
  */
-export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
+export function BattlePanel({ onExit, onCollection }: BattlePanelProps) {
   const controller = useBattleController();
 
   const {
@@ -157,12 +156,12 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           busy={busy}
           actionError={actionError}
           confirmLabel={copy.confirm}
-          deckMinimum={intent.kind === "pve" ? 3 : 6}
+          previous={controller.lastTeam} onRepeat={controller.setSelected}
           onToggle={toggleCard}
           onConfirm={() => void confirmTeam()}
           onCancel={cancelTeam}
           onReload={reloadDeck}
-          onOpenDeck={onOpenDeck}
+          onCollection={onCollection}
         />
       </section>
     );
@@ -280,20 +279,6 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           </div>
         )}
 
-        {lastTeamHint(controller.lastTeam) && (
-          <div className="bt-card tight">
-            <div className="bt-kicker">Прошлый состав</div>
-            <small className="bt-muted">
-              Перед следующим боем проверь, какие карты уже отдохнули.
-            </small>
-            <div className="bt-row" style={{ marginTop: 8 }}>
-              <button type="button" className="bt-btn ghost" onClick={onOpenDeck}>
-                Моя колода
-              </button>
-            </div>
-          </div>
-        )}
-
         <div className="bt-card tight">
           <div className="bt-kicker">Как это работает</div>
           <ul className="bt-muted" style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 12, lineHeight: 1.7 }}>
@@ -312,8 +297,4 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
       </div>
     </section>
   );
-}
-
-function lastTeamHint(team: string[]): boolean {
-  return team.length === 3;
 }
