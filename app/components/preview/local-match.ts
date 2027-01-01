@@ -66,7 +66,7 @@ export function resultExample(outcome: "win" | "loss" | "draw") {
 // Reach the final AI sequence through real engine decisions and four human passes.
 export function computerExample() {
   const state = createBattle({
-    seed: "28".padStart(64, "0"),
+    seed: "208".padStart(64, "0"),
     teamA: ["C065", "C006", "C021"], teamB: ["C005", "C070", "C075"],
   });
   let passes = 0;

@@ -66,10 +66,10 @@ export function chooseAiAction(state: BattleState, uid: string): BattleAction {
   const allies = legalTargets(state, fighter, "ally");
   const { ability } = cardOf(fighter.cardId, state.rules);
   const random = (purpose: string) => roll(state, fighter, purpose);
-  const enemy = (priority: typeof lowestHp) => random("focus") < 0.08
+  const enemy = (priority: typeof lowestHp) => random("focus") < 0.45
     ? priority(enemies) : enemies[Math.floor(random("target") * enemies.length)];
 
-  if (abilityState(state, fighter).usable && random("skill") < 0.7) {
+  if (abilityState(state, fighter).usable && random("skill") < 0.8) {
     const kind = abilityTargetKind(ability);
     const damage = damageValue(ability.steps);
     const support = allySupportValue(ability.steps);
@@ -90,7 +90,7 @@ export function chooseAiAction(state: BattleState, uid: string): BattleAction {
     const target = enemy(lowestHp);
     if (target) {
       if (state.od === 1 && !fighter.defending && fighter.hp < fighter.maxHp * 0.8 &&
-          target.hp > effectiveAtk(fighter) && random("guard") < 0.5) return { kind: "defend" };
+          target.hp > effectiveAtk(fighter) && random("guard") < 0.3) return { kind: "defend" };
       return { kind: "attack", target: target.uid };
     }
   }
