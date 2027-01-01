@@ -10,7 +10,7 @@ import {
   abilityState,
   abilityTargetKind,
   applyAction,
-  aliveFighters,
+  canAttack,
   cardOf,
   effectiveAtk,
   legalTargets,
@@ -48,51 +48,51 @@ function enemyEffectValue(steps: readonly Step[]): number {
   }, 0);
 }
 
-/**
- * Выбирает одно действие для указанного персонажа. Функция никогда не
- * возвращает нелегальное действие: при отсутствии вариантов — «пропуск».
- */
+// Independent deterministic draws. Never advance the engine's initiative RNG.
+function roll(state: BattleState, actor: FighterState, purpose: string) {
+  const key = [state.seed, "ai", actor.uid, state.round, actor.turnsTaken, state.od, purpose].join(":");
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+}
+
 export function chooseAiAction(state: BattleState, uid: string): BattleAction {
   const fighter = state.fighters[uid];
   if (!fighter || !fighter.alive || state.activeUid !== uid) return { kind: "pass" };
 
-  const enemies = aliveFighters(state, fighter.side === 0 ? 1 : 0);
-  const allies = aliveFighters(state, fighter.side);
-  const info = abilityState(state, fighter);
-  const card = cardOf(fighter.cardId);
+  const enemies = legalTargets(state, fighter, "enemy");
+  const allies = legalTargets(state, fighter, "ally");
+  const { ability } = cardOf(fighter.cardId, state.rules);
+  const random = (purpose: string) => roll(state, fighter, purpose);
+  const enemy = (priority: typeof lowestHp) => random("focus") < 0.08
+    ? priority(enemies) : enemies[Math.floor(random("target") * enemies.length)];
 
-  if (info.usable) {
-    if (abilityTargetKind(card.ability) === "pair") {
-      const ally = lowestHp(allies);
-      const enemy = strongest(enemies);
-      if (ally && enemy) return { kind: "ability", allyTarget: ally.uid, target: enemy.uid };
-    }
-    const damage = damageValue(card.ability.steps);
-    const support = allySupportValue(card.ability.steps);
-    const debuff = enemyEffectValue(card.ability.steps);
-    const wounded = allies.some((ally) => ally.hp < ally.maxHp);
-    const targetKind = card.ability.steps.find((step) => step.target === "enemy" || step.target === "ally")?.target;
-
-    if (support > 0 && (wounded || support >= 6)) {
-      const target = lowestHp(allies);
-      if (target) {
-        if (!targetKind) return { kind: "ability" };
-        const targetUid = targetKind === "enemy" ? strongest(enemies)?.uid : target.uid;
-        if (targetUid) return { kind: "ability", target: targetUid };
-      }
-    }
-
-    if ((damage > 0 || debuff > 0) && (damage >= effectiveAtk(fighter) || debuff >= 3)) {
-      const target = strongest(enemies);
-      if (target) return { kind: "ability", target: target.uid };
+  if (abilityState(state, fighter).usable && random("skill") < 0.7) {
+    const kind = abilityTargetKind(ability);
+    const damage = damageValue(ability.steps);
+    const support = allySupportValue(ability.steps);
+    const wounded = allies.filter(ally => ally.hp < ally.maxHp);
+    const useful = (damage > 0 && damage >= effectiveAtk(fighter)) || enemyEffectValue(ability.steps) >= 3 ||
+      (support > 0 && (wounded.length > 0 || (support >= 6 &&
+        ability.steps.some(step => step.kind !== "heal" && step.kind !== "regen"))));
+    if (kind === "pair" || useful) {
+      if (!kind) return { kind: "ability" };
+      const ally = lowestHp(wounded.length ? wounded : allies);
+      const target = kind === "ally" ? ally : enemy(strongest);
+      if (target && kind === "pair" && ally) return { kind: "ability", target: target.uid, allyTarget: ally.uid };
+      if (target && kind !== "pair") return { kind: "ability", target: target.uid };
     }
   }
 
-  if (state.od >= 1) {
-    const target = lowestHp(legalTargets(state, fighter, "enemy"));
-    if (target) return { kind: "attack", target: target.uid };
-    // Живых врагов нет — бой должен был закончиться, но действие обязано быть легальным.
-    return { kind: "pass" };
+  if (canAttack(state, fighter)) {
+    const target = enemy(lowestHp);
+    if (target) {
+      if (state.od === 1 && !fighter.defending && fighter.hp < fighter.maxHp * 0.8 &&
+          target.hp > effectiveAtk(fighter) && random("guard") < 0.5) return { kind: "defend" };
+      return { kind: "attack", target: target.uid };
+    }
   }
 
   return { kind: "pass" };

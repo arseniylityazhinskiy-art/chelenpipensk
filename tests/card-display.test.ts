@@ -1,3 +1,4 @@
+import { formatAbility } from "@/lib/ability-copy";
 import { expect, test } from "vitest";
 import catalog from "@/lib/catalog.json";
 import { cards } from "@/lib/characters";
@@ -19,48 +20,54 @@ test("card details use v1.1 stats and abilities", () => {
     const identity = { id, name, rarity, characterId, characterName };
     expect(card).toMatchObject(identity);
     expect(CARD_V11_BY_ID[id]).toMatchObject(identity);
-    expect(card.stats).toEqual({ hp, attack: atk, speed: spd });
+    expect(card.stats).toEqual({ hp, attack: Math.round(atk * 80 / 100), speed: spd });
     expect(card.ability).toMatchObject(ability);
     expect(card.ability.text).not.toBe(registered.ability.text);
   }
 });
 
-test("every displayed step keeps its effect, target, amount and order", () => {
-  const targets = {
-    enemy: "Выбранный враг", enemies: "Все живые враги", ally: "Выбранный союзник (можно себя)",
-    allies: "Все живые союзники, включая себя", self: "Сам персонаж",
-  };
-  for (const card of cards) {
-    const parts = card.ability.text.split(" → ");
-    const steps = CARD_V11_BY_ID[card.id].ability.steps;
-    expect(parts).toHaveLength(steps.length);
-    steps.forEach(({ target, kind, value }, i) => {
-      const expected = {
-        damage: `${value} урона`, heal: `лечение на ${value} HP`, shield: `щит ${value} до поглощения`,
-        burn: "горение, 2 урона", poison: "яд, 1 стак, 1 ед. урона за каждый стак", regen: "регенерация, +3 HP",
-        atkup: `ATK +${value}`, spdup: `SPD +${value}`, weaken: "ATK −2", slow: "SPD −2",
-      };
-      expect(parts[i].startsWith(`${targets[target]} — ${expected[kind]}`), card.id).toBe(true);
-      if (!["damage", "heal", "shield"].includes(kind)) {
-        expect(parts[i]).toContain("2 собственных хода цели");
-        expect(parts[i]).toContain(kind === "poison"
-          ? "повтор добавляет +1 стак (до 3 стаков) и обновляет срок"
-          : "не суммируется; повтор обновляет срок");
+test("every displayed step keeps its effect, target, amount, cost, cooldown and order", () => {
+  const targets = {enemy:"выбранному врагу", enemies:"всем врагам", ally:"союзнику или себе",
+    allies:"всей команде", self:"себе"};
+  const verbs = {damage:"урона",heal:"здоровья",shield:"щит",burn:"поджигает",poison:"яда",
+    regen:"регенерацию",atkup:"атаку",spdup:"скорость",slow:"скорость",weaken:"атаку"};
+  for (const {id,ability} of CARDS_V11) {
+    const {lines,short,text,price,delay} = formatAbility(ability);
+    expect(cards.find(c=>c.id===id)?.ability.text).toEqual(text);
+    expect(text).not.toMatch(/ATK|SPD|HP|стак/);
+    expect(price).toBe(ability.cost===1?"1 очко действия":"2 очка действия");
+    expect(delay).toBe(`Перезарядка — ${ability.cooldown} хода этого бойца`);
+    expect(lines).toHaveLength(ability.steps.length);
+    ability.steps.forEach(({target,kind,value},i)=>{
+      const line=lines[i].toLowerCase();
+      const recipient = kind === "burn" ? (target==="enemy" ? "выбранного врага" : "всех врагов") : targets[target];
+      expect(line,id).toContain(recipient);
+      expect(line,id).toContain(verbs[kind]);
+      expect(line,id).toContain(String(value));
+      expect(short[i].toLowerCase()).toContain(targets[target]);
+      if (kind==="damage" && target==="enemies") expect(line).toContain("одновременно");
+      if (kind==="shield") expect(text).toContain("только если он сильнее");
+      if (kind==="burn" || kind==="poison") expect(line).toContain("через щит и защиту");
+      if (kind==="poison") expect(text).toContain("до 3 доз");
+      if (!["damage","heal","shield"].includes(kind)) {
+        expect(text).toContain("2 хода каждого затронутого бойца");
+        expect(text).toContain("Повтор обновляет срок");
       }
     });
   }
 });
 
 test.each([
-  ["C005", /союзники.*SPD \+2.*→ Все живые враги — горение/],
-  ["C009", /7 урона → Выбранный враг — горение/],
-  ["C021", /щит 5.*→ .*SPD \+2/],
-  ["C022", /щит 5.*→ .*ATK \+2/],
-  ["C063", /ATK \+2/],
-  ["C065", /Выбранный союзник \(можно себя\) — SPD \+2.*→ Выбранный враг — SPD −2/],
-  ["C072", /щит 5.*→ .*SPD \+3/],
-  ["C073", /SPD \+2/],
-  ["C080", /лечение на 12 HP → .*регенерация, \+3 HP/],
+  ["C005", /всей команде скорость на 2.*Поджигает всех врагов.*получает 2/],
+  ["C009", /7 урона.*Поджигает выбранного врага/],
+  ["C021", /щит на 5.*скорость на 2/],
+  ["C022", /щит на 5.*атаку на 2/],
+  ["C043", /Снижает.*атаку.*Снижает.*скорость.*дозу яда/],
+  ["C063", /Повышает.*атаку на 2/],
+  ["C065", /Повышает союзнику или себе скорость на 2.*Снижает выбранному врагу скорость на 2.*следующего раунда/],
+  ["C072", /щит на 5.*скорость на 3/],
+  ["C073", /Повышает.*скорость на 2/],
+  ["C080", /до 12 здоровья.*регенерацию.*до 3 здоровья/],
 ] as const)("%s ability", (id, pattern) => {
   expect(cards.find(card => card.id === id)?.ability.text).toMatch(pattern);
 });

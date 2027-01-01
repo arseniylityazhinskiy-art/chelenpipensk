@@ -111,3 +111,5 @@ button:disabled > .pick { color:var(--steel); }
   .board button:active:enabled { transform:scale(.985); }
   @keyframes seat { from { opacity:.4; transform:translateY(5px); } to { opacity:1; transform:none; } }
 }
+.board .grid button[data-rest] > span:first-child { filter:brightness(.55) grayscale(.65) }
+.board .grid button[data-rest] .pick { color:#ffdda0; background:#322819 }

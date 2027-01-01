@@ -37,3 +37,11 @@ p.error { position:sticky; top:max(8px,env(safe-area-inset-top)); z-index:2; bac
   .slots button > span:last-child { font-size:10px }
   .search button { max-width:108px; padding:3px }
 }
+.slots button[data-rest] > span:first-child { filter:grayscale(.75) brightness(.55) }
+.slots small { color:#ffda94; font-size:12px }
+.rest { display:block; color:#ffda94; font-size:13px; margin:4px 0; line-height:1.3 }
+.filters { display:grid; grid-template-columns:2fr 3fr; gap:8px; margin-top:10px; color:var(--accent) }
+.filters select { display:block; margin-top:4px; width:100%; min-height:44px; padding:5px; border-radius:10px; border:1px solid var(--edge); color:var(--paper); background:#1e1e22; font:inherit }
+.filters select:focus-visible { outline:2px solid var(--accent) }
+.search button { max-width:140px }
+@media(max-width:399px) { .filters {grid-template-columns:1fr} }

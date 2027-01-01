@@ -2,6 +2,7 @@
 
 import { Reveal, SealedPack, useSectionMotion } from "./components/pack-stage";
 import pack from "./components/pack-stage.module.css";
+import { AbilityCard } from "@/app/components/ability-card";
 import { CardFace } from "@/app/components/card-face";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,7 +13,7 @@ import sections from "@/app/components/game-sections.module.css";
 import { rarities, cards } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
-import { DeckEditor } from "@/app/components/battle/deck-editor";
+import { DeckEditor, RestNote, type DeckFilters } from "@/app/components/battle/deck-editor";
 import { readInvite, telegramInvitation } from "@/lib/battle-client/invite";
 import { BattlePanel } from "@/app/components/battle/battle-panel";
 import { Friends, Profile } from "./components/social";
@@ -24,7 +25,7 @@ import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/compone
 type GameSnapshot = {
   player: {telegramId:string};
   packCount: number;
-  collection: { totalCards: number; uniqueCards: number; progress: number; cards: (typeof cards[number] & { quantity: number; discovered?: boolean })[] };
+  collection: { totalCards: number; uniqueCards: number; progress: number; cards: (typeof cards[number] & { quantity: number; restRemaining?: number; discovered?: boolean })[] };
 };
 type DeckSnapshot = {
   deckId: string;
@@ -166,6 +167,7 @@ h2 { font-size:23px;margin:6px 0 0; }
 
 export default function Home() {
   const { status: authStatus, player, logout } = useTelegramAuth();
+  const [returnDeck, setReturnDeck] = useState<DeckFilters>();
   const [screen, setScreen] = useState<Screen>("home");
   const content = useSectionMotion(screen);
   const [rarityFilter, setRarityFilter] = useState("Все");
@@ -203,6 +205,7 @@ export default function Home() {
   }, [authStatus]);
 
   const inBattle = screen === "battle";
+  const [walletLoaded,setWalletLoaded] = useState(false);
   const profileVersion = useRef(0);
   const refreshGameData = async () => {
     const version = ++profileVersion.current;
@@ -211,12 +214,15 @@ export default function Home() {
     const data = await response.json() as GameSnapshot;
     if (version !== profileVersion.current) return;
     setSync("ready");
-    setGameSnapshot(data);
+    setGameSnapshot(data); setWalletLoaded(true);
     setGameError(null);
   };
   useEffect(() => {
     // Re-read the committed wallet on leaving battle, including after a reconnect.
-    if (authStatus !== "authenticated" || inBattle) return;
+    if (authStatus !== "authenticated" || inBattle) {
+      queueMicrotask(() => setWalletLoaded(false));
+      return;
+    }
     const version = ++profileVersion.current;
     let active = true;
     void fetch("/api/game/profile", { credentials: "same-origin", cache: "no-store" })
@@ -224,7 +230,7 @@ export default function Home() {
         if (!response.ok) throw new Error("Не удалось загрузить игровой профиль с сервера.");
         return await response.json() as GameSnapshot;
       })
-      .then((data) => { if (active && version === profileVersion.current) { setSync("ready"); setGameSnapshot(data); setGameError(null); } })
+      .then((data) => { if (active && version === profileVersion.current) { setSync("ready"); setGameSnapshot(data); setWalletLoaded(true); setGameError(null); } })
       .catch(() => { if (active && version === profileVersion.current) setGameError("Серверные данные игры сейчас недоступны."); });
     return () => { active = false; };
   }, [authStatus, inBattle]);
@@ -347,7 +353,8 @@ const handleOpenPack = async () => {
       setDeckBusyCardId(null);
     }
   };
-  const openScreen = (next: Screen) => {
+  const openScreen = (next: Screen, filters?: DeckFilters) => {
+    setReturnDeck(filters);
     setScreen(next);
     setSelectedCardId(null);
     if (next === "team") { setDeckSnapshot(null); setDeckError(null); setDeckReloadKey((key) => key + 1); }
@@ -389,7 +396,7 @@ const handleOpenPack = async () => {
           </section>
         )}
         <div ref={content}>
-        {screen === "home" && <GameHome onOpen={openScreen} />}
+        {screen === "home" && <GameHome packCount={walletLoaded && !isOpeningPack && !gameError && sync==="ready" ? packCount : undefined} onOpen={openScreen} />}
 
         {screen !== "home" && (
           <>
@@ -401,6 +408,7 @@ const handleOpenPack = async () => {
             
 {screen === "collection" && (
   <section className={sections.collection}>
+    {returnDeck && <button className="btn" onClick={()=>openScreen("team",returnDeck)}>← К колоде</button>}
     <CollectionHeader stats={visibleSnapshot?.collection} tab={collectionTab} error={authStatus==="authenticated" ? gameError :
         authStatus==="checking" ? "Проверяем сессию…" : "Открой игру в Telegram, чтобы увидеть коллекцию."}
       onTab={tab => {
@@ -493,6 +501,7 @@ const handleOpenPack = async () => {
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
                     <CopyCount quantity={card.quantity}/>
+                    <RestNote remaining={card.restRemaining}/>
                   </button>
                 );
               })}
@@ -519,34 +528,29 @@ const handleOpenPack = async () => {
                     <h3>{card.name}</h3>
                     <small>{card.characterName}</small>
                     <CopyCount quantity={quantity}/>
+                    <RestNote remaining={visibleSnapshot.collection.cards.find(c=>c.id===card.id)?.restRemaining}/>
                   </button>
         )}/>
     ))}
 
     {selectedCard && (
       <div className="card-ability" id="card-detail" tabIndex={-1}>
-        <CardFace id={selectedCard.id} mode="detail" />
+        <AbilityCard key={selectedCard.id} id={selectedCard.id} />
         <div className="panel-head">
           <h2>{selectedCard.name}</h2>
           <span>{selectedCard.rarityName}</span>
         </div>
 
         <div className="card-stats">
-          <div><b>{selectedCard.stats.hp}</b><small>HP</small></div>
+          <div><b>{selectedCard.stats.hp}</b><small>Здоровье</small></div>
           <div><b>{selectedCard.stats.attack}</b><small>Атака</small></div>
           <div><b>{selectedCard.stats.speed}</b><small>Скорость</small></div>
         </div>
 
+        <RestNote remaining={visibleSnapshot?.collection.cards.find(c=>c.id===selectedCard.id)?.restRemaining}/>
         <CraftStatus id={selectedCard.id} stale={sync!=="ready" || Boolean(gameError)}
           quantity={ownedCollection.find(item => item.id === selectedCard.id)?.quantity ?? 0}/>
 
-        <div style={{ marginTop: 18 }}>
-          <b>Способность · {selectedCard.ability.category}</b>
-          <p>{selectedCard.ability.text}</p>
-          <small className="muted">
-            {selectedCard.ability.cost} ОД · КД {selectedCard.ability.cooldown} собственных хода
-          </small>
-        </div>
       </div>
     )}
   </section>
@@ -595,14 +599,16 @@ const handleOpenPack = async () => {
                   <div className="empty">Загружаем колоду с сервера…</div>
                 ) : (
                   <DeckEditor deck={deckSnapshot} error={deckError} busyId={deckBusyCardId}
-                    onCollection={()=>openScreen("collection")} onChange={changeDeckCard} onBattle={()=>openScreen("battle")} />
+                    initial={returnDeck} onCollection={filters=>openScreen("collection",filters)} onChange={changeDeckCard} onBattle={()=>openScreen("battle")} />
                 )}
               </section>
             )}
             {screen === "battle" && (
               <BattlePanel onExit={() => openScreen("home")} onOpenDeck={() => openScreen("team")} />
             )}
-            {screen === "friends" && <Friends onOpenBattle={()=>openScreen("battle")}/>}
+            {screen === "friends" && (authStatus==="authenticated" && player
+              ? <Friends key={player.telegramId} onOpenBattle={()=>openScreen("battle")}/>
+              : <TelegramAuthPanel/>)}
             {screen === "profile" && (
               <Profile person={authStatus==="authenticated" ? player : null}
                 onLogout={authStatus==="authenticated" ? logout : undefined}>

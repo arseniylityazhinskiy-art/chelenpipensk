@@ -100,6 +100,7 @@ export type BattleReward = { kind: "xp"; amount: number; xp: number };
 export type BattlePlayer = { id: string; displayName: string };
 
 export type BattleView = {
+  rules?: 1 | 2;
   isPrivate?: boolean;
   clock?: { deadline: number; serverNow: number; streak: [number, number] };
   id: string;
@@ -170,6 +171,7 @@ export type BattleIntent = {
 
 /** Карта колоды так, как её отдаёт `GET /api/game/deck` (лишние поля игнорируем). */
 export type DeckCard = {
+  restRemaining?: number;
   id: string;
   name: string;
   characterId: string;

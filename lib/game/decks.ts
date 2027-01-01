@@ -13,7 +13,7 @@ import {
 
 export { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE };
 export type CatalogCard = (typeof catalog.cards)[number];
-export type DeckEntry = CatalogCard & { position: number; ownedQuantity: number };
+export type DeckEntry = CatalogCard & { position: number; ownedQuantity: number; restRemaining: number };
 export type PlayerDeck = {
   deckId: string;
   catalogVersion: string;
@@ -22,12 +22,12 @@ export type PlayerDeck = {
   maximumSize: number;
   isReady: boolean;
   cards: DeckEntry[];
-  collection: (CatalogCard & { quantity: number })[];
+  collection: (CatalogCard & { quantity: number; restRemaining: number })[];
 };
 
 type DeckRow = QueryResultRow & { id: string; catalogVersion: string };
-type DeckCardRow = QueryResultRow & { cardId: string; position: number; quantity: number };
-type OwnedRow = QueryResultRow & { cardId: string; quantity: number };
+type DeckCardRow = QueryResultRow & { cardId: string; position: number; quantity: number; restRemaining: number };
+type OwnedRow = QueryResultRow & { cardId: string; quantity: number; restRemaining: number };
 
 export class DeckOperationError extends Error {
   constructor(
@@ -73,7 +73,7 @@ export async function getPlayerDeck(
   const [deckCards, collection] = await Promise.all([
     pool.query<DeckCardRow>(
       `SELECT dc.card_id AS "cardId", dc.position,
-              COALESCE(pc.quantity, 0) AS quantity
+              pc.quantity, pc.rest_remaining AS "restRemaining"
          FROM public.player_deck_cards AS dc
          JOIN public.player_decks AS d ON d.id = dc.deck_id
          LEFT JOIN public.player_collection AS pc
@@ -85,7 +85,7 @@ export async function getPlayerDeck(
       [deck.id],
     ),
     pool.query<OwnedRow>(
-      `SELECT card_id AS "cardId", quantity
+      `SELECT card_id AS "cardId", quantity, rest_remaining AS "restRemaining"
          FROM public.player_collection
         WHERE player_id = $1 AND catalog_version = $2 AND quantity > 0`,
       [player.id, catalog.version],
@@ -94,9 +94,9 @@ export async function getPlayerDeck(
   const entries = deckCards.rows.map((row) => {
     const card = catalog.cards.find((entry) => entry.id === row.cardId);
     if (!card) throw new Error("Deck contains a card outside the approved catalog.");
-    return { ...card, position: Number(row.position), ownedQuantity: Number(row.quantity) };
+    return { ...card, position: Number(row.position), ownedQuantity: Number(row.quantity), restRemaining: row.restRemaining };
   });
-  const owned = new Map(collection.rows.map((row) => [row.cardId, Number(row.quantity)]));
+  const owned = new Map(collection.rows.map((row) => [row.cardId, row]));
   return {
     deckId: deck.id,
     catalogVersion: deck.catalogVersion,
@@ -106,8 +106,8 @@ export async function getPlayerDeck(
     isReady: isDeckReady(entries.length),
     cards: entries,
     collection: catalog.cards
-      .filter((card) => (owned.get(card.id) ?? 0) > 0)
-      .map((card) => ({ ...card, quantity: owned.get(card.id)! })),
+      .filter((card) => owned.has(card.id))
+      .map((card) => ({ ...card, quantity: Number(owned.get(card.id)!.quantity), restRemaining: owned.get(card.id)!.restRemaining })),
   };
 }
 

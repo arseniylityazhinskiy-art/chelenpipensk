@@ -11,7 +11,7 @@
  * - порядок по SPD, сортировка в начале раунда, при равенстве — случайно в
  *   начале раунда и фиксированно до его конца;
  * - 2 ОД на ход, комбинации действий, неиспользованные ОД сгорают;
- * - обычная атака = текущий ATK; способности за 1 или 2 ОД со своим КД;
+ * - обычная атака по версии правил; способности за 1 или 2 ОД со своим КД;
  * - защита −30 % следующего попадания, снимается после него;
  * - восемь эффектов с длительностью 2 собственных хода и правилами наложения;
  * - порядок начала хода: жизнь → горение → смерть → яд → смерть → регенерация →
@@ -21,7 +21,7 @@
  * - бой завершается при вымирании стороны; ничья при одновременном уничтожении
  *   обеих команд или равном суммарном HP после 20-го раунда.
  */
-import { CARD_V11_BY_ID } from "./cards";
+import { basicDamage, CURRENT_RULES, ORIGINAL_BY_ID, type RulesVersion, CARD_V11_BY_ID } from "./cards";
 import type {
   AbilityData,
   ActiveEffect,
@@ -113,8 +113,8 @@ export function effectiveSpd(fighter: FighterState): number {
   return fighter.baseSpd + effectSum(fighter, "spdup") - effectSum(fighter, "slow");
 }
 
-export function cardOf(cardId: string): CardData {
-  const card = CARD_V11_BY_ID[cardId];
+export function cardOf(cardId: string, rules: RulesVersion = CURRENT_RULES): CardData {
+  const card = (rules === 1 ? ORIGINAL_BY_ID : CARD_V11_BY_ID)[cardId];
   if (!card) throw new BattleRuleError("unknown-card", `Неизвестная карта ${cardId}`);
   return card;
 }
@@ -147,8 +147,8 @@ function log(state: BattleState, entry: Omit<BattleLogEntry, "round" | "turn">):
 /* Создание боя                                                        */
 /* ------------------------------------------------------------------ */
 
-function makeFighter(side: Side, cardId: string, index: number): FighterState {
-  const card = cardOf(cardId);
+function makeFighter(side: Side, cardId: string, index: number, rules: RulesVersion): FighterState {
+  const card = cardOf(cardId, rules);
   return {
     uid: `${side}-${index}`,
     side,
@@ -188,6 +188,7 @@ function assertTeam(cards: readonly string[]): void {
 }
 
 export type CreateBattleInput = {
+  rules?: RulesVersion;
   seed: string;
   teamA: readonly string[];
   teamB: readonly string[];
@@ -199,6 +200,7 @@ export function createBattle(input: CreateBattleInput): BattleState {
   assertTeam(input.teamB);
 
   const state: BattleState = {
+    rules: input.rules ?? CURRENT_RULES,
     seed: input.seed,
     rngState: hashSeed(input.seed),
     round: 0,
@@ -217,11 +219,11 @@ export function createBattle(input: CreateBattleInput): BattleState {
   };
 
   input.teamA.forEach((cardId, index) => {
-    const fighter = makeFighter(0, cardId, index);
+    const fighter = makeFighter(0, cardId, index, state.rules);
     state.fighters[fighter.uid] = fighter;
   });
   input.teamB.forEach((cardId, index) => {
-    const fighter = makeFighter(1, cardId, index);
+    const fighter = makeFighter(1, cardId, index, state.rules);
     state.fighters[fighter.uid] = fighter;
   });
 
@@ -631,7 +633,7 @@ export function abilityReady(fighter: FighterState): boolean {
 }
 
 export function abilityState(state: BattleState, fighter: FighterState): AvailableAbility {
-  const card = cardOf(fighter.cardId);
+  const card = cardOf(fighter.cardId, state.rules);
   const ability = card.ability;
   const kind = abilityTargetKind(ability);
   const odEnough = state.activeUid === fighter.uid && state.od >= ability.cost;
@@ -697,11 +699,11 @@ export function applyAction(state: BattleState, uid: string, action: BattleActio
       }
       state.od -= 1;
       log(state, { type: "action", actor: uid, note: `attack:${target.uid}` });
-      applyMassDamage(state, actor, [target], effectiveAtk(actor));
+      applyMassDamage(state, actor, [target], basicDamage(effectiveAtk(actor), state.rules));
       break;
     }
     case "ability": {
-      const card = cardOf(actor.cardId);
+      const card = cardOf(actor.cardId, state.rules);
       const ability = card.ability;
       const stateInfo = abilityState(state, actor);
       if (state.usedAbilities.includes(card.id)) {

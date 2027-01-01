@@ -9,14 +9,14 @@ import { STARTER_GRANT_REQUEST_ID, ensureStarterPacks } from "@/lib/game/starter
 export const CATALOG_VERSION = "1.6";
 export const STARTER_PACKS = 20;
 
-export type OwnedCard = PackCard & { quantity: number; discovered: boolean };
+export type OwnedCard = PackCard & { restRemaining: number; quantity: number; discovered: boolean };
 export type GameProfile = {
   player: Pick<CurrentPlayer, "telegramId" | "displayName" | "username" | "avatarUrl" | "xp">;
   packCount: number;
   collection: { totalCards: number; uniqueCards: number; progress: number; cards: OwnedCard[] };
 };
 
-type CollectionRow = QueryResultRow & { cardId: string; quantity: number };
+type CollectionRow = QueryResultRow & { cardId: string; restRemaining: number; quantity: number };
 type WalletRow = QueryResultRow & { packCount: number };
 
 export async function getGameProfile(player: CurrentPlayer, pool: Pick<Pool, "query"> = getPool()): Promise<GameProfile> {
@@ -27,21 +27,22 @@ export async function getGameProfile(player: CurrentPlayer, pool: Pick<Pool, "qu
       [player.id],
     ),
     pool.query<CollectionRow>(
-      `SELECT card_id AS "cardId", quantity
+      `SELECT card_id AS "cardId", quantity, rest_remaining AS "restRemaining"
          FROM public.player_collection
         WHERE player_id = $1 AND catalog_version = $2
        UNION ALL
-       SELECT DISTINCT o.card_id, 0 FROM public.pack_openings o
+       SELECT DISTINCT o.card_id, 0, 0 FROM public.pack_openings o
         WHERE o.player_id=$1 AND o.catalog_version IN ('1.5', $2)
           AND NOT EXISTS (SELECT FROM public.player_collection c
              WHERE c.player_id=$1 AND c.catalog_version=$2 AND c.card_id=o.card_id)`,
       [player.id, CATALOG_VERSION],
     ),
   ]);
-  const quantities = new Map(collectionResult.rows.map((row) => [row.cardId, Number(row.quantity)]));
+  const quantities = new Map(collectionResult.rows.map((row) => [row.cardId, row]));
   const cards: OwnedCard[] = catalog.cards.map((card) => ({
     ...card,
-    quantity: quantities.get(card.id) ?? 0,
+    quantity: Number(quantities.get(card.id)?.quantity ?? 0),
+    restRemaining: quantities.get(card.id)?.restRemaining ?? 0,
     discovered: quantities.has(card.id),
   }));
   const totalCards = cards.reduce((sum, card) => sum + card.quantity, 0);

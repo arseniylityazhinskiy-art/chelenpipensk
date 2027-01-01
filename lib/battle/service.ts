@@ -3,6 +3,7 @@ import { ensureStarterPacks } from "@/lib/game/starter-packs";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import catalog from "@/lib/catalog.json";
+import { restDuration } from "@/lib/game/card-rest";
 import { getPool } from "@/lib/db";
 import type { CurrentPlayer } from "@/lib/auth/session";
 import type {
@@ -40,7 +41,7 @@ import {
   type StoredAction,
 } from "./v11";
 import { opponentTeam } from "./v11/opponent";
-import { CARD_V11_BY_ID } from "./v11/cards";
+import { basicDamage, CURRENT_RULES, type RulesVersion, CARD_V11_BY_ID } from "./v11/cards";
 
 /**
  * Серверная служба боёв v1.1.
@@ -146,6 +147,8 @@ export type SubmitMoveInput = {
 };
 
 type SessionRow = {
+  rules: RulesVersion;
+  usesCardRest: boolean;
   isPrivate: boolean;
   id: string;
   mode: BattleMode;
@@ -171,6 +174,8 @@ type RewardRow = { amount: number; xp: number };
 type PlayerRow = { id: string; displayName: string };
 
 const SESSION_COLUMNS = `id::text AS id,
+         rules_version AS rules,
+         uses_card_rest AS "usesCardRest",
          is_private AS "isPrivate",
          mode,
          status,
@@ -345,8 +350,8 @@ async function resolveTeam(client: PoolClient, playerId: string, cardIds: string
     });
   }
 
-  const result = await client.query<{ cardId: string }>(
-    `SELECT dc.card_id AS "cardId"
+  const result = await client.query<{ cardId: string; rest: number }>(
+    `SELECT dc.card_id AS "cardId", pc.rest_remaining AS rest
        FROM public.player_deck_cards AS dc
        JOIN public.player_decks AS d ON d.id = dc.deck_id
        JOIN public.player_collection AS pc
@@ -362,6 +367,9 @@ async function resolveTeam(client: PoolClient, playerId: string, cardIds: string
 
   if ((result.rowCount ?? 0) !== cardIds.length) {
     throw new BattleError("invalid-team", { reason: "карты должны быть в колоде игрока" });
+  }
+  if (result.rows.some(card => card.rest > 0)) {
+    throw new BattleError("invalid-team", { reason: "карта отдыхает, выбери другую тройку" });
   }
   return cardIds;
 }
@@ -435,8 +443,8 @@ async function insertAction(
 /* Восстановление и публичное состояние                                */
 /* ------------------------------------------------------------------ */
 
-function restoreBattle(seed: string, teamA: string[], teamB: string[], actions: readonly ActionRow[]): BattleState {
-  const replay = replayBattle({ seed, teamA, teamB, actions: storedActions(actions) });
+function restoreBattle(row: SessionRow, teamA: string[], teamB: string[], actions: readonly ActionRow[]): BattleState {
+  const replay = replayBattle({ seed: row.seed, rules: row.rules, teamA, teamB, actions: storedActions(actions) });
   if (replay.problem) {
     throw new BattleIntegrityError(`журнал действий испорчен: ${replay.problem.message}`);
   }
@@ -444,7 +452,7 @@ function restoreBattle(seed: string, teamA: string[], teamB: string[], actions: 
 }
 
 function abilityView(state: BattleState, fighter: FighterState, active: boolean): BattleAbility {
-  const card = cardOf(fighter.cardId);
+  const card = cardOf(fighter.cardId, state.rules);
   const info = abilityState(state, fighter);
   const remaining = Math.max(0, fighter.cooldownReadyTurn - fighter.turnsTaken - 1);
   return {
@@ -470,15 +478,15 @@ function fighterView(state: BattleState, fighter: FighterState, active: boolean)
     uid: fighter.uid,
     side: fighter.side,
     cardId: fighter.cardId,
-    characterId: cardOf(fighter.cardId).characterId,
+    characterId: cardOf(fighter.cardId, state.rules).characterId,
     name: fighter.name,
-    rarity: cardOf(fighter.cardId).rarity,
+    rarity: cardOf(fighter.cardId, state.rules).rarity,
     hp: fighter.hp,
     maxHp: fighter.maxHp,
     shield: fighter.shield,
     alive: fighter.alive,
     defending: fighter.defending,
-    atk: effectiveAtk(fighter),
+    atk: basicDamage(effectiveAtk(fighter), state.rules),
     spd: effectiveSpd(fighter),
     effects,
     ability: abilityView(state, fighter, active && state.activeUid === fighter.uid),
@@ -588,6 +596,27 @@ async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutco
   }
 }
 
+// Called only after winning the active -> terminal transition in this transaction.
+// Inventory rows survive crafting to zero. The AI has no inventory.
+async function applyRest(client: PoolClient, row: SessionRow, forfeiter?: string) {
+  if (!row.usesCardRest || row.status !== "active") return;
+  for (const [player, team] of [[row.playerA, row.teamA], [row.playerB, row.teamB]] as const) {
+    if (!player || (forfeiter && player !== forfeiter)) continue;
+    const used = Object.fromEntries(cardIdsOf(team).map(id => {
+      const card = catalog.cards.find(c => c.id === id);
+      if (!card) throw new BattleIntegrityError("неизвестная карта состава");
+      return [id, restDuration(card.rarity)];
+    }));
+    await client.query(
+      `UPDATE public.player_collection
+          SET rest_remaining = COALESCE(($3::jsonb ->> card_id)::smallint, rest_remaining - 1)
+        WHERE player_id = $1 AND catalog_version = $2
+          AND ($3::jsonb ? card_id OR ($4 AND rest_remaining > 0))`,
+      [player, row.catalogVersion, JSON.stringify(used), !forfeiter],
+    );
+  }
+}
+
 async function finishSession(
   client: PoolClient,
   row: SessionRow,
@@ -616,6 +645,12 @@ async function finishSession(
   );
   if (finished.rowCount !== 1) throw new BattleIntegrityError("бой уже завершён");
   await awardXp(client, { ...row, outcome }, outcome, technicalWinner !== undefined);
+  if (technicalWinner !== undefined) {
+    const loser = technicalWinner === 0 ? row.playerB : row.playerA;
+    if (loser) await applyRest(client, row, loser);
+  } else if (result.endedBy === "wipe" || result.endedBy === "rounds") {
+    await applyRest(client, row);
+  }
 
   // Даже если автопас исчерпал раунды, завершение по таймеру не даёт наборов.
   if (timeout || state.status !== "finished" || (result.endedBy !== "wipe" && result.endedBy !== "rounds")) return;
@@ -689,8 +724,8 @@ type Snapshot = {
   log: BattleLogEntry[];
 };
 
-function previewFighter(uid: string, cardId: string): BattleFighter {
-  const card = cardOf(cardId);
+function previewFighter(uid: string, cardId: string, rules: RulesVersion): BattleFighter {
+  const card = cardOf(cardId, rules);
   return {
     uid,
     side: 0,
@@ -703,7 +738,7 @@ function previewFighter(uid: string, cardId: string): BattleFighter {
     shield: 0,
     alive: true,
     defending: false,
-    atk: card.atk,
+    atk: basicDamage(card.atk, rules),
     spd: card.spd,
     effects: [],
     ability: {
@@ -720,14 +755,14 @@ function previewFighter(uid: string, cardId: string): BattleFighter {
   };
 }
 
-function snapshotOf(state: BattleState | null, teamA: string[], teamB: string[]): Snapshot {
+function snapshotOf(state: BattleState | null, teamA: string[], teamB: string[], rules: RulesVersion = CURRENT_RULES): Snapshot {
   if (!state) {
     // Партия ждёт соперника: показываем только состав игрока.
     return {
       round: 0,
       actions: 0,
       teams: {
-        a: teamA.map((cardId, index) => previewFighter(`0-${index}`, cardId)),
+        a: teamA.map((cardId, index) => previewFighter(`0-${index}`, cardId, rules)),
         b: [],
       },
       turn: null,
@@ -764,6 +799,7 @@ function composeView(
   const active = row.status === "active";
   return {
     id: row.id,
+    rules: row.rules,
     ...(row.isPrivate ? { isPrivate: true } : {}),
     mode: row.mode,
     status: row.status,
@@ -828,7 +864,7 @@ async function advanceClock(client: PoolClient, row: SessionRow, actions: Action
   const streak: [number, number] = last ? [...last.streak] : [0, 0];
   let deadline = last?.deadline ?? row.firstDeadline ?? await activateClock(client, row.id, now);
   if (!Number.isSafeInteger(deadline)) throw new BattleIntegrityError("повреждён срок хода");
-  const state = restoreBattle(row.seed, cardIdsOf(row.teamA), cardIdsOf(row.teamB), actions);
+  const state = restoreBattle(row, cardIdsOf(row.teamA), cardIdsOf(row.teamB), actions);
   while (now >= deadline) {
     const uid = state.activeUid;
     if (!uid) throw new BattleIntegrityError("нет активного бойца");
@@ -894,7 +930,7 @@ async function readLocked(queryable: PoolClient, playerId: string, sessionId: st
       battle: composeView(row, {
         playerId,
         side,
-        snapshot: snapshotOf(null, teamA, []),
+        snapshot: snapshotOf(null, teamA, [], row.rules),
         players,
         reward,
       }),
@@ -903,7 +939,7 @@ async function readLocked(queryable: PoolClient, playerId: string, sessionId: st
 
   const result = row.result as BattleSummary | null;
   const technical = result?.endedBy === "timeout";
-  const state = timing?.state ?? restoreBattle(row.seed, teamA, teamB, technical ? actions.slice(0, -1) : actions);
+  const state = timing?.state ?? restoreBattle(row, teamA, teamB, technical ? actions.slice(0, -1) : actions);
   let index = 0;
   for (const entry of state.log) {
     if (entry.type === "action" && clockOf(actions[index++])?.timeout) entry.note = "timeout";
@@ -959,10 +995,10 @@ async function createBattleRow(
 
   const inserted = await client.query<{ id: string }>(
     `INSERT INTO public.battle_sessions
-       (mode, status, catalog_version, player_a, player_b, team_a, team_b, seed, expires_at, is_private)
-     VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6::jsonb, $7, now() + make_interval(secs => $8), $9)
+       (mode, status, catalog_version, player_a, player_b, team_a, team_b, seed, expires_at, is_private, uses_card_rest, rules_version)
+     VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6::jsonb, $7, now() + make_interval(secs => $8), $9, true, $10)
      RETURNING id::text AS id`,
-    [mode, status, catalog.version, playerId, teamJson(teamA), teamB ? teamJson(teamB) : null, seed, ttl, isPrivate],
+    [mode, status, catalog.version, playerId, teamJson(teamA), teamB ? teamJson(teamB) : null, seed, ttl, isPrivate, CURRENT_RULES],
   );
 
   const id = inserted.rows[0]?.id;
@@ -1057,6 +1093,7 @@ export async function createBattle(
       return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
     }
 
+    await client.query("SELECT id FROM public.player_decks WHERE player_id=$1 FOR UPDATE", [player.id]);
     if (mode === "pvp" && (await deckSize(client, player.id)) < PVP_MIN_DECK_SIZE) {
       throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
     }
@@ -1068,7 +1105,7 @@ export async function createBattle(
     if (mode === "pve") {
       const created = (await loadSessionRow(client, sessionId)) as SessionRow;
       const teamB = cardIdsOf(created.teamB);
-      const state = createEngineBattle({ seed: created.seed, teamA, teamB });
+      const state = createEngineBattle({ rules: created.rules, seed: created.seed, teamA, teamB });
       const played = await playComputer(client, sessionId, state, 0, steps);
       if (played.state.status === "finished") {
         await finishSession(client, created, played.turnNo, played.state);
@@ -1134,6 +1171,7 @@ export async function joinBattle(
       return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
     }
 
+    if (!requested) await client.query("SELECT id FROM public.player_decks WHERE player_id=$1 FOR UPDATE", [player.id]);
     if ((await deckSize(client, player.id)) < PVP_MIN_DECK_SIZE) {
       throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
     }
@@ -1187,22 +1225,43 @@ export async function joinBattle(
                   expires_at = now() + make_interval(secs => $3),
                   updated_at = now()
             WHERE id = (
-              SELECT id FROM public.battle_sessions
-               WHERE mode = 'pvp'
+              SELECT s.id FROM public.battle_sessions s
+                JOIN public.player_decks d ON d.player_id=s.player_a AND d.catalog_version=s.catalog_version
+               WHERE s.catalog_version=$4
+                 AND (SELECT count(*) FROM public.player_deck_cards dc WHERE dc.deck_id=d.id) >= $5
+                 AND (SELECT count(*) FROM public.player_deck_cards dc
+                       JOIN public.player_collection pc ON pc.player_id=s.player_a
+                        AND pc.catalog_version=s.catalog_version AND pc.card_id=dc.card_id
+                       WHERE dc.deck_id=d.id AND pc.quantity>0 AND pc.rest_remaining=0
+                         AND s.team_a @> jsonb_build_array(jsonb_build_object('cardId',dc.card_id))) = $6
+                 AND mode = 'pvp'
                  AND NOT is_private
                  AND status = 'waiting'
                  AND player_a <> $1
                  AND expires_at > clock_timestamp()
-               ORDER BY created_at
+               ORDER BY s.created_at
                LIMIT 1
-               FOR UPDATE SKIP LOCKED
+               FOR UPDATE OF d,s SKIP LOCKED
             )
             RETURNING id::text AS id`,
-          [player.id, teamJson(teamB), ttl],
+          [player.id, teamJson(teamB), ttl, catalog.version, PVP_MIN_DECK_SIZE, TEAM_SIZE],
         );
 
     const sessionId = updated.rows[0]?.id;
     if (!sessionId) throw new BattleError(requested ? "not-found" : "no-waiting-battle");
+    if (!requested) {
+      // Read again under the deck lock in case a concurrent edit just committed.
+      const host = await loadSessionRow(client, sessionId);
+      if (!host || await deckSize(client, host.playerA) < PVP_MIN_DECK_SIZE)
+        throw new BattleError("no-waiting-battle");
+      try {
+        await resolveTeam(client, host.playerA, cardIdsOf(host.teamA));
+      } catch (error) {
+        if (error instanceof BattleError && error.code === "invalid-team")
+          throw new BattleError("no-waiting-battle");
+        throw error;
+      }
+    }
     await activateClock(client, sessionId, Date.now());
 
     await client.query("COMMIT");
@@ -1281,7 +1340,7 @@ export async function submitMove(
 
     const teamA = cardIdsOf(row.teamA);
     const teamB = cardIdsOf(row.teamB);
-    const state = timing?.state ?? restoreBattle(row.seed, teamA, teamB, actions);
+    const state = timing?.state ?? restoreBattle(row, teamA, teamB, actions);
 
     if (state.status !== "active" || !state.activeUid) throw new BattleError("finished", { outcome: row.outcome });
     const actor = state.fighters[state.activeUid];
@@ -1364,12 +1423,12 @@ export async function resignBattle(
       throw new BattleError(locked.status === "finished" ? "finished" : "expired");
     }
 
+    if (locked.status === "active" && (await refreshStatus(client, locked)).status === "expired") {
+      await client.query("COMMIT");
+      committed = true;
+      throw new BattleError("expired");
+    }
     if (locked.mode === "pvp" && locked.status === "active") {
-      if ((await refreshStatus(client, locked)).status === "expired") {
-        await client.query("COMMIT");
-        committed = true;
-        throw new BattleError("expired");
-      }
       const actions = await loadActions(client, sessionId);
       await advanceClock(client, locked, actions);
       if (actions.length !== locked.turnNo && (await loadSessionRow(client, sessionId))?.status === "finished") {
@@ -1385,6 +1444,7 @@ export async function resignBattle(
         WHERE id = $1`,
       [sessionId],
     );
+    await applyRest(client, locked, player.id);
     await client.query("COMMIT");
     committed = true;
 

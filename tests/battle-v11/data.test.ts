@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_V11_BY_ID, CARDS_V11 } from "@/lib/battle/v11/cards";
+import { ORIGINAL_BY_ID as CARD_V11_BY_ID, ORIGINAL_CARDS as CARDS_V11 } from "@/lib/battle/v11/cards";
 
 const RARITY_RANGE: Record<string, { hp: [number, number]; atk: [number, number]; spd: [number, number] }> = {
   common: { hp: [15, 20], atk: [4, 6], spd: [3, 5] },

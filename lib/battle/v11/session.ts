@@ -23,6 +23,7 @@ export type ReplayResult = {
 };
 
 export type ReplayInput = {
+  rules?: import("./cards").RulesVersion;
   seed: string;
   teamA: readonly string[];
   teamB: readonly string[];
@@ -30,7 +31,7 @@ export type ReplayInput = {
 };
 
 export function replayBattle(input: ReplayInput): ReplayResult {
-  const state = createBattle({ seed: input.seed, teamA: input.teamA, teamB: input.teamB });
+  const state = createBattle({ rules: input.rules, seed: input.seed, teamA: input.teamA, teamB: input.teamB });
   let applied = 0;
   for (let index = 0; index < input.actions.length; index += 1) {
     const stored = input.actions[index] as StoredAction;

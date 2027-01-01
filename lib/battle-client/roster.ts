@@ -1,3 +1,4 @@
+import { restLabel } from "@/lib/game/card-rest";
 /**
  * Подсказки по составу на бой (v1.1).
  *
@@ -9,6 +10,7 @@ export const TEAM_SIZE = 3;
 export const MAX_VERSIONS_PER_CHARACTER = 2;
 
 export type RosterCard = {
+  restRemaining?: number;
   id: string;
   characterId: string;
 };
@@ -20,6 +22,7 @@ export function characterVersions(cards: RosterCard[], characterId: string): num
 
 /** Почему карту нельзя добавить в состав (null — можно). */
 export function addToRosterProblem(cards: RosterCard[], candidate: RosterCard): string | null {
+  if (candidate.restRemaining) return restLabel(candidate.restRemaining);
   if (cards.length >= TEAM_SIZE) return `В составе уже ${TEAM_SIZE} карты`;
   if (cards.some((card) => card.id === candidate.id)) return "Эта карта уже в составе";
   if (characterVersions(cards, candidate.characterId) >= MAX_VERSIONS_PER_CHARACTER) {
@@ -30,6 +33,7 @@ export function addToRosterProblem(cards: RosterCard[], candidate: RosterCard): 
 
 /** Почему состав не готов к бою (null — готов). */
 export function rosterProblem(cards: RosterCard[]): string | null {
+  if (cards.some(card => card.restRemaining)) return "Выбери карты без отдыха";
   if (cards.length !== TEAM_SIZE) return `Нужно ровно ${TEAM_SIZE} карты`;
   if (new Set(cards.map((card) => card.id)).size !== cards.length) return "Карты в составе повторяются";
   const counts = new Map<string, number>();

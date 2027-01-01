@@ -1,5 +1,6 @@
 "use client";
 
+import { basicDamage } from "@/lib/battle/v11/cards";
 import {useEffect, useRef, useState} from "react";
 import {readInvite} from "@/lib/battle-client/invite";
 import {activeFighter, cardOf, DEFENSE_REDUCTION, EFFECT_TURNS, effectiveAtk, effectiveSpd, OD_PER_TURN} from "@/lib/battle/v11/engine";
@@ -150,7 +151,7 @@ export function Tutorial({account,home,profile}:Props) {
           <button className={s.primary} onClick={()=>advance({...lesson,step:"reveal"})}>Открыть учебный набор</button>
         </> : step==="reveal" ? <>
           <div className={s.reward}><CardFace mode="detail" id={lessonCards[0]}/></div>
-          <p>«{cardOf(lessonCards[0]).name}» — учебная карта. Сердце показывает здоровье, меч — атаку, молния — скорость.</p>
+          <p>«{cardOf(lessonCards[0]).name}» — учебная карта. Сердце показывает здоровье, меч — урон обычного удара, молния — скорость.</p>
           <button className={s.primary} onClick={()=>advance({...lesson,step:"team"})}>Собрать команду</button>
         </> : step==="team" ? <>
           <p>К новой карте добавили двух союзников. Выбери всех троих. Повторное нажатие снимает выбор.</p>
@@ -161,7 +162,7 @@ export function Tutorial({account,home,profile}:Props) {
               onClick={()=>advance({...lesson,team:chosen?lesson.team.filter(c=>c!==id):[...lesson.team,id]})}>
               <CardFace mode="portrait" id={id}/>
               <span>{card.characterName}<span className={s.stats}><CardStat stat="HP" value={card.hp}/>
-                <CardStat stat="ATK" value={card.atk}/><CardStat stat="SPD" value={card.spd}/></span></span>
+                <CardStat stat="ATK" value={basicDamage(card.atk)}/><CardStat stat="SPD" value={card.spd}/></span></span>
               <b aria-hidden>{chosen?"✓":"+"}</b>
             </button>;
           })}
@@ -199,7 +200,7 @@ function Practice({lesson,advance}:{lesson:Lesson;advance:(value:Lesson)=>void})
           <CardFace mode="portrait" id={f.cardId}/>
           <b>{f.characterName.split(" ")[0]}</b>
           <CardStat stat="HP" value={f.hp} max={f.maxHp}/>
-          {f.alive && <span className={s.stats}><CardStat stat="ATK" value={effectiveAtk(f)}/><CardStat stat="SPD" value={effectiveSpd(f)}/></span>}
+          {f.alive && <span className={s.stats}><CardStat stat="ATK" value={basicDamage(effectiveAtk(f))}/><CardStat stat="SPD" value={effectiveSpd(f)}/></span>}
           <small>{!f.alive?"Выбыл":f.defending?"Защита":f.effects.map(e=>e.id==="burn"?"Огонь":"Скорость").join(" ")}</small>
         </>;
         return target?<button key={f.uid} aria-label={"Атаковать · "+f.characterName+", здоровье "+f.hp+" из "+f.maxHp}
