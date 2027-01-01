@@ -284,7 +284,7 @@ export function BattlePanel({ onExit, onOpenDeck }: BattlePanelProps) {
           <div className="bt-card tight">
             <div className="bt-kicker">Прошлый состав</div>
             <small className="bt-muted">
-              Бой можно повторить тем же составом из экрана итога — карты берутся из твоей колоды.
+              Перед следующим боем проверь, какие карты уже отдохнули.
             </small>
             <div className="bt-row" style={{ marginTop: 8 }}>
               <button type="button" className="bt-btn ghost" onClick={onOpenDeck}>

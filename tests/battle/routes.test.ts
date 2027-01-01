@@ -1,3 +1,4 @@
+import { GET as getOpponents } from "@/app/api/battle/opponents/route";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -286,4 +287,12 @@ describe("GET /api/battle/stats", () => {
     expect(response.status).toBe(500);
     expect(body.error).not.toContain("secret");
   });
+});
+
+it("opponents require a session and reject invalid pagination or match keys",async()=>{
+  const read=(query:string)=>getOpponents(new Request(origin+"/api/battle/opponents?"+query));
+  expect((await read("page=-1")).status).toBe(400);
+  expect((await read("match=invalid")).status).toBe(400);
+  vi.mocked(getCurrentPlayer).mockResolvedValue(null);
+  expect((await read("")).status).toBe(401);
 });

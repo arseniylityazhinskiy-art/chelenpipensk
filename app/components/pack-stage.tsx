@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cards, rarities } from "@/lib/characters";
-import { CardFace } from "./card-face";
+import { AbilityCard } from "@/app/components/ability-card";
 import s from "./pack-stage.module.css";
 
 export function useSectionMotion(screen:string) {
@@ -48,7 +48,7 @@ export function Reveal({id,onClose,demo=false,craft=false}:{id:string; craft?:bo
           setDone(true);
         }
       }}>
-        <CardFace id={id} mode="detail"/>
+        <AbilityCard key={id} id={id}/>
       </div>
     </div>
     <div className={s.caption}>{card.rarityName} · {card.name}</div>
@@ -60,7 +60,7 @@ export function Reveal({id,onClose,demo=false,craft=false}:{id:string; craft?:bo
   </dialog>;
 }
 
-export function DemoPacks() {
+export function DemoPacks({onReveal}:{onReveal?:()=>void} = {}) {
   const [choice,setChoice] = useState(rarities[0].id);
   const [opened,setOpened] = useState(false);
   const sample = cards.find(c=>c.rarity===choice);
@@ -71,7 +71,7 @@ export function DemoPacks() {
     <select aria-label="Редкость" value={choice} onChange={e=>setChoice(e.target.value)}>
       {rarities.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
     </select>
-    <button onClick={()=>setOpened(true)}>Открыть набор</button>
+    <button onClick={()=>{setOpened(true);onReveal?.();}}>Открыть набор</button>
     {opened && sample && <Reveal demo id={sample.id} onClose={()=>setOpened(false)}/>}
   </section>;
 }

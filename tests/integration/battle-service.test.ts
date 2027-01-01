@@ -783,13 +783,13 @@ describe("приглашения по ссылке", () => {
 it("PvE: each computer frame matches the engine, including the lethal batch and AoE", async () => {
   const player = await createPlayer(pool);
   const teamA = ["C065", "C006", "C021"], teamB = ["C005", "C070", "C075"];
-  const seed = "3".padStart(64, "0");
+  const seed = "5".padStart(64, "0");
   const team = (ids: string[]) => JSON.stringify(ids.map(cardId => ({ cardId })));
   const { rows: [{ id }] } = await pool.query(
     `INSERT INTO battle_sessions(mode,status,catalog_version,player_a,team_a,team_b,seed,expires_at)
      VALUES ('pve','active',$1,$2,$3,$4,$5,now()+interval '1 hour') RETURNING id`,
     [catalog.version,player.id,team(teamA),team(teamB),seed]);
-  const state = engineBattle({ seed, teamA, teamB });
+  const state = engineBattle({ rules:1, seed, teamA, teamB });
   let version = 0;
   const input = {turn: version, requestId: randomUUID(), action: {kind:"pass" as const}};
   const payload = await submitMove(player,id,input,pool);
@@ -818,4 +818,34 @@ it("PvE: each computer frame matches the engine, including the lethal batch and 
   await expect(submitMove(player,id,input,pool)).rejects.toMatchObject({code:"finished"});
   expect(await actionCount(id)).toBe(version);
   expect(JSON.stringify(steps)).not.toContain(seed);
+});
+
+it("PvE keeps a pre-update C065 decision and records only new AI decisions after resuming", async () => {
+  const player = await createPlayer(pool);
+  const seed = "0".repeat(64);
+  const teamA = ["C005","C006","C021"], teamB = ["C065","C009","C044"];
+  const team = (ids: string[]) => JSON.stringify(ids.map(cardId => ({cardId})));
+  const { rows: [{ id }] } = await pool.query(
+    `INSERT INTO battle_sessions(mode,status,catalog_version,player_a,team_a,team_b,seed,turn_no,expires_at)
+     VALUES ('pve','active',$1,$2,$3,$4,$5,1,now()+interval '1 hour') RETURNING id`,
+    [catalog.version,player.id,team(teamA),team(teamB),seed]);
+  const uid = "1-0";
+  const action = {kind:"ability", allyTarget:"1-1", target:"0-0"} as const;
+  await pool.query("INSERT INTO battle_actions(session_id,turn_no,side,request_id,decision) VALUES ($1,1,1,$2,$3)",
+    [id, randomUUID(), {uid,action}]);
+  const state = engineBattle({rules:1,seed,teamA,teamB});
+  expect(chooseAiAction(state,uid)).not.toEqual(action);
+  applyAction(state,uid,action);
+  const restored = await loadBattle(pool,player.id,id);
+  expect(restored.battle.log).toEqual(state.log);
+  expect(restored.computerSteps).toBeUndefined();
+  const input = {turn:1,action:{kind:"pass" as const},requestId:randomUUID()};
+  applyAction(state,state.activeUid!,input.action);
+  const next = chooseAiAction(state,state.activeUid!);
+  const result = await submitMove(player,id,input,pool);
+  expect(result.computerSteps?.[0].turn.actorUid).toBe(state.activeUid);
+  const {rows} = await pool.query("SELECT decision FROM battle_actions WHERE session_id=$1 ORDER BY turn_no",[id]);
+  expect(rows[0].decision).toEqual({uid,action});
+  expect(rows[2].decision.action).toEqual(next);
+  expect(await loadBattle(pool,player.id,id)).toEqual({battle:result.battle});
 });

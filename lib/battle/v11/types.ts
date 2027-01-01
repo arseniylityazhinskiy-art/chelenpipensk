@@ -122,6 +122,7 @@ export type BattleLogEntry = {
 export type BattleStatus = "active" | "finished";
 
 export type BattleState = {
+  rules: import("./cards").RulesVersion;
   seed: string;
   /** Состояние генератора: хранится числом, чтобы бой можно было сохранить. */
   rngState: number;

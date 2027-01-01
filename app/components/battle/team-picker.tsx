@@ -1,5 +1,6 @@
 "use client";
 
+import { AbilityInfo } from "../ability-card";
 import { CardFace } from "@/app/components/card-face";
 
 import { useMemo } from "react";
@@ -56,6 +57,7 @@ export function TeamPicker({
   const selectedIds = useMemo(() => new Set(selected.map((card) => card.id)), [selected]);
   const slots = emptySlots(selected);
   const deckShort = deck !== null && deck.count < deckMinimum;
+  const ready = deck?.cards.filter(card => !card.restRemaining).length ?? 0;
   const deckLong = deck !== null && deck.count > (deck.maximumSize ?? 10);
 
   return (
@@ -67,6 +69,8 @@ export function TeamPicker({
           <b aria-live="polite" aria-label="Выбрано карт">{selected.length}/{TEAM_SIZE}</b>
         </div>
         <p>{subtitle}</p>
+        {deck && <p role="status">Готовы к бою: {ready} из {deck.count}.
+          {ready < TEAM_SIZE && " Недостаточно готовых карт. Измени колоду."}</p>}
         <div className={`bt-slots ${s.slots}`}>
           {selected.map(card => (
             <button key={card.id} type="button" className="bt-slot filled" style={rarityStyle(card)}
@@ -121,7 +125,7 @@ export function TeamPicker({
             type="button"
             className={`bt-btn primary ${s.gold}`}
             onClick={onConfirm}
-            disabled={busy || problem !== null || loading || deckShort || !deck || selected.some(c => !deck.cards.some(d => d.id === c.id))}
+            disabled={busy || problem !== null || loading || deckShort || deckLong || !deck || selected.some(c => !deck.cards.some(d => d.id === c.id && !d.restRemaining))}
           >
             {busy ? "Готовим бой…" : confirmLabel}
           </button>
@@ -136,7 +140,8 @@ export function TeamPicker({
 
       <div>
         <h3>Колода{deck ? ` · ${deck.count}` : ""}</h3>
-        <p>Выбери до двух версий одного героя. Повторное нажатие снимает карту.</p>
+        {!!deck?.cards.length && <AbilityInfo ids={deck.cards.map(c=>c.id)} label="карты колоды"/>}
+        <p>До двух версий героя. Повторное нажатие снимает карту. Редкие отдыхают 1 бой, эпические и легендарные — 2. Отдых общий для PvE и PvP. Сдача и техпоражение не восстанавливают карты.</p>
         {loading && !deck ? (
           <p className="bt-muted">Загружаем колоду…</p>
         ) : error && !deck ? (
@@ -164,9 +169,9 @@ export function TeamPicker({
                   type="button"
                   key={card.id}
                   className={`bt-deck-card${isSelected ? " selected" : ""}`}
-                  style={rarityStyle(card)}
+                  style={rarityStyle(card)} data-rest={card.restRemaining || undefined}
                   onClick={() => onToggle(card)}
-                  disabled={busy || reason !== null}
+                  disabled={busy || loading || !!card.restRemaining || reason !== null}
                   title={reason ?? undefined}
                   aria-pressed={isSelected}
                 >

@@ -1,10 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, useState } from "react";
-import { cards } from "@/lib/characters";
-import { EFFECT_TURNS, POISON_MAX_STACKS } from "@/lib/battle/v11/engine";
-import type { Step, TargetKind } from "@/lib/battle/v11/types";
+import { useState } from "react";
+import { cards, originalCards } from "@/lib/characters";
+import { formatAbility } from "@/lib/ability-copy";
 import styles from "./card-face.module.css";
 
 const catalog = new Map(cards.map(card => [card.id, card]));
@@ -26,43 +25,6 @@ export function CardStat({ stat, value, max }: { stat: keyof typeof icons; value
   </span>;
 }
 
-const targets: Record<TargetKind, string> = {
-  enemy: "Врагу",
-  enemies: "Всем врагам",
-  ally: "Союзнику или себе",
-  allies: "Всем союзникам и себе",
-  self: "Себе",
-};
-
-function effect({kind, target, value}: Step) {
-  const who = targets[target];
-  switch (kind) {
-    case "damage": return <span>{who} · {value} урона</span>;
-    case "heal": return <span>{who} · лечение на {value} HP</span>;
-    case "shield": return <><span>{who} · щит {value}</span><b>До поглощения</b></>;
-    case "burn": return <span>{who} горение · {value} урона/ход</span>;
-    case "poison": return <><span>{who} · яд, +1 стак</span><b>{value} урона/ход за стак · до {POISON_MAX_STACKS} стаков</b></>;
-    case "regen": return <span>{who} · +{value} HP/ход</span>;
-    case "atkup": return <span>{who} +{value} ATK</span>;
-    case "spdup": return <span>{who} +{value} SPD</span>;
-    case "weaken": return <span>{who} −{value} ATK</span>;
-    case "slow": return <span>{who} −{value} SPD</span>;
-  }
-}
-
-function duration(steps: readonly Step[]) {
-  const timed = steps.filter(s => !["shield", "damage", "heal"].includes(s.kind));
-  if (timed.length) {
-    const many = timed.some(s => s.target === "allies" || s.target === "enemies")
-      || new Set(timed.map(s => s.target)).size > 1;
-    const labels: Partial<Record<Step["kind"], string>> = {
-      atkup: "ATK", spdup: "SPD", regen: "Регенерация", weaken: "Ослабление", slow: "Замедление",
-    };
-    const label = timed.length === 1 ? labels[timed[0].kind] : undefined;
-    return <b>{label ? label + " на" : "На"} {EFFECT_TURNS} своих хода {many ? "каждой цели" : "цели"}</b>;
-  }
-}
-
 // Keyed by URL so a failed download never hides the next selected card.
 function Layer({file, frame = false}: {file: string; frame?: boolean}) {
   const [status, setStatus] = useState("loading");
@@ -73,10 +35,10 @@ function Layer({file, frame = false}: {file: string; frame?: boolean}) {
     onLoad={() => setStatus("ready")} onError={() => setStatus("failed")} />;
 }
 
-type Props = { id: string; mode?: "detail" | "mini" | "portrait" };
+type Props = { rules?: 1 | 2; id: string; mode?: "detail" | "mini" | "portrait" };
 
-export function CardFace({id, mode = "mini"}: Props) {
-  const card = catalog.get(id);
+export function CardFace({id, rules, mode = "mini"}: Props) {
+  const card = rules === 1 ? originalCards.find(c=>c.id===id) : catalog.get(id);
   if (!card) return <span>{id}</span>;
   const {name, characterName, rarity, stats, ability} = card;
   const values = {HP: stats.hp, ATK: stats.attack, SPD: stats.speed};
@@ -98,8 +60,7 @@ export function CardFace({id, mode = "mini"}: Props) {
           {ability.category}　{ability.cost} ОД　КД {ability.cooldown}
         </span>
         <span className={styles.effects} data-dense={ability.steps.length > 2}>
-          {ability.steps.map((step,i) => <Fragment key={i}>{effect(step)}</Fragment>)}
-          {duration(ability.steps)}
+          {formatAbility(ability).short.map((line,i) => <span key={i}>{line}</span>)}
         </span>
       </> : <span className={styles.caption} aria-hidden="true">{name}</span>}
       <span className={styles.stats}>

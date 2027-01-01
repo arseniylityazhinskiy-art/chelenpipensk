@@ -44,3 +44,12 @@ describe("состав на бой", () => {
     expect(toggleRosterCard([antonV1, antonV2], boris)).toHaveLength(3);
   });
 });
+
+it("не берёт отдыхающую карту даже в сохранённой тройке, но разрешает вторую версию", () => {
+  const tired = { ...antonV1, restRemaining: 2 };
+  expect(addToRosterProblem([], tired)).toBe("Отдых: 2 боя");
+  expect(addToRosterProblem([], { ...antonV1, restRemaining: 1 })).toBe("Отдых: 1 бой");
+  expect(toggleRosterCard([], tired)).toEqual([]);
+  expect(isRosterReady([tired, antonV2, boris])).toBe(false);
+  expect(isRosterReady([{ ...tired, restRemaining: 0 }, antonV2, boris])).toBe(true);
+});

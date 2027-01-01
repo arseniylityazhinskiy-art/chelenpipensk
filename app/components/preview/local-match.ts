@@ -1,3 +1,4 @@
+import { basicDamage } from "@/lib/battle/v11/cards";
 import { chooseAiAction } from "@/lib/battle/v11/ai";
 import type { ComputerStep } from "@/lib/battle-client/types";
 import { applyAction, createBattle, abilityState, abilityTargetKind, activeFighter, allFighters, canAttack, cardOf,
@@ -9,11 +10,11 @@ import type { BattleView } from "@/lib/battle-client/types";
 export function localView(state: BattleState): BattleView {
   const actor = activeFighter(state);
   const fighters = allFighters(state).map(f => {
-    const card = cardOf(f.cardId);
+    const card = cardOf(f.cardId,state.rules);
     const info = abilityState(state, f);
     return {
       ...f, characterId: card.characterId, rarity: card.rarity,
-      atk: effectiveAtk(f), spd: effectiveSpd(f),
+      atk: basicDamage(effectiveAtk(f),state.rules), spd: effectiveSpd(f),
       ability: {
         ...info, name: card.name, cooldown: card.ability.cooldown,
         remaining: Math.max(0, f.cooldownReadyTurn - f.turnsTaken - 1),
@@ -27,7 +28,7 @@ export function localView(state: BattleState): BattleView {
   const actions = state.log.filter(entry => entry.type === "action").length;
   const outcome = state.winner === 0 ? "win_a" : state.winner === 1 ? "win_b" : state.winner;
   return {
-    id: "local", mode: "pvp", status: state.status, catalogVersion: "v1.1",
+    rules:state.rules, id: "local", mode: "pvp", status: state.status, catalogVersion: "v1.1",
     turnNo: actions, actions, round: state.round, log: state.log,
     you: { playerId: side ? b.id : a.id, side }, players: {a, b},
     teams: { a: fighters.filter(f => !f.side), b: fighters.filter(f => f.side) },
@@ -62,14 +63,21 @@ export function resultExample(outcome: "win" | "loss" | "draw") {
   return state;
 }
 
-// Same deterministic encounter as the service playback regression. The human
-// passes once. Clone each projection before the engine mutates effects and log.
+// Reach the final AI sequence through real engine decisions and four human passes.
 export function computerExample() {
   const state = createBattle({
-    seed: "3".padStart(64, "0"),
+    seed: "28".padStart(64, "0"),
     teamA: ["C065", "C006", "C021"], teamB: ["C005", "C070", "C075"],
   });
-  applyAction(state, state.activeUid!, { kind: "pass" });
+  let passes = 0;
+  while (state.activeUid && passes < 4) {
+    const uid = state.activeUid;
+    if (state.fighters[uid].side === 1) applyAction(state, uid, chooseAiAction(state, uid));
+    else {
+      applyAction(state, uid, { kind: "pass" });
+      passes++;
+    }
+  }
   const computerSteps: ComputerStep[] = [];
   while (state.status === "active" && state.activeUid && activeFighter(state)?.side === 1) {
     const uid = state.activeUid;

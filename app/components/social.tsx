@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { Rival, RivalPage } from "@/lib/battle/opponents";
+import { useEffect, useState, type ReactNode } from "react";
 import { historyRows } from "@/lib/battle-client/view-model";
 import type { BattleHistoryEntry, BattleStats } from "@/lib/battle-client/types";
 import s from "./social.module.css";
@@ -41,20 +42,81 @@ export function Profile({person,children,onLogout}:{person?:Person|null;children
   </section>;
 }
 
+const demoRivals: Rival[] = ["Северный Страж","Искательница забытых созвездий"].map((name,i)=>({
+  name, match:String(i), total:3, wins:1, losses:1, draws:1, last:`2026-12-0${9-i}T12:00:00Z`,
+}));
+
+function sample(rival: Rival|null): RivalPage {
+  if (!rival) return { rivals:demoRivals, more:false };
+  const outcomes = ["win","loss","draw"] as const;
+  return { more:false, meetings:outcomes.map((result,i)=>({
+    result, id:String(i), date:new Date(Date.parse(rival.last)-86400000*i).toISOString(),
+    technical:i===1, rounds:3+i, actions:17+i,
+  })) };
+}
+
+function RivalList({demo,rival,page,onSelect,onPage}:{
+  demo:boolean; rival:Rival|null; page:number; onSelect:(r:Rival)=>void; onPage:(n:number)=>void;
+}) {
+  const [data,setData] = useState<RivalPage|null>(()=>demo ? sample(rival) : null);
+  const [failed,setFailed] = useState(false);
+  const [attempt,retry] = useState(0);
+  useEffect(()=>{
+    if (demo) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({page:String(page)});
+    if (rival) params.set("match",rival.match);
+    fetch("/api/battle/opponents?"+params,{signal:controller.signal,cache:"no-store"})
+      .then(response=>{
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then(value=>{if (!controller.signal.aborted) setData(value);})
+      .catch(()=>{if (!controller.signal.aborted) setFailed(true);});
+    return ()=>controller.abort();
+  },[demo,rival,page,attempt]);
+  if (failed) return <div role="alert">Не удалось загрузить встречи.
+    <button onClick={()=>{setFailed(false); retry(attempt+1);}}>Повторить</button></div>;
+  if (!data) return <p role="status">Загружаем встречи…</p>;
+  return <>
+    {"rivals" in data ? data.rivals.length ? data.rivals.map(r=>
+      <button key={r.match} className={s.rival} onClick={()=>onSelect(r)}>
+        <Portrait person={{displayName:r.name}}/>
+        <span><bdi>{r.name}</bdi>
+          <small>Встречи · {r.total} · {new Date(r.last).toLocaleDateString("ru-RU")}</small>
+          <small>Победы {r.wins} · Поражения {r.losses} · Ничьи {r.draws}</small>
+        </span><span aria-hidden="true">›</span>
+      </button>) : <p>Здесь появятся соперники после завершённых боёв PvP.</p>
+    : data.meetings.length ? data.meetings.map(m=>
+      <div key={m.id} className={s.row} data-tone={m.result}>
+        <strong>{m.result==="draw" ? "Ничья" : m.result==="win" ?
+          (m.technical?"Техническая победа":"Победа") :
+          (m.technical?"Техническое поражение":"Поражение")}</strong>
+        <time dateTime={m.date}>{new Date(m.date).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}</time>
+        {m.rounds!=null && m.actions!=null && <details>
+          <summary>Сводка боя</summary>Раундов: {m.rounds} · Действий: {m.actions}
+        </details>}
+      </div>) : <p>Нет завершённых встреч.</p>}
+    {(page>0 || data.more) && <div role="group" aria-label="Страницы">
+      {page>0 && <button onClick={()=>onPage(page-1)}>Назад</button>}
+      {data.more && <button onClick={()=>onPage(page+1)}>Далее</button>}
+    </div>}
+  </>;
+}
+
 export function Friends({demo=false,onOpenBattle}:Action & {demo?:boolean}) {
+  const [rival,select] = useState<Rival|null>(null);
+  const [listPage,setListPage] = useState(0);
+  const [historyPage,setHistoryPage] = useState(0);
+  const page = rival ? historyPage : listPage;
   return <section className={s.shell}>
     <div className={s.panel}>
-      <svg className={s.mark} aria-hidden="true" viewBox="0 0 52 46" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M26 2 46 9v11q0 14-20 24Q6 34 6 20V9Z"/>
-        <circle cx="21" cy="17" r="4"/><circle cx="32" cy="17" r="4"/>
-        <path d="M14 30q6-14 14 0m-4 0q8-14 15 0"/>
-      </svg>
-      <h3>Друзья</h3>
-      {demo ? <>
-        <p>Демо · Вымышленные имена. В тренировке вы управляете обеими командами.</p>
-        {["Северный Страж","Искательница забытых созвездий"].map(displayName=>
-          <PersonRow key={displayName} person={{displayName}}/>)}
-      </> : <p>Список друзей пока в разработке. Чтобы сыграть с другом, выбери «Создать вызов» на арене и отправь ему ссылку из боя.</p>}
+      <h3 aria-live="polite">{rival ? <bdi>{rival.name}</bdi> : "Друзья · соперники"}</h3>
+      {demo && <p>Демо · Вымышленные имена и результаты</p>}
+      {rival ? <button onClick={()=>select(null)}>← Все соперники</button> :
+        <p>Твои встречи в PvP · последние сверху</p>}
+      <RivalList key={(rival?.match ?? "all")+":"+page} demo={demo} rival={rival} page={page}
+        onPage={rival ? setHistoryPage : setListPage} onSelect={r=>{setHistoryPage(0);select(r);}}/>
       <button className={s.gold} onClick={onOpenBattle}>{demo?"К тренировке":"На арену"}</button>
     </div>
   </section>;

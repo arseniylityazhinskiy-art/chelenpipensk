@@ -334,7 +334,12 @@ describePosix("scripts/db/backup.sh", () => {
     expect(existsSync(partial)).toBe(true);
   });
 
-  it("удаляет только старые копии, сохраняя свежие и месячные", () => {
+  it.each(["20261231T235959Z", "20270101T000000Z"])(
+    "удаляет только старые копии, сохраняя свежие и месячные (%s)", (stamp) => {
+    // Подменяем только часы дочернего процесса в изолированном PATH этого теста.
+    writeFileSync(join(sandbox.binDir, "date"), `#!/bin/sh
+if [ "$*" = "-u +%Y%m%dT%H%M%SZ" ]; then echo ${stamp}; else exec /bin/date "$@"; fi
+`, { mode: 0o755 });
     const names = [
       "chelenpipensk_20260115T030000Z.dump",
       "chelenpipensk_20260215T030000Z.dump",
@@ -354,13 +359,12 @@ describePosix("scripts/db/backup.sh", () => {
 
     const remaining = readdirSync(sandbox.backupDir).sort();
     const created = remaining.find((name) => !names.includes(name));
-    expect(created).toBeDefined();
+    expect(created).toBe(`chelenpipensk_${stamp}.dump`);
 
-    // Новейшая копия за каждый из трёх последних месяцев (январь..декабрь — 12 месяцев,
-    // но лимит 3, поэтому остаются март, ноябрь и декабрь) плюс только что созданная.
+    // В январе новый месяц вытесняет март. Две последние ежедневные копии остаются.
     expect(remaining.sort()).toEqual(
       [
-        "chelenpipensk_20260315T030000Z.dump",
+        ...(stamp.startsWith("202612") ? ["chelenpipensk_20260315T030000Z.dump"] : []),
         "chelenpipensk_20261119T030000Z.dump",
         "chelenpipensk_20261217T030000Z.dump",
         created as string,

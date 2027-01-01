@@ -12,7 +12,7 @@
  */
 import type { CardData } from "./types";
 
-export const CARDS_V11: readonly CardData[] = [
+export const ORIGINAL_CARDS: readonly CardData[] = [
   {
     id: "C001",
     characterId: "sergey_feoktistov",
@@ -1294,6 +1294,22 @@ export const CARDS_V11: readonly CardData[] = [
     },
   },
 ];
+
+export type RulesVersion = 1 | 2;
+export const CURRENT_RULES = 2;
+
+export function basicDamage(attack: number, rules: RulesVersion = CURRENT_RULES) {
+  return rules === 1 ? attack : Math.round(attack * 80 / 100);
+}
+
+export const ORIGINAL_BY_ID: Readonly<Record<string, CardData>> =
+  Object.fromEntries(ORIGINAL_CARDS.map(card => [card.id, card]));
+
+export const CARDS_V11: readonly CardData[] = ORIGINAL_CARDS.map(card => ({
+  ...card,
+  hp: Math.round(card.hp * 120 / 100),
+  ability: { ...card.ability, cooldown: Math.max(2, card.ability.cooldown - 1) },
+}));
 
 export const CARD_V11_BY_ID: Readonly<Record<string, CardData>> = Object.fromEntries(
   CARDS_V11.map((card) => [card.id, card]),

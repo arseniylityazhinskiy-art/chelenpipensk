@@ -74,13 +74,13 @@ describe("движок v1.1: создание боя и очередь", () => {
 });
 
 describe("движок v1.1: ОД и действия", () => {
-  it("обычная атака наносит ровно текущий ATK, за ход их две", () => {
+  it("обычная атака наносит округлённые 80% атаки, за ход их две", () => {
     const state = battle(A, B);
-    act(state, { kind: "attack", target: "1-0" }); // C012: 25 − 9 = 16
-    expect(fighter(state, "1-0").hp).toBe(16);
+    act(state, { kind: "attack", target: "1-0" }); // C012: 30 − 7 = 23
+    expect(fighter(state, "1-0").hp).toBe(23);
     expect(state.od).toBe(1);
     act(state, { kind: "attack", target: "1-0" });
-    expect(fighter(state, "1-0").hp).toBe(7);
+    expect(fighter(state, "1-0").hp).toBe(16);
     expect(state.activeUid).not.toBe("0-0");
   });
 
@@ -88,7 +88,7 @@ describe("движок v1.1: ОД и действия", () => {
     const state = battle(A, B);
     act(state, { kind: "ability" });
     expect(state.activeUid).toBe("1-0"); // ход перешёл к C012
-    expect(fighter(state, "0-0").cooldownReadyTurn).toBe(6); // ход 1 + КД 4 + 1
+    expect(fighter(state, "0-0").cooldownReadyTurn).toBe(5); // ход 1 + КД 3 + 1
   });
 
   it("одну и ту же способность нельзя использовать дважды за ход", () => {
@@ -138,38 +138,38 @@ describe("движок v1.1: перезарядка", () => {
 
 describe("движок v1.1: защита и щиты", () => {
   it("защита снижает следующее попадание на 30 % с округлением вверх и снимается", () => {
-    const state = battle(A, B); // C005: ATK 9; C012: HP 25
+    const state = battle(A, B); // C005: ATK 9; C012: HP 30
     act(state, { kind: "ability" }); // ход C005: горение на C012, +2 SPD союзникам
-    untilActive(state, "1-0"); // ход C012: горение 2 → 23 HP
-    expect(fighter(state, "1-0").hp).toBe(23);
+    untilActive(state, "1-0"); // ход C012: горение 2 → 28 HP
+    expect(fighter(state, "1-0").hp).toBe(28);
     act(state, { kind: "defend" });
     act(state, { kind: "attack", target: "0-0" });
-    expect(fighter(state, "0-0").hp).toBe(29); // 35 − 6
+    expect(fighter(state, "0-0").hp).toBe(37); // 42 − 5
 
     untilActive(state, "0-0");
-    act(state, { kind: "attack", target: "1-0" }); // 9 × 0,7 = 6,3 → 7
-    expect(fighter(state, "1-0").hp).toBe(16);
+    act(state, { kind: "attack", target: "1-0" }); // 7 × 0,7 = 4,9 → 5
+    expect(fighter(state, "1-0").hp).toBe(23);
     act(state, { kind: "attack", target: "1-0" }); // защита уже снята
-    expect(fighter(state, "1-0").hp).toBe(7);
+    expect(fighter(state, "1-0").hp).toBe(16);
   });
 
   it("защита снимается даже если весь урон поглотил щит", () => {
     const state = battle(A, B);
     act(state, { kind: "ability" });
     untilActive(state, "1-0");
-    expect(fighter(state, "1-0").hp).toBe(23); // горение 2
+    expect(fighter(state, "1-0").hp).toBe(28); // горение 2
     act(state, { kind: "defend" });
     act(state, { kind: "ability", target: "1-0" }); // щит 5 на себя
     expect(fighter(state, "1-0").shield).toBe(5);
 
     untilActive(state, "0-0");
-    act(state, { kind: "attack", target: "1-0" }); // 7 → щит 5, HP −2
+    act(state, { kind: "attack", target: "1-0" }); // 5 → щит 5, HP без изменений
     expect(fighter(state, "1-0").shield).toBe(0);
-    expect(fighter(state, "1-0").hp).toBe(21);
+    expect(fighter(state, "1-0").hp).toBe(28);
     expect(fighter(state, "1-0").defending).toBe(false);
 
-    act(state, { kind: "attack", target: "1-0" }); // защита снята: полные 9
-    expect(fighter(state, "1-0").hp).toBe(12);
+    act(state, { kind: "attack", target: "1-0" }); // защита снята: полные 7
+    expect(fighter(state, "1-0").hp).toBe(21);
   });
 
   it("щит заменяется только строго большим значением", () => {
@@ -198,7 +198,7 @@ describe("движок v1.1: эффекты", () => {
     target.effects.push({ id: "burn", value: 2, turns: 2, appliedOnOwnTurn: false });
 
     untilActive(state, "1-0");
-    expect(target.hp).toBe(23); // 25 − 2
+    expect(target.hp).toBe(28); // 30 − 2
     expect(target.shield).toBe(5);
     expect(target.defending).toBe(true);
   });
@@ -213,7 +213,7 @@ describe("движок v1.1: эффекты", () => {
     expect(target.effects.find((effect) => effect.id === "poison")?.value).toBe(3);
 
     untilActive(state, "0-0");
-    expect(target.hp).toBe(32); // 35 − 3
+    expect(target.hp).toBe(39); // 42 − 3
   });
 
   it("регенерация восстанавливает 3 HP и не превышает максимум", () => {
@@ -418,7 +418,7 @@ describe("движок v1.1: комбо после урона", () => {
   });
 
   it("воспроизводит добивание C009 из журнала действий", () => {
-    const input = { teamA: ["C005", "C009", "C016"], teamB: B, seed: "combo" };
+    const input = { rules: 1 as const, teamA: ["C005", "C009", "C016"], teamB: B, seed: "combo" };
     const state = createBattle(input);
     const actions: StoredAction[] = [];
     function play(action: BattleAction) {
@@ -450,7 +450,7 @@ describe("C065 — Ипотека одобрена", () => {
   it("применяет оба эффекта по порядку и воспроизводит журнал", () => {
     const state = battle(teamA, B);
     const actor = fighter(state, "0-0");
-    const ready = actor.turnsTaken + 5;
+    const ready = actor.turnsTaken + 4;
     act(state, pair);
     expect(actor.cooldownReadyTurn).toBe(ready);
     expect(state.log.filter(e => e.type === "effect").map(e => [e.target, e.effect, e.amount]))
@@ -507,15 +507,25 @@ describe("C065 — Ипотека одобрена", () => {
     }
   });
 
-  it("ИИ выбирает живых союзника с минимумом HP и врага с максимумом ATK", () => {
-    const state = battle(teamA, B);
-    fighter(state, "0-1").hp = 1;
-    const strongest = [0, 1, 2].map(i => fighter(state, "1-" + i))
-      .sort((a, b) => effectiveAtk(b) - effectiveAtk(a))[0]!;
-    const action = chooseAiAction(state, "0-0");
-    expect(action).toEqual({ ...pair, target: strongest.uid });
-    expect(chooseAiAction(state, "0-0")).toEqual(action);
-    act(state, action);
+  it("ИИ выбирает раненого союзника и разные легальные цели или обычную атаку", () => {
+    const foes = new Set<string>();
+    let attacks = 0;
+    for (let i = 0; i < 32; i++) {
+      const state = battle(teamA, B, "pair" + i);
+      fighter(state, "0-1").hp = 1;
+      const action = chooseAiAction(state, "0-0");
+      expect(chooseAiAction(state, "0-0")).toEqual(action);
+      if (action.kind === "ability") {
+        expect(action.allyTarget).toBe("0-1");
+        foes.add(action.target!);
+      } else {
+        expect(action.kind).toBe("attack");
+        attacks++;
+      }
+      act(state, action);
+    }
+    expect(foes.size).toBe(3);
+    expect(attacks).toBeGreaterThan(0);
   });
 
   it("лишний союзник недопустим для обычной способности", () => {

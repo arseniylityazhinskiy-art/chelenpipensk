@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { actionLabel, arenaModel, fighterNames } from "@/lib/battle-client/view-model";
 import type { BattleActionKind, BattleView } from "@/lib/battle-client/types";
-import { cards } from "@/lib/characters";
+import { AbilityInfo } from "../ability-card";
 import { useFeedback } from "./feedback-view";
 import { FighterCard } from "./fighter-card";
 import type { ComputerFrame } from "./computer-playback";
@@ -119,8 +119,9 @@ function ArenaTurn({ playback, onSkip, arena, view, busy: externalBusy, needsSyn
     if (list.length === 1) send(kind, list[0]);
   };
 
-  const actor = model.mine.find(fighter => fighter.uid === model.activeUid);
-  const ability = cards.find(card => card.id === actor?.cardId)?.ability;
+  const fighters = [...model.mine, ...model.foe];
+  const current = fighters.find(fighter => fighter.uid === acting);
+  const ids = [...new Set([...(current ? [current.cardId] : []), ...fighters.map(f => f.cardId)])];
 
   return (
     <div ref={arena} className="bt bt-arena" data-computer={playback ? "playing" : undefined}>
@@ -287,11 +288,7 @@ function ArenaTurn({ playback, onSkip, arena, view, busy: externalBusy, needsSyn
             </p>
           )}
         </div>}
-        {!playback && model.myTurn && ability && (
-          <p className="bt-muted bt-description">
-            {ability.category} · КД {ability.cooldown} собственных хода. {ability.text}
-          </p>
-        )}
+        <AbilityInfo rules={view.rules} ids={ids} label="справка по бойцам, без траты ОД"/>
       </div>
 
       <div className="bt-row bt-utilities">

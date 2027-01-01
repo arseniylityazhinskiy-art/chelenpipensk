@@ -1,6 +1,6 @@
 import { Friends, Profile, RecordView } from "@/app/components/social";
 import type { BattleHistoryEntry } from "@/lib/battle-client/types";
-import { DeckEditor } from "@/app/components/battle/deck-editor";
+import { DeckEditor, RestNote, type DeckFilters } from "@/app/components/battle/deck-editor";
 import { TEAM_SIZE, toggleRosterCard } from "@/lib/battle-client/roster";
 import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/deck-rules";
 import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
@@ -14,6 +14,7 @@ import { GameHeader, GameHome, GameNavigation, type Screen } from "@/app/compone
 import Head from "next/head";
 import type { GetServerSideProps } from "next";
 import { useState } from "react";
+import { AbilityCard } from "@/app/components/ability-card";
 import { CardFace } from "@/app/components/card-face";
 import { inviteLabels } from "@/lib/battle-client/invite";
 import { TeamPicker } from "@/app/components/battle/team-picker";
@@ -39,7 +40,8 @@ export const getServerSideProps: GetServerSideProps = async ({res}) => {
 };
 
 const pool = cards.filter(c => ["C005","C008","C011","C017","C022","C029","C034","C038"].includes(c.id));
-const collectionCards = pool.map(card=>({...card,quantity:1}));
+const demoRest = (id:string) => id==="C005" ? 2 : id==="C008" ? 1 : 0;
+
 const scenes = [
   {name:"Две цели · ожидание", teamA:["C065","C009","C026"]},
   {name:"Огонь и скорость", teamA:["C005","C010","C026"]},
@@ -60,10 +62,12 @@ function practice(scene:typeof scenes[number]) {
 }
 
 export default function GamePreview() {
+  const [returnDeck,setReturnDeck] = useState<DeckFilters>();
   const [team, setTeam] = useState<DeckCard[]>([]);
+  const [inventory,setInventory] = useState(()=>pool.map((card,i)=>({...card,quantity:i===1?3:1})));
   const [rosterCards, setRosterCards] = useState(()=>pool.slice(0,DECK_MINIMUM_SIZE));
   const deck = {
-    cards:rosterCards.map((card,index)=>({...card,position:index+1})), collection:collectionCards,
+    cards:rosterCards.map((card,index)=>({...card,position:index+1,restRemaining:demoRest(card.id)})), collection:inventory.map(c=>({...c,restRemaining:demoRest(c.id)})),
     count:rosterCards.length, minimumSize:DECK_MINIMUM_SIZE, maximumSize:DECK_MAXIMUM_SIZE,
     isReady:isDeckReady(rosterCards.length),
   };
@@ -71,8 +75,10 @@ export default function GamePreview() {
   const [match, setMatch] = useState<BattleState | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
   const content = useSectionMotion(screen);
+  const [packs,setPacks] = useState(3);
   const [detail, setDetail] = useState<typeof cards[number] | null>(null);
-  const [album,setAlbum] = useState(()=>pool.map((card,i)=>({...card,quantity:i===0?2:1})));
+  const [sample,setAlbum] = useState(()=>pool.map((card,i)=>({...card,quantity:i===0?2:1})));
+  const album=returnDeck ? inventory : sample;
   const [error, setError] = useState<string | null>(null);
   const [tab,setTab] = useState<"owned"|"catalog">("owned");
   const [host,setHost] = useState<string[]>([]);
@@ -84,9 +90,10 @@ export default function GamePreview() {
     navigate("battle");
     const payload = computerExample();
     setComputer(payload.battle);
-    play(payload, 1);
+    play(payload, payload.computerSteps[0].turnNo);
   }
-  function navigate(next: Screen) {
+  function navigate(next: Screen, filters?: DeckFilters) {
+    setReturnDeck(filters);
     skip();
     setComputer(null);
     setScreen(next);
@@ -111,7 +118,7 @@ export default function GamePreview() {
     return <button key={card.id} onClick={()=>{setDetail(card);window.scrollTo(0,0);}}>
       <CardFace id={card.id}/>
       <strong>{card.name}</strong><br/>{card.characterName} · {card.rarityName}
-      <CopyCount quantity={quantity}/>
+      <CopyCount quantity={quantity}/><RestNote remaining={demoRest(card.id)}/>
     </button>;
   }
   return <main className={css.demo} lang="ru">
@@ -137,16 +144,17 @@ export default function GamePreview() {
     </> : screen === "home" ? <><div className={css.tabs}>
       <button onClick={showComputer}>Ходы ИИ</button>
       <button onClick={roster}>Состав и бой</button>
-    </div><GameHome preview onOpen={navigate} /><RarityGuide /></> : <>
+    </div><GameHome packCount={packs} preview onOpen={navigate} /><RarityGuide /></> : <>
       <div className={css.tabs} role="group" aria-label="Режимы демо">
         <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
         <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
       </div>
+    {screen==="collection" && returnDeck && <button onClick={()=>navigate("team",returnDeck)}>← К колоде</button>}
     {screen==="team" ? <>
       <h2>Моя колода · демо</h2>
       <p>Изменения действуют до перезагрузки. Удалённая карта покидает и тестовую тройку.</p>
-      <DeckEditor deck={deck} onCollection={collection} onBattle={roster} onChange={(method,id)=>{
-        const card=pool.find(c=>c.id===id);
+      <DeckEditor deck={deck} initial={returnDeck} onCollection={filters=>navigate("collection",filters)} onBattle={roster} onChange={(method,id)=>{
+        const card=inventory.find(c=>c.id===id && c.quantity>0);
         if (!card) return;
         if (method==="DELETE") {
           setRosterCards(current=>current.filter(c=>c.id!==id));
@@ -155,7 +163,7 @@ export default function GamePreview() {
           setRosterCards(current=>current.some(c=>c.id===id) ? current : [...current,card]);
         }
       }}/>
-    </> : screen==="packs" ? <DemoPacks/>
+    </> : screen==="packs" ? <DemoPacks onReveal={()=>setPacks(n=>Math.max(0,n-1))}/>
     : screen==="friends" ? <Friends demo onOpenBattle={roster}/>
     : screen==="profile" ? <DemoRecord onBattle={roster}/>
     : match ? report ?
@@ -232,14 +240,13 @@ export default function GamePreview() {
       }}
       onCancel={roster} onReload={roster} onOpenDeck={()=>navigate("team")} />
     : detail ? <article>
-      <CardFace id={detail.id} mode="detail" />
+      <AbilityCard key={detail.id} id={detail.id} />
       <h2>{detail.name}</h2>
       <CraftStatus id={detail.id} quantity={album.find(c=>c.id===detail.id)?.quantity ?? 0} onReturn={()=>setDetail(null)}/>
       <p>{detail.characterName} · {detail.rarityName}</p>
-      <p>{detail.ability.category} · {detail.ability.cost} ОД · КД {detail.ability.cooldown}</p>
-      <p>{detail.ability.text}</p>
-      <button onClick={collection}>К коллекции</button>
+      <button onClick={()=>navigate("collection",returnDeck)}>К коллекции</button>
     </article> : <section className={sections.collection}>
+      {returnDeck ? <p>Демо колоды · изменения до перезагрузки</p> : <>
       <div className={sections.controls}>
         <p>Демо коллекции · Изменения только на этом экране, без наград.</p>
         <button disabled={album.length===cards.length} onClick={()=>{
@@ -256,12 +263,18 @@ export default function GamePreview() {
           Демо крафта · 4 редкости
         </button>
       </div>
-      <Crafting demo stock={album} exchange={(source,reward)=>setAlbum(previous=>{
-        const updated=previous.map(c=>c.id===source ? {...c,quantity:c.quantity-3} :
+      </>}
+      <Crafting demo stock={album} exchange={(source,reward)=>{
+        const updated=album.map(c=>c.id===source ? {...c,quantity:c.quantity-3} :
           c.id===reward ? {...c,quantity:c.quantity+1} : c);
         if (!updated.some(c=>c.id===reward)) updated.push({...cards.find(c=>c.id===reward)!,quantity:1});
-        return updated;
-      })}/>
+        if (!returnDeck) return setAlbum(updated);
+        setInventory(updated);
+        if (updated.some(c=>c.id===source && c.quantity===0)) {
+          setRosterCards(current=>current.filter(c=>c.id!==source));
+          setTeam(current=>current.filter(c=>c.id!==source));
+        }
+      }}/>
       <CollectionHeader stats={{totalCards:album.reduce((n,c)=>n+c.quantity,0),uniqueCards:album.filter(c=>c.quantity>0).length,progress:album.length}} tab={tab}
         onTab={setTab} />
       {tab==="catalog" ?

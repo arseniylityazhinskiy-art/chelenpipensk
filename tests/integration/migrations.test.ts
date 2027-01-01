@@ -135,6 +135,7 @@ describe("развёртывание схемы на чистой базе", () 
       "202612300001_card_crafts.sql",
       "202612310001_private_pvp.sql",
       "202701010001_tutorial.sql",
+      "202701020001_card_rest.sql",
     ]);
   });
 
@@ -215,8 +216,10 @@ describe("развёртывание схемы на чистой базе", () 
     for (const constraint of EXPECTED_CHECK_CONSTRAINTS) {
       expect(names, `ограничение ${constraint}`).toContain(constraint);
     }
-    // 26 именованных (в том числе все ограничения боёв) + 14 автоматически названных.
-    expect(names).toHaveLength(40);
+    // 26 именованных (в том числе все ограничения боёв) + 16 автоматически названных.
+    expect(names).toHaveLength(42);
+    expect(names).toContain("player_collection_rest_remaining_check");
+    expect(names).toContain("battle_sessions_rules_version_check");
   });
 
   it("сохраняет каталог 1.5 и регистрирует 1.6 с хешем актуального файла", async () => {

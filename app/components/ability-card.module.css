@@ -1,0 +1,19 @@
+.reader,.modal { color:#fff4dc; font:15px/1.5 "Card Manrope",Arial,sans-serif; letter-spacing:normal; text-transform:none; text-align:center; overflow-wrap:anywhere }
+.reader { max-width:400px; margin:auto; width:100% }
+.reader button.flip { display:block; width:100%; margin:0; padding:0; background:none; border:none; color:inherit; cursor:pointer; font:inherit }
+.label,.info,.modal select { display:block; background:linear-gradient(#3b3328,#201f20); color:#ffe0a3; border:1px solid #a17b43; border-radius:10px; font:700 14px/1.25 "Card Manrope",Arial,sans-serif; min-height:44px; padding:8px; cursor:pointer; box-sizing:border-box; max-width:100%; margin:4px auto }
+.label { display:grid; place-items:center }
+.modal select { width:100%; background:#222; font-size:16px }
+.modal { width:min(92vw,410px); max-height:82dvh; overflow:auto; overscroll-behavior:contain; padding:12px; box-sizing:border-box; background:#17181b; border:1px solid #c49a56; border-radius:16px }
+.modal::backdrop { background:#08090bce }
+.sheet { cursor:pointer; text-align:left; border-radius:12px; border:1px solid #aa844c; padding:clamp(12px,4vw,22px); background:radial-gradient(ellipse at top,#42372a,transparent 65%),#19191d; box-shadow:inset 0 0 0 4px #151416,inset 0 0 0 5px #564532 }
+.sheet h3 { font:700 22px/1.2 "Card Lora",Georgia,serif; margin:6px 0 16px; color:#ffe4ad }
+.sheet small,.sheet b,.sheet li::marker { color:#f2cd89 }
+.sheet ol { padding:12px 0 12px 22px; border-block:1px solid #796242 }
+.sheet li+li { margin-top:9px }
+.sheet p { font-size:14px; color:#e2d7c6; margin:6px 0 }
+.reader button:focus-visible,.info:focus-visible { outline:3px solid #ffdf90; outline-offset:2px }
+@media(prefers-reduced-motion:no-preference) {
+ .sheet,.flip > [data-card] { animation:turn .23s ease-out }
+}
+@keyframes turn { from { transform:perspective(800px) rotateY(74deg); opacity:.3 } }

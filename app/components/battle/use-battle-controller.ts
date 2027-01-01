@@ -160,15 +160,17 @@ export function useBattleController() {
       setDeck({ ...data, cards });
       setDeckError(null);
       // Предзаполняем состав прошлой командой, если её карты ещё в колоде.
+      setSelected(previous => previous.filter(c => cards.some(d => d.id === c.id && !d.restRemaining)));
       if (lastTeam.length === 3) {
         const fromLast = lastTeam
-          .map((cardId) => cards.find((card) => card.id === cardId))
+          .map((cardId) => cards.find((card) => card.id === cardId && !card.restRemaining))
           .filter((card): card is DeckCard => Boolean(card));
         if (fromLast.length === 3) {
           setSelected((previous) => (previous.length > 0 ? previous : fromLast));
         }
       }
     } catch {
+      setDeck(null);
       setDeckError("Колода сейчас недоступна. Попробуй загрузить ещё раз.");
     } finally {
       setDeckLoading(false);
@@ -180,9 +182,9 @@ export function useBattleController() {
       setIntent(nextIntent);
       setActionError(null);
       setHint(null);
-      if (!deck) void loadDeck();
+      void loadDeck();
     },
-    [deck, loadDeck],
+    [loadDeck],
   );
 
   const finishTurn = useCallback(
@@ -213,11 +215,12 @@ export function useBattleController() {
         await finishTurn(result.data.battle);
         return;
       }
+      if (result.error.code === "invalid-team") void loadDeck();
       setActionError(result.error.info.message);
       if (result.error.info.hint) setHint(result.error.info.hint);
       if (result.error.info.refresh) void refresh();
     },
-    [finishTurn, refresh, play],
+    [finishTurn, refresh, play, loadDeck],
   );
 
   const confirmTeam = useCallback(async () => {
@@ -249,10 +252,11 @@ export function useBattleController() {
       setInviteMessage("");
       setIntent(null);
     }
+    if (result.error.code === "invalid-team") void loadDeck();
     setActionError(result.error.info.message);
     if (result.error.info.hint) setHint(result.error.info.hint);
     if (result.error.info.refresh) void refresh();
-  }, [intent, selected, startBattle, finishTurn, refresh]);
+  }, [intent, selected, startBattle, finishTurn, refresh, loadDeck]);
 
   const move = useCallback(
     async (kind: BattleActionKind, target?: string, allyTarget?: string) => {
@@ -319,12 +323,8 @@ export function useBattleController() {
       openTeam({kind:"pvpFriend"});
       return;
     }
-    if (lastTeam.length !== 3) {
-      openTeam({ kind: battle.mode === "pve" ? "pve" : "pvpCreate" });
-      return;
-    }
-    await startBattle(battle.mode, lastTeam);
-  }, [battle, lastTeam, openTeam, startBattle]);
+    openTeam({ kind: battle.mode === "pve" ? "pve" : "pvpCreate" });
+  }, [battle, openTeam]);
 
   // Поллинг PvP: ожидание соперника и его ходы приходят сами.
   const pollKey = !playback && battle && shouldPoll(battle.status) ? `${battle.id}:${battle.status}` : null;

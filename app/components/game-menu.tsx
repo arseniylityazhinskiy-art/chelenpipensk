@@ -56,7 +56,8 @@ export function GameNavigation({ screen, onOpen }: MenuProps & { screen: Screen 
 
 const shortcuts = ["collection", "team", "friends", "profile"] as const;
 
-export function GameHome({ onOpen, preview = false }: MenuProps & { preview?: boolean }) {
+export function GameHome({ onOpen, preview = false, packCount }: MenuProps & { preview?: boolean; packCount?: number }) {
+  const count = packCount && packCount > 0 ? packCount : null;
   return <div className={css.home}>
     <section className={css.hero}>
       <div className={css.fan} aria-hidden="true">
@@ -70,8 +71,10 @@ export function GameHome({ onOpen, preview = false }: MenuProps & { preview?: bo
           <button className="tile" type="button" onClick={() => onOpen("battle")}>
             <Icon id="battle" />{preview ? "Состав и бой" : "В бой"}
           </button>
-          <button className="tile" type="button" onClick={() => onOpen("packs")}>
+          <button className={`tile ${css.packs}`} type="button" onClick={() => onOpen("packs")}
+            aria-label={count ? labels.packs + ". Неоткрытых наборов: " + count : undefined}>
             <Icon id="packs" />{labels.packs}
+            {count && <span className={css.badge} aria-hidden="true">{count}</span>}
           </button>
         </div>
       </div>

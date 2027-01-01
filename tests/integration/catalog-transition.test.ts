@@ -65,6 +65,10 @@ it.each([false, true])("сохраняет прогресс и историю, �
   await register();
   await migrate();
   await migrate();
+  expect(await snapshot()).toEqual(expected);
+  await applySqlFiles(target,files.slice(5));
+  expected.cards[0].rest_remaining=0;
+  expected.players[0].tutorial_status="skipped";
   const profile = await getGameProfile(player, pool);
   expect(profile.packCount).toBe(19);
   expect(profile.collection.totalCards).toBe(1);
@@ -118,6 +122,7 @@ it("adds crafting to a populated 1.6 database without changing existing rows",as
   await applySqlFiles(target,[files[5]]);
   expect(await snapshot()).toEqual(before);
   await expect(pool.query("UPDATE player_collection SET quantity=-1")).rejects.toMatchObject({code:"23514"});
+  await applySqlFiles(target,files.slice(6));
   await pool.query("UPDATE player_collection SET quantity=0");
   expect((await getGameProfile(player,pool)).collection.progress).toBe(1);
 });
