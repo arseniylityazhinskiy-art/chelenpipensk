@@ -31,10 +31,10 @@ test("a result is relative to the player and never assumes an XP award",()=>{
   expect(report(finishedView(),true)).not.toContain("XP");
 });
 
-test("the daily cap is separate from the actual award",()=>{
-  const stats={xp:777,xpToday:300,dailyCap:300,battles:{wins:0,losses:0,draws:0,total:0,pve:0,pvp:0,unfinished:0}};
+test("daily XP is separate from the actual award",()=>{
+  const stats={xp:777,xpToday:300,levelPacks:0,battles:{wins:0,losses:0,draws:0,total:0,pve:0,pvp:0,unfinished:0}};
   const html=report(finishedView({reward:null}),false,stats);
-  expect(html).toContain("Лимит достигнут");
+  expect(html).toContain("300 XP (UTC)");
   expect(html).not.toContain("+30 XP");
   expect(report(finishedView(),false,stats)).not.toContain("Лимит достигнут");
 });

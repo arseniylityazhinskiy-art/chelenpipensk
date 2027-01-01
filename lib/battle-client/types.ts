@@ -95,7 +95,7 @@ export type BattleLogEntry = {
   note?: string;
 };
 
-export type BattleReward = { kind: "xp"; amount: number; xp: number };
+export type BattleReward = { kind: "xp"; amount: number; xp: number; levelUp?: { level: number; packs: number } };
 
 export type BattlePlayer = { id: string; displayName: string };
 
@@ -150,7 +150,7 @@ export type BattleHistoryEntry = {
 export type BattleStats = {
   xp: number;
   xpToday: number;
-  dailyCap: number;
+  levelPacks?: number;
   battles: {
     total: number;
     wins: number;

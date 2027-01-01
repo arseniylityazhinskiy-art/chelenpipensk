@@ -152,3 +152,10 @@ it("runtime can craft but cannot edit or erase the journal",async()=>{
   for (const sql of ["DELETE FROM card_crafts","UPDATE card_crafts SET spent=3"])
     await expect(appPool.query(sql)).rejects.toMatchObject({code:"42501"});
 });
+
+it("runtime grants earned levels without ledger update rights", async () => {
+  const p = await createPlayer(getPool());
+  await getPool().query("UPDATE players SET xp=700 WHERE id=$1",[p.id]);
+  expect((await getGameProfile({...p,xp:700},appPool)).packCount).toBe(26);
+  expect((await getGameProfile({...p,xp:700},appPool)).packCount).toBe(26);
+});

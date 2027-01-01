@@ -1,4 +1,5 @@
 import "server-only";
+import { grantLevels } from "@/lib/game/level-grants";
 import type { Pool, PoolClient, QueryResultRow } from "pg";
 import catalog from "@/lib/catalog.json";
 import { getPool } from "@/lib/db";
@@ -21,6 +22,7 @@ type WalletRow = QueryResultRow & { packCount: number };
 
 export async function getGameProfile(player: CurrentPlayer, pool: Pick<Pool, "query"> = getPool()): Promise<GameProfile> {
   await ensureStarterPacks(pool as PoolClient, player.id);
+  await grantLevels(pool, player.id, player.xp);
   const [walletResult, collectionResult] = await Promise.all([
     pool.query<WalletRow>(
       `SELECT pack_count AS "packCount" FROM public.player_wallets WHERE player_id = $1`,
