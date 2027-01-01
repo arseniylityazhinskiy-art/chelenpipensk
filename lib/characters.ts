@@ -1,12 +1,12 @@
 import catalog from "./catalog.json";
-import { basicDamage, ORIGINAL_BY_ID, CARD_V11_BY_ID, type RulesVersion } from "./battle/v11/cards";
+import { basicDamage, cardsForRules, CURRENT_RULES, type RulesVersion } from "./battle/v11/cards";
 import { formatAbility } from "./ability-copy";
 
 export const characters = catalog.characters;
 
 function displayCards(rules: RulesVersion) {
   return catalog.cards.map(card => {
-    const { hp, atk, spd, ability } = (rules === 1 ? ORIGINAL_BY_ID : CARD_V11_BY_ID)[card.id];
+    const { hp, atk, spd, ability } = cardsForRules(rules)[card.id];
     return {
       ...card,
       stats: { hp, attack: basicDamage(atk, rules), speed: spd },
@@ -14,8 +14,17 @@ function displayCards(rules: RulesVersion) {
     };
   });
 }
-export const cards = displayCards(2);
-export const originalCards = displayCards(1);
+export const cards = displayCards(CURRENT_RULES);
+const v2Cards = displayCards(2);
+const displayIndex = {
+  1: new Map(displayCards(1).map(c => [c.id, c])),
+  2: new Map(v2Cards.map(c => [c.id, c])),
+  3: new Map(cards.map(c => [c.id, c])),
+};
+
+export function displayCard(id: string, rules: RulesVersion = CURRENT_RULES) {
+  return displayIndex[rules].get(id);
+}
 
 export const initialCharacters = catalog.characters.map(
   (character) => character.name

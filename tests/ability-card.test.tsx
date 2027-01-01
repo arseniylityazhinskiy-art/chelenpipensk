@@ -21,3 +21,10 @@ test.each([undefined,0,1,42,123456789])("wallet count %s", packCount => {
     expect(html).toContain(`>${packCount}</span>`);
   } else expect(html).not.toContain("Неоткрытых наборов");
 });
+
+test.each([1,2,3] as const)("battle help uses the pinned rules %i", rules => {
+  const html = renderToStaticMarkup(<AbilityCard id="C006" rules={rules} reverse/>);
+  expect(html.match(/<li>/g)).toHaveLength(rules === 3 ? 2 : 1);
+  const front = renderToStaticMarkup(<AbilityCard id="C005" rules={rules}/>);
+  expect(front).toContain("Здоровье " + ({1:35,2:42,3:34})[rules]);
+});

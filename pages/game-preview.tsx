@@ -44,14 +44,14 @@ const demoRest = (id:string) => id==="C005" ? 2 : id==="C008" ? 1 : 0;
 
 const scenes = [
   {name:"Две цели · ожидание", teamA:["C065","C009","C026"]},
-  {name:"Огонь и скорость", teamA:["C005","C010","C026"]},
-  {name:"Яд и ослабление", teamA:["C043","C002","C021"]},
-  {name:"Лечение и щит", teamA:["C074","C002","C026"], wounded:true},
+  {name:"Огонь и скорость", teamA:["C005","C009","C026"]},
+  {name:"Яд и ослабление", teamA:["C043","C009","C011"]},
+  {name:"Лечение и щит", teamA:["C074","C009","C011"], wounded:true},
 ];
 
 function practice(scene:typeof scenes[number]) {
   const state = createBattle({
-    seed:"practice", teamA:scene.teamA, teamB:[scene.wounded?"C065":"C011","C006","C036"],
+    seed:"lesson0", teamA:scene.teamA, teamB:[scene.wounded?"C065":"C016","C031","C001"],
   });
   if (scene.wounded) {
     const actor = state.activeUid!;

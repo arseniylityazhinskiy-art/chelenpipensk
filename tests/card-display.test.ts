@@ -12,7 +12,7 @@ test("card details use v1.1 stats and abilities", () => {
   expect(cards).toHaveLength(80);
   expect(new Set(cards.map(c => c.id)).size).toBe(80);
   expect(CARDS_V11).toHaveLength(80);
-  expect(CARDS_V11.flatMap(c => c.ability.steps)).toHaveLength(116);
+  expect(CARDS_V11.flatMap(c => c.ability.steps)).toHaveLength(117);
   for (const card of cards) {
     const registered = catalog.cards.find(c => c.id === card.id)!;
     const { hp, atk, spd, ability } = CARD_V11_BY_ID[card.id];
@@ -59,15 +59,15 @@ test("every displayed step keeps its effect, target, amount, cost, cooldown and 
 
 test.each([
   ["C005", /всей команде скорость на 2.*Поджигает всех врагов.*получает 2/],
-  ["C009", /7 урона.*Поджигает выбранного врага/],
+  ["C009", /10 урона.*Поджигает выбранного врага/],
   ["C021", /щит на 5.*скорость на 2/],
   ["C022", /щит на 5.*атаку на 2/],
   ["C043", /Снижает.*атаку.*Снижает.*скорость.*дозу яда/],
   ["C063", /Повышает.*атаку на 2/],
-  ["C065", /Повышает союзнику или себе скорость на 2.*Снижает выбранному врагу скорость на 2.*следующего раунда/],
-  ["C072", /щит на 5.*скорость на 3/],
-  ["C073", /Повышает.*скорость на 2/],
-  ["C080", /до 12 здоровья.*регенерацию.*до 3 здоровья/],
+  ["C065", /Повышает союзнику или себе скорость на 3.*Снижает выбранному врагу скорость на 3.*следующего раунда/],
+  ["C072", /щит на 10.*скорость на 3/],
+  ["C073", /Повышает.*скорость на 3/],
+  ["C080", /до 7 здоровья.*регенерацию.*до 3 здоровья/],
 ] as const)("%s ability", (id, pattern) => {
   expect(cards.find(card => card.id === id)?.ability.text).toMatch(pattern);
 });

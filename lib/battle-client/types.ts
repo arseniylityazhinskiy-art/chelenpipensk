@@ -100,7 +100,7 @@ export type BattleReward = { kind: "xp"; amount: number; xp: number; levelUp?: {
 export type BattlePlayer = { id: string; displayName: string };
 
 export type BattleView = {
-  rules?: 1 | 2;
+  rules?: 1 | 2 | 3;
   isPrivate?: boolean;
   clock?: { deadline: number; serverNow: number; streak: [number, number] };
   id: string;

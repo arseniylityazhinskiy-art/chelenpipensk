@@ -1,12 +1,12 @@
 "use client";
 
+import type { RulesVersion } from "@/lib/battle/v11/cards";
 import Image from "next/image";
 import { useState } from "react";
-import { cards, originalCards } from "@/lib/characters";
+import { displayCard } from "@/lib/characters";
 import { formatAbility } from "@/lib/ability-copy";
 import styles from "./card-face.module.css";
 
-const catalog = new Map(cards.map(card => [card.id, card]));
 const icons = {
   HP: "M12 21 3 12C-4 3 8 0 12 6c4-6 16-3 9 6Z",
   ATK: "M21 2 15 4 7 14 4 11 2 13 6 17 2 21 4 23 8 19 12 23 14 21 11 18 21 8Z",
@@ -35,10 +35,10 @@ function Layer({file, frame = false}: {file: string; frame?: boolean}) {
     onLoad={() => setStatus("ready")} onError={() => setStatus("failed")} />;
 }
 
-type Props = { rules?: 1 | 2; id: string; mode?: "detail" | "mini" | "portrait" };
+type Props = { rules?: RulesVersion; id: string; mode?: "detail" | "mini" | "portrait" };
 
 export function CardFace({id, rules, mode = "mini"}: Props) {
-  const card = rules === 1 ? originalCards.find(c=>c.id===id) : catalog.get(id);
+  const card = displayCard(id, rules);
   if (!card) return <span>{id}</span>;
   const {name, characterName, rarity, stats, ability} = card;
   const values = {HP: stats.hp, ATK: stats.attack, SPD: stats.speed};

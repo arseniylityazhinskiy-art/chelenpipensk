@@ -980,7 +980,7 @@ async function createBattleRow(
        (mode, status, catalog_version, player_a, player_b, team_a, team_b, seed, expires_at, is_private, uses_card_rest, rules_version)
      VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6::jsonb, $7, now() + make_interval(secs => $8), $9, true, $10)
      RETURNING id::text AS id`,
-    [mode, status, catalog.version, playerId, teamJson(teamA), teamB ? teamJson(teamB) : null, seed, ttl, isPrivate, CURRENT_RULES],
+    [mode, status, catalog.version, playerId, teamJson(teamA), teamB ? teamJson(teamB) : null, seed, ttl, isPrivate, process.env.BATTLE_NEW_RULES === "2" ? 2 : CURRENT_RULES],
   );
 
   const id = inserted.rows[0]?.id;
@@ -1107,9 +1107,9 @@ export async function createBattle(
 
 /** Присоединение к PvP-партии: по ссылке или автоподбор ожидающего соперника. */
 // A link authorizes no reads of players, lineups or the battle log.
-export async function invitationStatus(player: CurrentPlayer, id: string, pool = getPool()) {
-  const result = await pool.query<{state: string}>(`
-    SELECT CASE
+export async function invitationInfo(player: CurrentPlayer, id: string, pool = getPool()) {
+  const result = await pool.query<{state: string; rules: RulesVersion}>(`
+    SELECT rules_version AS rules, CASE
       WHEN player_b IS NOT NULL THEN 'taken'
       WHEN status = 'abandoned' THEN 'cancelled'
       WHEN status = 'expired' OR expires_at <= clock_timestamp() THEN 'expired'
@@ -1118,7 +1118,12 @@ export async function invitationStatus(player: CurrentPlayer, id: string, pool =
       ELSE 'open' END AS state
     FROM public.battle_sessions WHERE id = $1 AND mode = 'pvp'`,
     [requireUuid(id, "not-found"), player.id]);
-  return result.rows[0]?.state ?? "missing";
+  const row = result.rows[0];
+  return row?.state === "open" ? row : { state: row?.state ?? "missing" };
+}
+
+export async function invitationStatus(player: CurrentPlayer, id: string, pool = getPool()) {
+  return (await invitationInfo(player, id, pool)).state;
 }
 
 export async function joinBattle(

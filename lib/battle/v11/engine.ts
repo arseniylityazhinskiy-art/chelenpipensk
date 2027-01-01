@@ -21,7 +21,7 @@
  * - бой завершается при вымирании стороны; ничья при одновременном уничтожении
  *   обеих команд или равном суммарном HP после 20-го раунда.
  */
-import { basicDamage, CURRENT_RULES, ORIGINAL_BY_ID, type RulesVersion, CARD_V11_BY_ID } from "./cards";
+import { basicDamage, CURRENT_RULES, cardsForRules, type RulesVersion } from "./cards";
 import type {
   AbilityData,
   ActiveEffect,
@@ -114,7 +114,7 @@ export function effectiveSpd(fighter: FighterState): number {
 }
 
 export function cardOf(cardId: string, rules: RulesVersion = CURRENT_RULES): CardData {
-  const card = (rules === 1 ? ORIGINAL_BY_ID : CARD_V11_BY_ID)[cardId];
+  const card = cardsForRules(rules)[cardId];
   if (!card) throw new BattleRuleError("unknown-card", `Неизвестная карта ${cardId}`);
   return card;
 }

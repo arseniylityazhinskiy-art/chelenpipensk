@@ -1,5 +1,6 @@
 "use client";
 
+import type { RulesVersion } from "@/lib/battle/v11/cards";
 import { AbilityInfo } from "../ability-card";
 import { CardFace } from "@/app/components/card-face";
 
@@ -12,6 +13,7 @@ import { addToRosterProblem, emptySlots, rosterProblem, TEAM_SIZE } from "@/lib/
 import type { DeckCard, DeckSnapshot } from "@/lib/battle-client/types";
 
 type TeamPickerProps = {
+  rules?: RulesVersion;
   title: string;
   subtitle: string;
   deck: Pick<DeckSnapshot, "cards" | "count"> | null;
@@ -31,6 +33,7 @@ type TeamPickerProps = {
 };
 
 export function TeamPicker({
+  rules,
   title,
   subtitle,
   deck,
@@ -77,7 +80,7 @@ export function TeamPicker({
           {selected.map(card => (
             <button key={card.id} type="button" className="bt-slot filled" style={rarityStyle(card)}
               aria-label={`Убрать: ${card.name}`} onClick={()=>onToggle(card)} disabled={busy}>
-              <CardFace id={card.id} mode="portrait"/>
+              <CardFace rules={rules} id={card.id} mode="portrait"/>
               <strong>{card.name}</strong>
               <span className="bt-slot-exit">Убрать</span>
             </button>
@@ -165,13 +168,13 @@ export function TeamPicker({
                   title={reason ?? undefined}
                   aria-pressed={isSelected}
                 >
-                  <CardFace id={card.id} />
+                  <CardFace rules={rules} id={card.id} />
                   <span>×{card.quantity ?? 1}</span>
                   <Identity card={card}/>
-                  <Attributes id={card.id}/>
+                  <Attributes rules={rules} id={card.id}/>
                   <span className={s.pick}>{isSelected ? "✓ В составе" : reason ?? "+ Выбрать"}</span>
                 </button>
-                <AbilityInfo ids={[card.id]} label={card.name}/>
+                <AbilityInfo rules={rules} ids={[card.id]} label={card.name}/>
                 </div>
               );
             })}
