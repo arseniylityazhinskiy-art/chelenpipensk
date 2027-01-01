@@ -7,7 +7,7 @@ import css from "./game-menu.module.css";
 
 const labels = {
   home: "Главная", collection: "Коллекция", battle: "Битва", packs: "Открыть набор",
-  team: "Моя колода", friends: "Друзья", profile: "Профиль",
+  friends: "Друзья", profile: "Профиль",
 };
 export type Screen = keyof typeof labels;
 type MenuProps = { onOpen: (screen: Screen) => void };
@@ -17,7 +17,7 @@ const paths: Record<Screen, string> = {
   collection: "M8 3h12v16H8zM5 6H3v16h12v-1M14 7l3 4-3 4-3-4z",
   battle: "M3 3l4 1 12 14-2 2L4 7ZM14 20l6-6M18 19l3 3M14 8l4-4 3-1-1 4-4 4M8 14l-5 7 7-5M4 14l6 6",
   packs: "M4 2h16v20H4zM4 5h16M4 19h16M12 7c0 3 2 5 5 5-3 0-5 2-5 5 0-3-2-5-5-5 3 0 5-2 5-5Z",
-  team: "M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+
   friends: "M2 20v-2a6 6 0 0 1 12 0v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 3a4 4 0 0 1 0 8m1 2q5 1 5 7",
   profile: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-1a8 7 0 0 1 16 0v1",
 };
@@ -33,7 +33,7 @@ export function GameHeader({ accountLabel, onOpen }: MenuProps & { accountLabel:
   return <header className={css.mast}>
     <div className={css.brand}>
       <Image className={css.seal} src="/card-lab-assets/game-logo.webp" alt="" width={44} height={44} unoptimized />
-      <div><strong>ЧЛЕНПИПЕНСК</strong><small>Жетоны · не заведены</small></div>
+      <div><strong>ЧЛЕНПИПЕНСК</strong></div>
     </div>
     <button className={`account-button ${css.account}`} type="button" onClick={() => onOpen("profile")}>
       <Icon id="profile" /><span>{accountLabel}</span>
@@ -54,7 +54,7 @@ export function GameNavigation({ screen, onOpen }: MenuProps & { screen: Screen 
   </nav>;
 }
 
-const shortcuts = ["collection", "team", "friends", "profile"] as const;
+const shortcuts = ["collection", "friends", "profile"] as const;
 
 export function GameHome({ onOpen, preview = false, packCount }: MenuProps & { preview?: boolean; packCount?: number }) {
   const count = packCount && packCount > 0 ? packCount : null;

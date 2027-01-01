@@ -1,8 +1,8 @@
 import { Friends, Profile, RecordView } from "@/app/components/social";
 import type { BattleHistoryEntry } from "@/lib/battle-client/types";
-import { DeckEditor, RestNote, type DeckFilters } from "@/app/components/battle/deck-editor";
-import { TEAM_SIZE, toggleRosterCard } from "@/lib/battle-client/roster";
-import { DECK_MINIMUM_SIZE, DECK_MAXIMUM_SIZE, isDeckReady } from "@/lib/game/deck-rules";
+import { RestNote } from "@/app/components/battle/deck-editor";
+import { toggleRosterCard } from "@/lib/battle-client/roster";
+
 import { DemoPacks, useSectionMotion } from "@/app/components/pack-stage";
 import pack from "@/app/components/pack-stage.module.css";
 import { CollectionCatalog } from "@/app/components/collection-catalog";
@@ -62,15 +62,8 @@ function practice(scene:typeof scenes[number]) {
 }
 
 export default function GamePreview() {
-  const [returnDeck,setReturnDeck] = useState<DeckFilters>();
+  const [previous,setPrevious] = useState<string[]>([]);
   const [team, setTeam] = useState<DeckCard[]>([]);
-  const [inventory,setInventory] = useState(()=>pool.map((card,i)=>({...card,quantity:i===1?3:1})));
-  const [rosterCards, setRosterCards] = useState(()=>pool.slice(0,DECK_MINIMUM_SIZE));
-  const deck = {
-    cards:rosterCards.map((card,index)=>({...card,position:index+1,restRemaining:demoRest(card.id)})), collection:inventory.map(c=>({...c,restRemaining:demoRest(c.id)})),
-    count:rosterCards.length, minimumSize:DECK_MINIMUM_SIZE, maximumSize:DECK_MAXIMUM_SIZE,
-    isReady:isDeckReady(rosterCards.length),
-  };
   const [example, setExample] = useState<"pve" | "pvp" | "timeout" | "loss" | "draw" | null>(null);
   const [match, setMatch] = useState<BattleState | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
@@ -78,7 +71,9 @@ export default function GamePreview() {
   const [packs,setPacks] = useState(3);
   const [detail, setDetail] = useState<typeof cards[number] | null>(null);
   const [sample,setAlbum] = useState(()=>pool.map((card,i)=>({...card,quantity:i===0?2:1})));
-  const album=returnDeck ? inventory : sample;
+  const album=sample;
+  const owned=album.filter(c=>c.quantity>0).map(c=>({...c,restRemaining:demoRest(c.id)}));
+  const deck={cards:owned,count:owned.length};
   const [error, setError] = useState<string | null>(null);
   const [tab,setTab] = useState<"owned"|"catalog">("owned");
   const [host,setHost] = useState<string[]>([]);
@@ -92,8 +87,8 @@ export default function GamePreview() {
     setComputer(payload.battle);
     play(payload, payload.computerSteps[0].turnNo);
   }
-  function navigate(next: Screen, filters?: DeckFilters) {
-    setReturnDeck(filters);
+  function navigate(next: Screen) {
+    setTeam([]);
     skip();
     setComputer(null);
     setScreen(next);
@@ -149,21 +144,7 @@ export default function GamePreview() {
         <button aria-pressed={screen === "collection"} onClick={collection}>Коллекция</button>
         <button aria-pressed={screen === "battle"} onClick={roster}>Состав и бой</button>
       </div>
-    {screen==="collection" && returnDeck && <button onClick={()=>navigate("team",returnDeck)}>← К колоде</button>}
-    {screen==="team" ? <>
-      <h2>Моя колода · демо</h2>
-      <p>Изменения действуют до перезагрузки. Удалённая карта покидает и тестовую тройку.</p>
-      <DeckEditor deck={deck} initial={returnDeck} onCollection={filters=>navigate("collection",filters)} onBattle={roster} onChange={(method,id)=>{
-        const card=inventory.find(c=>c.id===id && c.quantity>0);
-        if (!card) return;
-        if (method==="DELETE") {
-          setRosterCards(current=>current.filter(c=>c.id!==id));
-          setTeam(current=>current.filter(c=>c.id!==id));
-        } else {
-          setRosterCards(current=>current.some(c=>c.id===id) ? current : [...current,card]);
-        }
-      }}/>
-    </> : screen==="packs" ? <DemoPacks onReveal={()=>setPacks(n=>Math.max(0,n-1))}/>
+    {screen==="packs" ? <DemoPacks onReveal={()=>setPacks(n=>Math.max(0,n-1))}/>
     : screen==="friends" ? <Friends demo onOpenBattle={roster}/>
     : screen==="profile" ? <DemoRecord onBattle={roster}/>
     : match ? report ?
@@ -189,7 +170,7 @@ export default function GamePreview() {
         onRefresh={() => setError(null)} onResign={roster} />
     </> : screen === "battle" ? !mode ?
       <section className={sections.hall}>
-        <div className={css.tabs}><button onClick={showComputer}>Ходы ИИ</button><button onClick={()=>navigate("team")}>Моя колода</button></div>
+        <div className={css.tabs}><button onClick={showComputer}>Ходы ИИ</button></div>
         <BattleHall preview busy={false} onChoose={setMode} />
         <div className={pack.stock}>
           <h3>Финал боя · демо</h3>
@@ -222,9 +203,9 @@ export default function GamePreview() {
           <button onClick={roster}>На арену</button>
         </div>
       </section>
-    : <TeamPicker title={mode==="pvpFriend" ? host.length ? "Тройка друга · демо" : "Вызов по ссылке · демо" : mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой колоды. Вы управляете обеими командами."
+    : <TeamPicker title={mode==="pvpFriend" ? host.length ? "Тройка друга · демо" : "Вызов по ссылке · демо" : mode === "pve" ? "Против ИИ · демо" : mode === "pvpCreate" ? "Создать вызов · демо" : "Найти соперника · демо"} subtitle="Выберите троих из тестовой коллекции. Вы управляете обеими командами."
       deck={deck} loading={false} error={null} selected={team} busy={false} actionError={null}
-      confirmLabel={mode==="pvpFriend" ? host.length ? "Принять бой" : "Вызвать друга" : "Начать бой"} deckMinimum={mode==="pve" ? TEAM_SIZE : deck.minimumSize}
+      confirmLabel={mode==="pvpFriend" ? host.length ? "Принять бой" : "Вызвать друга" : "Начать бой"} previous={host.length ? [] : previous} onRepeat={setTeam}
       onToggle={card => setTeam(current => toggleRosterCard(current,card))}
       onConfirm={() => {
         const ids = team.map(c=>c.id);
@@ -234,19 +215,19 @@ export default function GamePreview() {
           window.scrollTo(0,0);
           return;
         }
+        setPrevious(host.length ? host : ids);
         setMatch(createBattle({
           seed: "card-preview", teamA: host.length ? host : ids, teamB: host.length ? ids : ["C041","C054","C075"],
         }));
       }}
-      onCancel={roster} onReload={roster} onOpenDeck={()=>navigate("team")} />
+      onCancel={roster} onReload={roster} onCollection={()=>navigate("collection")} />
     : detail ? <article>
       <AbilityCard key={detail.id} id={detail.id} />
       <h2>{detail.name}</h2>
       <CraftStatus id={detail.id} quantity={album.find(c=>c.id===detail.id)?.quantity ?? 0} onReturn={()=>setDetail(null)}/>
       <p>{detail.characterName} · {detail.rarityName}</p>
-      <button onClick={()=>navigate("collection",returnDeck)}>К коллекции</button>
+      <button onClick={()=>navigate("collection")}>К коллекции</button>
     </article> : <section className={sections.collection}>
-      {returnDeck ? <p>Демо колоды · изменения до перезагрузки</p> : <>
       <div className={sections.controls}>
         <p>Демо коллекции · Изменения только на этом экране, без наград.</p>
         <button disabled={album.length===cards.length} onClick={()=>{
@@ -263,17 +244,11 @@ export default function GamePreview() {
           Демо крафта · 4 редкости
         </button>
       </div>
-      </>}
       <Crafting demo stock={album} exchange={(source,reward)=>{
         const updated=album.map(c=>c.id===source ? {...c,quantity:c.quantity-3} :
           c.id===reward ? {...c,quantity:c.quantity+1} : c);
         if (!updated.some(c=>c.id===reward)) updated.push({...cards.find(c=>c.id===reward)!,quantity:1});
-        if (!returnDeck) return setAlbum(updated);
-        setInventory(updated);
-        if (updated.some(c=>c.id===source && c.quantity===0)) {
-          setRosterCards(current=>current.filter(c=>c.id!==source));
-          setTeam(current=>current.filter(c=>c.id!==source));
-        }
+        setAlbum(updated);
       }}/>
       <CollectionHeader stats={{totalCards:album.reduce((n,c)=>n+c.quantity,0),uniqueCards:album.filter(c=>c.quantity>0).length,progress:album.length}} tab={tab}
         onTab={setTab} />
@@ -314,7 +289,7 @@ function DemoRecord({onBattle}:{onBattle:()=>void}) {
     </div>
     <RecordView key={state} onOpenBattle={onBattle} onRetry={()=>setState("Матчи")}
       error={state==="Ошибка"?"Демо · Не удалось загрузить профиль":null}
-      stats={ready?{xp:empty?0:240,xpToday:0,dailyCap:300,
+      stats={ready?{xp:empty?0:840,xpToday:empty?0:315,levelPacks:empty?0:6,
         battles:{total:count,wins:count/3,losses:count/3,draws:count/3,pve:count/2,pvp:count/2,unfinished:0}}:null}
       history={ready?(empty?[]:sample):null}/>
   </Profile>;

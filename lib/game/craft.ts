@@ -1,5 +1,5 @@
 import "server-only";
-import { PVP_MIN_DECK_SIZE } from "@/lib/battle/service";
+
 import { randomInt } from "node:crypto";
 import type { Pool } from "pg";
 import catalog from "@/lib/catalog.json";
@@ -57,9 +57,8 @@ export async function craftCard(playerId: string, cardId: string, requestId: str
       await client.query(
         `UPDATE public.battle_sessions SET status='abandoned', finished_at=now(), updated_at=now()
          WHERE player_a=$1 AND status='waiting' AND mode='pvp'
-           AND (team_a @> jsonb_build_array(jsonb_build_object('cardId',$2::text))
-             OR (SELECT count(*) FROM public.player_deck_cards WHERE deck_id=$3) < $4)`,
-        [playerId, cardId, deck.rows[0]?.id ?? null, PVP_MIN_DECK_SIZE],
+           AND team_a @> jsonb_build_array(jsonb_build_object('cardId',$2::text))`,
+        [playerId, cardId],
       );
     }
     const rewardId = candidates[draw(candidates.length)].id;

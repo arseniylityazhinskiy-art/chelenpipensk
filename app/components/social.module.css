@@ -81,3 +81,13 @@
 .rival bdi { font:700 17px/1.3 var(--display); }
 .rival small { margin-top:4px; }
 .rival > span:last-child { font-size:22px; }
+
+.rank { display:flex; align-items:center; gap:14px; margin:14px 0; }
+.rank > b {
+  display:grid; place-items:center; flex:none; width:62px; aspect-ratio:1; border-radius:50%;
+  border:2px solid #d5b16b; color:#ffe1a3; font:700 20px var(--display);
+  background:radial-gradient(circle at 50% 20%,#5e4b34,#1c1815 80%);
+  box-shadow:inset 0 0 0 4px #211b17,inset 0 0 0 5px #80633a;
+}
+.rank strong { font:700 21px var(--display); }
+.rank span { color:#ffdb93; white-space:nowrap; }

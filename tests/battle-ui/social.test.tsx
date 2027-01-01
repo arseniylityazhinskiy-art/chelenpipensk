@@ -19,7 +19,7 @@ test("profile keeps independent fetch failures distinct from zero and empty hist
   expect(partial).toContain("Техническое поражение");
   expect(partial).toContain("Второй");
   expect(partial).not.toContain("0 XP");
-  const noHistory=render(<RecordView stats={{xp:72,xpToday:12,dailyCap:300,
+  const noHistory=render(<RecordView stats={{xp:72,xpToday:12,levelPacks:0,
     battles:{total:1,wins:0,losses:1,draws:0,pvp:1,pve:0,unfinished:0}}}
     history={null} error="Ошибка" onOpenBattle={action}/>);
   expect(noHistory).toContain("72 XP");

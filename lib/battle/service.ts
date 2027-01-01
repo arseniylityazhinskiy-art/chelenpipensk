@@ -1,7 +1,9 @@
 import "server-only";
+import { grantLevels } from "@/lib/game/level-grants";
 import { ensureStarterPacks } from "@/lib/game/starter-packs";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { rarityProblem } from "@/lib/battle-client/roster";
 import catalog from "@/lib/catalog.json";
 import { restDuration } from "@/lib/game/card-rest";
 import { getPool } from "@/lib/db";
@@ -58,8 +60,7 @@ import { basicDamage, CURRENT_RULES, type RulesVersion, CARD_V11_BY_ID } from ".
  *      `battle_actions(session_id, request_id)`, частичные индексы активных
  *      партий, `battle_rewards`) отсекают повторы на уровне данных.
  *
- * Опыт начисляется в `awardXp` и ограничен
- * утверждённым дневным потолком по UTC-суткам.
+ * Опыт начисляется один раз при завершении.
  */
 
 export const BATTLE_MODES = ["pve", "pvp"] as const;
@@ -73,19 +74,10 @@ export const BATTLE_TTL_SECONDS = {
   pvpActive: 2 * 60 * 60,
 } as const;
 
-/**
- * Дневной лимит относится только к опыту.
- *
- * Значения утверждены владельцем проекта: победа 30, ничья 25, поражение 20.
- * Порядок величин задан правилом «участие тоже ценно»: проигравший получает
- * меньше победителя, но не в разы, поэтому договорные PvP-обмены победами не
- * выгоднее честной игры. Потолок — 300 XP за сутки UTC.
- */
 export const BATTLE_XP = {
   win: 30,
   draw: 25,
   loss: 20,
-  dailyCap: 300,
 } as const;
 
 /** Предохранитель: столько действий ИИ сервер сделает за один запрос максимум. */
@@ -93,9 +85,6 @@ const MAX_COMPUTER_ACTIONS = 64;
 
 /** Сколько последних записей журнала отдаётся клиенту. */
 export const BATTLE_LOG_LIMIT = 40;
-
-/** Минимальный размер колоды для PvP (Freeze §4, Combat Spec §5). */
-export const PVP_MIN_DECK_SIZE = 6;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CARD_ID_PATTERN = /^C\d{3}$/;
@@ -170,7 +159,7 @@ type SessionRow = {
 
 type ActionRow = { turnNo: number; side: number; requestId: string; decision: unknown };
 type StoredActionRow = { uid: string; action: BattleIntent };
-type RewardRow = { amount: number; xp: number };
+type RewardRow = { amount: number; xp: number; level: number | null; packs: number | null };
 type PlayerRow = { id: string; displayName: string };
 
 const SESSION_COLUMNS = `id::text AS id,
@@ -329,18 +318,6 @@ async function findUnfinished(client: PoolClient, playerId: string): Promise<str
   return result.rows[0]?.id ?? null;
 }
 
-async function deckSize(client: PoolClient, playerId: string): Promise<number> {
-  const result = await client.query<{ count: number }>(
-    `SELECT count(*)::int AS count
-       FROM public.player_deck_cards AS dc
-       JOIN public.player_decks AS d ON d.id = dc.deck_id
-      WHERE d.player_id = $1 AND d.catalog_version = $2`,
-    [playerId, catalog.version],
-  );
-  return Number(result.rows[0]?.count ?? 0);
-}
-
-/** Карты команды обязаны лежать в колоде игрока и принадлежать ему. */
 async function resolveTeam(client: PoolClient, playerId: string, cardIds: string[]): Promise<string[]> {
   try {
     createEngineBattle({ seed: "team-check", teamA: cardIds, teamB: cardIds });
@@ -350,23 +327,18 @@ async function resolveTeam(client: PoolClient, playerId: string, cardIds: string
     });
   }
 
-  const result = await client.query<{ cardId: string; rest: number }>(
-    `SELECT dc.card_id AS "cardId", pc.rest_remaining AS rest
-       FROM public.player_deck_cards AS dc
-       JOIN public.player_decks AS d ON d.id = dc.deck_id
-       JOIN public.player_collection AS pc
-         ON pc.player_id = d.player_id
-        AND pc.catalog_version = d.catalog_version
-        AND pc.card_id = dc.card_id
-      WHERE d.player_id = $1
-        AND d.catalog_version = $2
-        AND pc.quantity > 0
-        AND dc.card_id = ANY($3::text[])`,
+  const reason = rarityProblem(cardIds.map(id => CARD_V11_BY_ID[id]));
+  if (reason) throw new BattleError("invalid-team", { reason });
+  const result = await client.query<{ rest: number }>(
+    `SELECT rest_remaining AS rest FROM public.player_collection
+      WHERE player_id = $1 AND catalog_version = $2
+        AND quantity > 0 AND card_id = ANY($3::text[])
+      ORDER BY card_id FOR UPDATE`,
     [playerId, catalog.version, cardIds],
   );
 
   if ((result.rowCount ?? 0) !== cardIds.length) {
-    throw new BattleError("invalid-team", { reason: "карты должны быть в колоде игрока" });
+    throw new BattleError("invalid-team", { reason: "нужны карты из своей коллекции в наличии" });
   }
   if (result.rows.some(card => card.rest > 0)) {
     throw new BattleError("invalid-team", { reason: "карта отдыхает, выбери другую тройку" });
@@ -549,7 +521,7 @@ function summaryView(state: BattleState, actions: number): BattleSummary {
  * `now() AT TIME ZONE 'UTC'` даёт настенное время UTC, `date_trunc('day', …)`
  * отрезает от него полночь, а обратное `AT TIME ZONE 'UTC'` превращает её в
  * `timestamptz`. Без этих преобразований `date_trunc('day', now())` зависел бы
- * от настройки сервера и лимит сбрасывался бы не в 00:00 UTC.
+ * от настройки сервера. Это только статистика.
  */
 async function battleXpToday(client: Queryable, playerId: string): Promise<number> {
   const result = await client.query<{ earned: number }>(
@@ -576,8 +548,7 @@ async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutco
 
   for (const participant of participants) {
     if (technical && participant.side !== (outcome === "win_a" ? 0 : 1)) continue;
-    const base = xpForOutcome(outcome, participant.side);
-    const amount = Math.min(base, BATTLE_XP.dailyCap - (await battleXpToday(client, participant.playerId)));
+    const amount = xpForOutcome(outcome, participant.side);
     if (amount <= 0) continue;
 
     const inserted = await client.query(
@@ -588,10 +559,15 @@ async function awardXp(client: PoolClient, row: SessionRow, outcome: BattleOutco
       [row.id, participant.playerId, randomUUID(), amount],
     );
     if ((inserted.rowCount ?? 0) > 0) {
-      await client.query(`UPDATE public.players SET xp = xp + $2, updated_at = now() WHERE id = $1`, [
-        participant.playerId,
-        amount,
-      ]);
+      const updated = await client.query<{ xp:number }>(
+        `UPDATE public.players SET xp = xp + $2, updated_at = now() WHERE id = $1 RETURNING xp`,
+        [participant.playerId, amount],
+      );
+      const xp = updated.rows[0].xp;
+      if (xp >= 100) {
+        await ensureStarterPacks(client, participant.playerId);
+        await grantLevels(client, participant.playerId, xp, { id: row.id, gained: amount });
+      }
     }
   }
 }
@@ -704,14 +680,20 @@ async function loadParticipants(
 
 async function loadReward(queryable: Queryable, sessionId: string, playerId: string): Promise<BattleView["reward"]> {
   const result = await queryable.query<RewardRow>(
-    `SELECT r.amount, p.xp
+    `SELECT r.amount, p.xp, g.level, g.packs
        FROM public.battle_rewards AS r
        JOIN public.players AS p ON p.id = r.player_id
+       LEFT JOIN LATERAL (
+         SELECT max(xp_level) AS level, sum(amount)::int AS packs
+           FROM public.pack_transactions
+          WHERE player_id=r.player_id AND xp_level IS NOT NULL AND level_session=r.session_id
+       ) g ON true
       WHERE r.session_id = $1 AND r.player_id = $2 AND r.reward_kind = 'xp'`,
     [sessionId, playerId],
   );
   const reward = result.rows[0];
-  return reward ? { kind: "xp", amount: Number(reward.amount), xp: Number(reward.xp) } : null;
+  return reward ? { kind: "xp", amount: Number(reward.amount), xp: Number(reward.xp),
+    ...(reward.level && reward.packs ? { levelUp: {level: reward.level, packs: reward.packs} } : {}) } : null;
 }
 
 type Snapshot = {
@@ -1093,11 +1075,6 @@ export async function createBattle(
       return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
     }
 
-    await client.query("SELECT id FROM public.player_decks WHERE player_id=$1 FOR UPDATE", [player.id]);
-    if (mode === "pvp" && (await deckSize(client, player.id)) < PVP_MIN_DECK_SIZE) {
-      throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
-    }
-
     const teamA = await resolveTeam(client, player.id, cardIds);
     const sessionId = await createBattleRow(client, player.id, mode, teamA, isPrivate);
 
@@ -1171,22 +1148,12 @@ export async function joinBattle(
       return { ...(await loadBattle(pool, player.id, existing)), replayed: true };
     }
 
-    if (!requested) await client.query("SELECT id FROM public.player_decks WHERE player_id=$1 FOR UPDATE", [player.id]);
-    if ((await deckSize(client, player.id)) < PVP_MIN_DECK_SIZE) {
-      throw new BattleError("invalid-team", { reason: `для PvP нужно минимум ${PVP_MIN_DECK_SIZE} карт в колоде` });
-    }
-
-    // Lock decks before the session, just like craft. Deck removals lock
-    // the deck row but not necessarily the player. Never reveal host cards.
     if (requested) {
       const host = await loadSessionRow(client, requested);
       if (!host || host.mode !== "pvp" || host.status !== "waiting" || host.playerA === player.id)
         throw new BattleError("not-found");
-      await client.query("SELECT id FROM public.player_decks WHERE player_id IN ($1,$2) ORDER BY id FOR UPDATE",
-        [host.playerA, player.id]);
-      if (await deckSize(client, player.id) < PVP_MIN_DECK_SIZE) throw new BattleError("invalid-team");
       try {
-        if (host.catalogVersion !== catalog.version || await deckSize(client, host.playerA) < PVP_MIN_DECK_SIZE)
+        if (host.catalogVersion !== catalog.version)
           throw new BattleError("invalid-team");
         await resolveTeam(client, host.playerA, cardIdsOf(host.teamA));
       } catch (error) {
@@ -1226,14 +1193,12 @@ export async function joinBattle(
                   updated_at = now()
             WHERE id = (
               SELECT s.id FROM public.battle_sessions s
-                JOIN public.player_decks d ON d.player_id=s.player_a AND d.catalog_version=s.catalog_version
+                JOIN public.players owner ON owner.id=s.player_a
                WHERE s.catalog_version=$4
-                 AND (SELECT count(*) FROM public.player_deck_cards dc WHERE dc.deck_id=d.id) >= $5
-                 AND (SELECT count(*) FROM public.player_deck_cards dc
-                       JOIN public.player_collection pc ON pc.player_id=s.player_a
-                        AND pc.catalog_version=s.catalog_version AND pc.card_id=dc.card_id
-                       WHERE dc.deck_id=d.id AND pc.quantity>0 AND pc.rest_remaining=0
-                         AND s.team_a @> jsonb_build_array(jsonb_build_object('cardId',dc.card_id))) = $6
+                 AND (SELECT count(*) FROM public.player_collection pc
+                       WHERE pc.player_id=s.player_a AND pc.catalog_version=s.catalog_version
+                         AND pc.quantity>0 AND pc.rest_remaining=0
+                         AND s.team_a @> jsonb_build_array(jsonb_build_object('cardId',pc.card_id))) = $5
                  AND mode = 'pvp'
                  AND NOT is_private
                  AND status = 'waiting'
@@ -1241,18 +1206,18 @@ export async function joinBattle(
                  AND expires_at > clock_timestamp()
                ORDER BY s.created_at
                LIMIT 1
-               FOR UPDATE OF d,s SKIP LOCKED
+               FOR UPDATE OF owner,s SKIP LOCKED
             )
             RETURNING id::text AS id`,
-          [player.id, teamJson(teamB), ttl, catalog.version, PVP_MIN_DECK_SIZE, TEAM_SIZE],
+          [player.id, teamJson(teamB), ttl, catalog.version, TEAM_SIZE],
         );
 
     const sessionId = updated.rows[0]?.id;
     if (!sessionId) throw new BattleError(requested ? "not-found" : "no-waiting-battle");
     if (!requested) {
-      // Read again under the deck lock in case a concurrent edit just committed.
+      // Recheck under the player lock shared with crafting.
       const host = await loadSessionRow(client, sessionId);
-      if (!host || await deckSize(client, host.playerA) < PVP_MIN_DECK_SIZE)
+      if (!host)
         throw new BattleError("no-waiting-battle");
       try {
         await resolveTeam(client, host.playerA, cardIdsOf(host.teamA));
@@ -1505,7 +1470,7 @@ export async function listBattleHistory(
 export type BattleStats = {
   xp: number;
   xpToday: number;
-  dailyCap: number;
+  levelPacks: number;
   battles: {
     total: number;
     wins: number;
@@ -1555,14 +1520,17 @@ export async function battleStats(playerId: string, pool: Pool = getPool()): Pro
       [playerId],
     ),
     battleXpToday(pool, playerId),
-    pool.query<{ xp: number }>(`SELECT xp FROM public.players WHERE id = $1`, [playerId]),
+    pool.query<{ xp: number; packs: number }>(
+      `SELECT xp, (SELECT COALESCE(sum(amount),0)::int FROM public.pack_transactions
+                    WHERE player_id=$1 AND xp_level IS NOT NULL) AS packs
+         FROM public.players WHERE id = $1`, [playerId]),
   ]);
 
   const row = totals.rows[0];
   return {
     xp: Number(xp.rows[0]?.xp ?? 0),
     xpToday,
-    dailyCap: BATTLE_XP.dailyCap,
+    levelPacks: xp.rows[0]?.packs ?? 0,
     battles: {
       total: Number(row?.total ?? 0),
       wins: Number(row?.wins ?? 0),
