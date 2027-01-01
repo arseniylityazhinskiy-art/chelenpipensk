@@ -29,7 +29,7 @@ function strike(state:BattleState) {
 
 // Replay a short deterministic lesson, never deserialize a live match.
 export function trainingBattle({team,step,target}:Lesson) {
-  const state = createBattle({seed:"practice",teamA:team,teamB:["C011","C006","C036"]});
+  const state = createBattle({seed:"lesson0",teamA:[...team].sort(),teamB:["C011","C016","C031"]});
   if (step==="ability") return state;
   applyAction(state,state.activeUid!,{kind:"ability"});
   while (activeFighter(state)?.side===1) strike(state);

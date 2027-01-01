@@ -1,6 +1,7 @@
+import type { RulesVersion } from "@/lib/battle/v11/cards";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { restLabel } from "@/lib/game/card-rest";
-import { cards, rarities } from "@/lib/characters";
+import { displayCard, rarities } from "@/lib/characters";
 import type { DeckCard } from "@/lib/battle-client/types";
 import { getDeckAddFailure, DECK_MAXIMUM_SIZE, MAX_EPIC, MAX_LEGENDARY, MAX_VERSIONS_PER_CHARACTER } from "@/lib/game/deck-rules";
 import { AbilityInfo } from "../ability-card";
@@ -9,14 +10,12 @@ import { getRarityColor } from "../card-rarity-label";
 import ui from "./deck-editor.module.css";
 import s from "./lineup.module.css";
 
-const catalog = new Map(cards.map(card => [card.id, card]));
-
 export function rarityStyle(card: DeckCard) {
   return { "--rarity-color": getRarityColor(card.rarity) } as CSSProperties;
 }
 
-export function Attributes({ id }: { id: string }) {
-  const card = catalog.get(id);
+export function Attributes({ id, rules }: { id: string; rules?: RulesVersion }) {
+  const card = displayCard(id, rules);
   if (!card) return null;
   return <span className={s.attributes}>
     <CardStat stat="HP" value={card.stats.hp} />
@@ -26,8 +25,8 @@ export function Attributes({ id }: { id: string }) {
   </span>;
 }
 
-export function Identity({ card }: { card: DeckCard }) {
-  const data = catalog.get(card.id) ?? card;
+export function Identity({ card, rules }: { card: DeckCard; rules?: RulesVersion }) {
+  const data = displayCard(card.id, rules) ?? card;
   return <span className={s.identity}>
     <span>{data.rarityName}</span>
     <strong>{data.name}</strong>

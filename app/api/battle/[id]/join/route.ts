@@ -1,4 +1,4 @@
-import { invitationStatus, joinBattle } from "@/lib/battle/service";
+import { invitationInfo, joinBattle } from "@/lib/battle/service";
 import {
   battleFailure,
   battleJson,
@@ -36,7 +36,7 @@ export async function GET(_request: Request, context: RouteContext) {
   if (player instanceof Response) return player;
   try {
     const { id } = await context.params;
-    return battleJson({ state: await invitationStatus(player, id) });
+    return battleJson(await invitationInfo(player, id));
   } catch (error) {
     return battleFailure(error);
   }

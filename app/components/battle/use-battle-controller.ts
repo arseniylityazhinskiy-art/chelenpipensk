@@ -1,5 +1,6 @@
 "use client";
 
+import type { RulesVersion } from "@/lib/battle/v11/cards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useComputerPlayback } from "./computer-playback";
 import { useTelegramAuth } from "@/app/components/telegram-auth-provider";
@@ -148,6 +149,7 @@ export function useBattleController() {
     };
   }, []);
 
+  const [inviteRules, setInviteRules] = useState<RulesVersion>();
   const [inviteMessage, setInviteMessage] = useState("");
   useEffect(() => {
     if (!inviteId || authStatus !== "authenticated") return;
@@ -155,8 +157,11 @@ export function useBattleController() {
     fetch("/api/battle/" + inviteId + "/join", { cache: "no-store", signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error();
-        const { state }: { state: keyof typeof inviteLabels } = await response.json();
-        if (!controller.signal.aborted) setInviteMessage(inviteLabels[state]);
+        const { state, rules }: { state: keyof typeof inviteLabels; rules?: RulesVersion } = await response.json();
+        if (!controller.signal.aborted) {
+          setInviteRules(rules);
+          setInviteMessage(inviteLabels[state]);
+        }
       }).catch(() => {
         if (!controller.signal.aborted) setInviteMessage("Не удалось проверить вызов. Обнови страницу.");
       });
@@ -442,6 +447,7 @@ export function useBattleController() {
     deckLoading,
     deckError,
     selected,
+    inviteRules,
     inviteMessage,
     inviteId,
     lastTeam,

@@ -5,7 +5,7 @@ import {getPool} from "@/lib/db";
 import {addCardToDeck, removeCardFromDeck, getPlayerDeck} from "@/lib/game/decks";
 import {getGameProfile} from "@/lib/game/packs";
 import {craftCard} from "@/lib/game/craft";
-import {createBattle, joinBattle, submitMove, loadBattle, resignBattle} from "@/lib/battle/service";
+import {invitationInfo, createBattle, joinBattle, submitMove, loadBattle, resignBattle} from "@/lib/battle/service";
 import {createPlayer,grantCard} from "./harness/fixtures";
 
 const pool = getPool();
@@ -139,13 +139,13 @@ it("additive migration preserves legacy rows on repeated application",async()=>{
 it("pins rules on new PvE, PvP and waiting legacy matches through join and reload",async()=>{
   const a=await setup(), b=await setup();
   const cpu=await start(a);
-  expect(cpu.battle.rules).toBe(2);
-  expect(cpu.battle.teams.a[0]).toMatchObject({maxHp:42,ability:{cooldown:3}});
+  expect(cpu.battle.rules).toBe(3);
+  expect(cpu.battle.teams.a[0]).toMatchObject({maxHp:34,ability:{cooldown:3}});
   await finish(cpu.battle.id,[a]);
   const host=await setup();
   const waiting=(await start(host,high,"pvp")).battle;
-  expect(waiting).toMatchObject({rules:2});
-  expect(waiting.teams.a[0]).toMatchObject({maxHp:42,atk:7,ability:{cooldown:3}});
+  expect(waiting).toMatchObject({rules:3});
+  expect(waiting.teams.a[0]).toMatchObject({maxHp:34,atk:6,ability:{cooldown:3}});
   await pool.query("UPDATE battle_sessions SET rules_version=1,uses_card_rest=false WHERE id=$1",[waiting.id]);
   expect((await loadBattle(pool,host.id,waiting.id)).battle.teams.a[0]).toMatchObject({maxHp:35,atk:9,ability:{cooldown:4}});
   const joined=await joinBattle(b,{cards:high,sessionId:waiting.id},pool);
@@ -158,5 +158,52 @@ it("pins rules on new PvE, PvP and waiting legacy matches through join and reloa
   const next=await start(host,high,"pvp");
   const current=await joinBattle(b,{cards:high,sessionId:next.battle.id},pool);
   for(const side of [current.battle.teams.a,current.battle.teams.b])
-    expect(side[0]).toMatchObject({maxHp:42,atk:7,ability:{cooldown:3}});
+    expect(side[0]).toMatchObject({maxHp:34,atk:6,ability:{cooldown:3}});
+},60000);
+
+it("upgrades v1/v2 rows in place twice, preserves privileges and rejects unknown rules",async()=>{
+  const c=await pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query(`CREATE TEMP TABLE legacy_matches (
+      rules_version smallint NOT NULL DEFAULT 1 CONSTRAINT battle_sessions_rules_version_check CHECK (rules_version IN (1,2)),
+      status text, journal jsonb);
+      INSERT INTO legacy_matches VALUES (1,'active','[1]'),(2,'waiting','[]'),(2,'finished','[2]')`);
+    const read=async()=> (await c.query("SELECT * FROM legacy_matches ORDER BY status")).rows;
+    const acl=async()=> (await c.query("SELECT relowner,relacl FROM pg_class WHERE oid='legacy_matches'::regclass")).rows;
+    const rows=await read(), grants=await acl();
+    const sql=readFileSync("supabase/migrations/202701040001_rules_v3.sql","utf8")
+      .replaceAll("public.battle_sessions","legacy_matches");
+    await c.query(sql);
+    await c.query(sql);
+    expect(await read()).toEqual(rows);
+    expect(await acl()).toEqual(grants);
+    expect((await c.query("INSERT INTO legacy_matches(rules_version) VALUES (DEFAULT),(3) RETURNING rules_version")).rows)
+      .toEqual([{rules_version:1},{rules_version:3}]);
+    await expect(c.query("INSERT INTO legacy_matches(rules_version) VALUES (4)")).rejects.toMatchObject({code:"23514"});
+  } finally {await c.query("ROLLBACK");c.release();}
+});
+
+it("pins v2 invites through rollout and keeps v3 readable during a creation rollback",async()=>{
+  const a=await setup(), b=await setup();
+  try {
+    vi.stubEnv("BATTLE_NEW_RULES","2");
+    const waiting=(await createBattle(a,{mode:"pvp",cards:high,isPrivate:true},pool)).battle;
+    expect(waiting.rules).toBe(2);
+    expect(await invitationInfo(b,waiting.id,pool)).toEqual({state:"open",rules:2});
+    expect(await invitationInfo(a,waiting.id,pool)).toEqual({state:"own"});
+    vi.stubEnv("BATTLE_NEW_RULES","3");
+    const joined=await joinBattle(b,{cards:high,sessionId:waiting.id},pool);
+    for(const side of [joined.battle.teams.a,joined.battle.teams.b])
+      expect(side[0]).toMatchObject({maxHp:42,atk:7,ability:{cooldown:3}});
+    const finished=await finish(waiting.id,[a,b]);
+    expect((await loadBattle(pool,b.id,waiting.id)).battle).toMatchObject({rules:2,log:finished.log});
+    const newer=(await start(a,low,"pvp")).battle;
+    expect(newer.rules).toBe(3);
+    vi.stubEnv("BATTLE_NEW_RULES","2");
+    expect((await joinBattle(b,{cards:low,sessionId:newer.id},pool)).battle.rules).toBe(3);
+    expect((await loadBattle(pool,a.id,newer.id)).battle.rules).toBe(3);
+    const end=await finish(newer.id,[a,b]);
+    expect((await loadBattle(pool,b.id,newer.id)).battle.log).toEqual(end.log);
+  } finally {vi.unstubAllEnvs();}
 },60000);

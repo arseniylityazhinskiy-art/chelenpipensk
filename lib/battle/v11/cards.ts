@@ -11,6 +11,7 @@
  * горение — 2 урона, яд — 1 урон за стак, регенерация — +3 HP.
  */
 import type { CardData } from "./types";
+import { applyBalanceE } from "./balance-e";
 
 export const ORIGINAL_CARDS: readonly CardData[] = [
   {
@@ -1295,8 +1296,8 @@ export const ORIGINAL_CARDS: readonly CardData[] = [
   },
 ];
 
-export type RulesVersion = 1 | 2;
-export const CURRENT_RULES = 2;
+export type RulesVersion = 1 | 2 | 3;
+export const CURRENT_RULES = 3;
 
 export function basicDamage(attack: number, rules: RulesVersion = CURRENT_RULES) {
   return rules === 1 ? attack : Math.round(attack * 80 / 100);
@@ -1305,12 +1306,21 @@ export function basicDamage(attack: number, rules: RulesVersion = CURRENT_RULES)
 export const ORIGINAL_BY_ID: Readonly<Record<string, CardData>> =
   Object.fromEntries(ORIGINAL_CARDS.map(card => [card.id, card]));
 
-export const CARDS_V11: readonly CardData[] = ORIGINAL_CARDS.map(card => ({
+export const V2_CARDS: readonly CardData[] = ORIGINAL_CARDS.map(card => ({
   ...card,
   hp: Math.round(card.hp * 120 / 100),
   ability: { ...card.ability, cooldown: Math.max(2, card.ability.cooldown - 1) },
 }));
 
+export const V2_BY_ID: Readonly<Record<string, CardData>> = Object.fromEntries(V2_CARDS.map(c => [c.id, c]));
+export const CARDS_V11 = ORIGINAL_CARDS.map(applyBalanceE);
 export const CARD_V11_BY_ID: Readonly<Record<string, CardData>> = Object.fromEntries(
   CARDS_V11.map((card) => [card.id, card]),
 );
+
+export function cardsForRules(rules: RulesVersion = CURRENT_RULES) {
+  if (rules === 1) return ORIGINAL_BY_ID;
+  if (rules === 2) return V2_BY_ID;
+  if (rules === 3) return CARD_V11_BY_ID;
+  throw new Error("Unsupported battle rules");
+}

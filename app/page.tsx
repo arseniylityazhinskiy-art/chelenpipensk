@@ -10,7 +10,7 @@ import { CopyCount, Crafting, CraftStatus } from "./components/crafting";
 import { CollectionCatalog } from "./components/collection-catalog";
 import { CollectionHeader, RarityGuide } from "@/app/components/game-sections";
 import sections from "@/app/components/game-sections.module.css";
-import { rarities, cards } from "@/lib/characters";
+import { rarities, cards, displayCard } from "@/lib/characters";
 import { TelegramAuthPanel } from "@/app/components/telegram-auth-panel";
 import { CardRarityLabel, getRarityColor } from "@/app/components/card-rarity-label";
 import { RestNote } from "@/app/components/battle/deck-editor";
@@ -436,7 +436,7 @@ const handleOpenPack = async () => {
                   >
                     <CardRarityLabel rarityId={card.rarity} label={card.rarityName} />
                     <CardFace id={card.id} />
-                    <h3>{card.name}</h3>
+                    <h3>{displayCard(card.id)?.name ?? card.name}</h3>
                     <small>{card.characterName}</small>
                     <CopyCount quantity={card.quantity}/>
                     <RestNote remaining={card.restRemaining}/>

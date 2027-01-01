@@ -28,7 +28,7 @@ const C005_TEAM = ["C005", "C006", "C011"];
 type Journal = StoredAction[];
 
 function setup(teamA: string[] = PLAYER_TEAM) {
-  const state = createBattle({ seed: SEED, teamA, teamB: OPPONENT_TEAM });
+  const state = createBattle({ rules: 2, seed: SEED, teamA, teamB: OPPONENT_TEAM });
   const journal: Journal = [];
   return { state, journal, teamA };
 }
@@ -52,7 +52,7 @@ function enemyOf(state: BattleState, uid: string): string {
 }
 
 function abilityAction(state: BattleState, uid: string): BattleAction {
-  const kind = abilityTargetKind(cardOf(state.fighters[uid]!.cardId).ability);
+  const kind = abilityTargetKind(cardOf(state.fighters[uid]!.cardId, state.rules).ability);
   if (kind === "pair") return { kind: "ability", allyTarget: uid, target: enemyOf(state, uid) };
   if (kind === null) return { kind: "ability" };
   const target = legalTargets(state, state.fighters[uid]!, kind)[0];
@@ -69,7 +69,7 @@ function advanceTo(state: BattleState, journal: Journal, uid: string): void {
 }
 
 function replayOf(state: BattleState, journal: Journal, teamA: string[]): void {
-  const replay = replayBattle({ seed: SEED, teamA, teamB: OPPONENT_TEAM, actions: journal });
+  const replay = replayBattle({ rules: 2, seed: SEED, teamA, teamB: OPPONENT_TEAM, actions: journal });
   expect(replay.problem).toBeNull();
   expect(replay.state).toEqual(state);
 }
@@ -103,7 +103,7 @@ describe("несколько действий одного хода", () => {
     const { state, journal, teamA } = setup();
     const uid = active(state);
     const actor = state.fighters[uid]!;
-    const card = cardOf(actor.cardId);
+    const card = cardOf(actor.cardId, state.rules);
     expect(card.ability.cost).toBe(1);
 
     act(state, journal, uid, { kind: "attack", target: enemyOf(state, uid) });
@@ -128,7 +128,7 @@ describe("несколько действий одного хода", () => {
     advanceTo(state, journal, uid);
     expect(state.od).toBe(2);
 
-    const card = cardOf(state.fighters[uid]!.cardId);
+    const card = cardOf(state.fighters[uid]!.cardId, state.rules);
     expect(card.ability.cost).toBe(2);
     act(state, journal, uid, abilityAction(state, uid));
 

@@ -29,8 +29,8 @@ describe("воспроизведение боя v1.1", () => {
       { uid: "1-0", action: { kind: "pass" } },
       { uid: "0-1", action: { kind: "attack", target: "1-0" } },
     ];
-    const first = replayBattle({ seed: "s-1", teamA: A, teamB: B, actions });
-    const second = replayBattle({ seed: "s-1", teamA: A, teamB: B, actions });
+    const first = replayBattle({ rules: 2, seed: "s-1", teamA: A, teamB: B, actions });
+    const second = replayBattle({ rules: 2, seed: "s-1", teamA: A, teamB: B, actions });
     expect(first.problem).toBeNull();
     expect(first.applied).toBe(3);
     expect(JSON.stringify(first.state)).toBe(JSON.stringify(second.state));

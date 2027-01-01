@@ -17,7 +17,7 @@ import {
 } from "@/lib/battle/v11";
 
 function battle(teamA: string[], teamB: string[], seed = "test-seed"): BattleState {
-  return createBattle({ seed, teamA, teamB });
+  return createBattle({ rules: 2, seed, teamA, teamB });
 }
 
 function act(state: BattleState, action: BattleAction, uid = state.activeUid as string): BattleState {
@@ -371,13 +371,13 @@ describe("движок v1.1: комбо после урона", () => {
       target.hp = damage;
       const turn = actor.turnsTaken;
       // Оставляем запас ОД, чтобы начало следующего хода не скрыло двойное списание.
-      state.od = cardOf(card).ability.cost + 1;
+      state.od = cardOf(card, 2).ability.cost + 1;
       act(state, { kind: "ability", target: target.uid });
       expect(target.alive).toBe(false);
       expect(state.status).toBe("active");
       expect(state.od).toBe(1);
       expect(state.usedAbilities).toEqual([card]);
-      expect(actor.cooldownReadyTurn).toBe(turn + cardOf(card).ability.cooldown + 1);
+      expect(actor.cooldownReadyTurn).toBe(turn + cardOf(card, 2).ability.cooldown + 1);
       expect(state.log.filter((e) => e.type === "action" && e.actor === actor.uid)).toHaveLength(1);
       expect(state.log.some((e) => e.type === "effect")).toBe(false);
     });
@@ -455,7 +455,7 @@ describe("C065 — Ипотека одобрена", () => {
     expect(actor.cooldownReadyTurn).toBe(ready);
     expect(state.log.filter(e => e.type === "effect").map(e => [e.target, e.effect, e.amount]))
       .toEqual([["0-1", "spdup", 2], ["1-2", "slow", 2]]);
-    expect(replayBattle({ seed: "test-seed", teamA, teamB: B, actions: [{ uid: actor.uid, action: pair }] }).state).toEqual(state);
+    expect(replayBattle({ rules: 2, seed: "test-seed", teamA, teamB: B, actions: [{ uid: actor.uid, action: pair }] }).state).toEqual(state);
   });
 
   it.each([

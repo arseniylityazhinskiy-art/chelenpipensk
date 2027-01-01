@@ -147,6 +147,7 @@ export function BattlePanel({ onExit, onCollection }: BattlePanelProps) {
       <section>
         <style>{battleStyles}</style>
         <TeamPicker
+          rules={intent.kind === "pvpJoin" ? controller.inviteRules : undefined}
           title={copy.title}
           subtitle={copy.subtitle}
           deck={deck}

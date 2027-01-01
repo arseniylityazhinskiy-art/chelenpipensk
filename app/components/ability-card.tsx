@@ -1,14 +1,15 @@
 "use client";
 
+import type { RulesVersion } from "@/lib/battle/v11/cards";
 import { useRef, useState } from "react";
-import { cards, originalCards } from "@/lib/characters";
+import { displayCard } from "@/lib/characters";
 import { formatAbility } from "@/lib/ability-copy";
 import { CardFace } from "./card-face";
 import css from "./ability-card.module.css";
 
-export function AbilityCard({id, rules, reverse = false}: {rules?:1|2; id:string; reverse?:boolean}) {
+export function AbilityCard({id, rules, reverse = false}: {rules?: RulesVersion; id:string; reverse?:boolean}) {
   const [back, setBack] = useState(reverse);
-  const card = (rules===1 ? originalCards : cards).find(c => c.id === id);
+  const card = displayCard(id, rules);
   if (!card) return null;
   const copy = formatAbility(card.ability);
   return <div className={css.reader} data-side={back ? "back" : "front"}>
@@ -29,7 +30,7 @@ export function AbilityCard({id, rules, reverse = false}: {rules?:1|2; id:string
   </div>;
 }
 
-export function AbilityInfo({ids, label, rules}: {rules?:1|2; ids:string[]; label:string}) {
+export function AbilityInfo({ids, label, rules}: {rules?: RulesVersion; ids:string[]; label:string}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected,setSelected] = useState<string>();
   return <>
@@ -39,7 +40,7 @@ export function AbilityInfo({ids, label, rules}: {rules?:1|2; ids:string[]; labe
       <button className={css.info} type="button" onClick={()=>dialog.current?.close()}>Закрыть</button>
       {selected && <>
         {ids.length > 1 && <select aria-label="Боец" value={selected} onChange={e=>setSelected(e.target.value)}>
-          {ids.map(id=><option key={id} value={id}>{id} · {cards.find(c=>c.id===id)?.name}</option>)}
+          {ids.map(id=><option key={id} value={id}>{id} · {displayCard(id, rules)?.name}</option>)}
         </select>}
         <AbilityCard rules={rules} key={selected} id={selected} reverse/>
       </>}

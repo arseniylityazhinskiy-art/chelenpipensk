@@ -5,7 +5,7 @@
  * Модуль только раскладывает `BattleView` на подписи и флаги кнопок, чтобы
  * компоненты не повторяли одну и ту же разметку.
  */
-import { CARD_V11_BY_ID } from "@/lib/battle/v11/cards";
+import { cardsForRules, type RulesVersion } from "@/lib/battle/v11/cards";
 import { abilityTargetKind } from "@/lib/battle/v11/engine";
 import type {
   BattleFighter,
@@ -104,8 +104,8 @@ type AbilityTargetSide = "enemy" | "ally" | "pair" | "self";
  * (`enemies`/`allies`) не требуют выбора, а способность, все шаги которой
  * направлены на `self`, должна показать только активного бойца.
  */
-function abilityTargetSide(cardId: string | undefined): AbilityTargetSide | null {
-  const card = cardId ? CARD_V11_BY_ID[cardId] : undefined;
+function abilityTargetSide(cardId: string | undefined, rules?: RulesVersion): AbilityTargetSide | null {
+  const card = cardId ? cardsForRules(rules)[cardId] : undefined;
   if (!card || card.ability.steps.length === 0) return null;
 
   const kind = abilityTargetKind(card.ability);
@@ -169,7 +169,7 @@ export function arenaModel(view: BattleView): ArenaModel {
 
   const notMyTurn = "Сейчас ходит другой боец";
   const attackTargets = turn ? turn.targets.enemy : [];
-  const targetSide = active ? abilityTargetSide(active.cardId) : null;
+  const targetSide = active ? abilityTargetSide(active.cardId, view.rules) : null;
   const requiresTarget = targetSide !== null;
   const pairEnemies = targetSide === "pair"
     ? (turn?.targets.enemy ?? []).filter(uid => foe.some(f => f.uid === uid && f.alive))

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { applyAction, createBattle, replayBattle, abilityState, effectiveAtk } from "@/lib/battle/v11";
-import { ORIGINAL_CARDS, CARDS_V11 } from "@/lib/battle/v11/cards";
+import { ORIGINAL_CARDS, V2_CARDS as CARDS_V11 } from "@/lib/battle/v11/cards";
 
 const input = { seed:"pace", teamA:["C005","C016","C021"], teamB:["C012","C031","C011"] };
 it("changes only health and cooldown in the 80 combat records",()=>{

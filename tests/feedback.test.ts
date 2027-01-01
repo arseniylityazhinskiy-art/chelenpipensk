@@ -3,7 +3,7 @@ import { feedback, statusLabel } from "@/app/components/battle/feedback";
 import { localView } from "@/app/components/preview/local-match";
 import { applyAction, createBattle } from "@/lib/battle/v11/engine";
 
-const fight = () => createBattle({
+const fight = () => createBattle({rules:2,
   seed:"practice", teamA:["C005","C010","C026"], teamB:["C011","C006","C036"],
 });
 
@@ -51,7 +51,7 @@ test("loss excludes absorbed damage and overkill, even on KO",()=>{
 });
 
 test("healing displays actual capped gain alongside the shield",()=>{
-  const state = createBattle({seed:"practice",teamA:["C074","C002","C026"],teamB:["C065","C006","C036"]});
+  const state = createBattle({rules:2,seed:"practice",teamA:["C074","C002","C026"],teamB:["C065","C006","C036"]});
   applyAction(state,"1-0",{kind:"attack",target:"0-1"});
   if (state.activeUid==="1-0") applyAction(state,"1-0",{kind:"pass"});
   const before = structuredClone(localView(state));
